@@ -111,6 +111,8 @@ public class BOTWRecompAndroidActivity extends SDLActivity {
     private static final String[] pkgName = new String[4];
     private static BOTWRecompAndroidActivity self;
     private WatchMapServer watchMap;
+    private CoopVoiceTest coopVoiceTest;
+    private CoopVoiceRoom coopVoiceRoom;
 
     @Override
     protected String[] getLibraries() {
@@ -173,6 +175,8 @@ public class BOTWRecompAndroidActivity extends SDLActivity {
         // for the windowed style, and keeps the bars hidden once its full screen mode is on
         setWindowStyle(true);
         watchMap = new WatchMapServer(this);
+        coopVoiceTest = new CoopVoiceTest(this);
+        coopVoiceRoom = new CoopVoiceRoom(this);
         if (getIntent() != null && WatchMapServer.ACTION.equals(getIntent().getAction()))
             stats.post(() -> watchMap.showSettings());
     }
@@ -182,13 +186,53 @@ public class BOTWRecompAndroidActivity extends SDLActivity {
         super.onResume();
         stats.post(report);
         if (watchMap != null) watchMap.resume();
+        if (coopVoiceRoom != null) coopVoiceRoom.foreground(true);
     }
 
     @Override
     protected void onPause() {
         stats.removeCallbacks(report);
+        if (coopVoiceTest != null) coopVoiceTest.close();
+        if (coopVoiceRoom != null) coopVoiceRoom.foreground(false);
         if (watchMap != null) watchMap.pause();
         super.onPause();
+    }
+
+    public int coopVoiceCommand(int action, int player, int value) {
+        return coopVoiceRoom == null ? 0 : coopVoiceRoom.command(action, player, value);
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (coopVoiceRoom != null) coopVoiceRoom.close();
+        if (coopVoiceTest != null) coopVoiceTest.close();
+        super.onDestroy();
+    }
+
+    public void showCoopVoiceTest() {
+        runOnUiThread(() -> {
+            if (coopVoiceTest != null && hasWindowFocus()) coopVoiceTest.show();
+        });
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (!hasFocus && coopVoiceTest != null) coopVoiceTest.interrupt();
+        if (coopVoiceRoom != null) coopVoiceRoom.windowFocus(hasFocus);
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] results) {
+        if (requestCode == CoopVoiceTest.MICROPHONE_REQUEST) {
+            if (coopVoiceTest != null) coopVoiceTest.permissionResult();
+            return;
+        }
+        if (requestCode == CoopVoiceRoom.MICROPHONE_REQUEST) {
+            if (coopVoiceRoom != null) coopVoiceRoom.permissionResult();
+            return;
+        }
+        super.onRequestPermissionsResult(requestCode, permissions, results);
     }
 
     // Battery temperature, charge and power draw, and Android's thermal state (runtime/platform/android.c).
@@ -1418,6 +1462,58 @@ public class BOTWRecompAndroidActivity extends SDLActivity {
     // The game's vibration on the phone's (or a handheld's) own motor, where the controller has none (hle/input.c
     // input_rumble_apply, Controls > Vibration): a one-shot of ms at amplitude 1-255 the native side renews while the
     // game keeps vibrating, so a stalled game stops it; 0 stops it now.
+    // Co-op room discovery (runtime/coop_net.c coop_net_discover): Wi-Fi drops broadcast / multicast datagrams unless
+    // the app holds a MulticastLock. Taken while the multiplayer menu listens for rooms, released after.
+    private static android.net.wifi.WifiManager.MulticastLock multicastLock;
+
+    public static synchronized void setMulticastLock(boolean on) {
+        BOTWRecompAndroidActivity a = self;
+        if (a == null) return;
+        try {
+            if (on) {
+                if (multicastLock == null) {
+                    android.net.wifi.WifiManager wm = (android.net.wifi.WifiManager)
+                        a.getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+                    if (wm == null) return;
+                    multicastLock = wm.createMulticastLock("botwrecomp-coop");
+                    multicastLock.setReferenceCounted(false);
+                }
+                if (!multicastLock.isHeld()) multicastLock.acquire();
+            } else if (multicastLock != null && multicastLock.isHeld()) {
+                multicastLock.release();
+            }
+        } catch (Throwable t) {
+            Log.w("BOTWRecompAndroid", "setMulticastLock: " + t);
+        }
+    }
+
+    // Co-op (runtime/coop_net.c net_thread): Wi-Fi power save adds 100-300 ms spikes to the other players' packets. Held
+    // while a room is on; low-latency mode (API 29) works only with the app in front and the screen on.
+    private static android.net.wifi.WifiManager.WifiLock wifiLock;
+
+    public static synchronized void setWifiLock(boolean on) {
+        BOTWRecompAndroidActivity a = self;
+        if (a == null) return;
+        try {
+            if (on) {
+                if (wifiLock == null) {
+                    android.net.wifi.WifiManager wm = (android.net.wifi.WifiManager)
+                        a.getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+                    if (wm == null) return;
+                    int mode = android.os.Build.VERSION.SDK_INT >= 29 ? android.net.wifi.WifiManager.WIFI_MODE_FULL_LOW_LATENCY
+                                                                      : android.net.wifi.WifiManager.WIFI_MODE_FULL_HIGH_PERF;
+                    wifiLock = wm.createWifiLock(mode, "botwrecomp-coop");
+                    wifiLock.setReferenceCounted(false);
+                }
+                if (!wifiLock.isHeld()) wifiLock.acquire();
+            } else if (wifiLock != null && wifiLock.isHeld()) {
+                wifiLock.release();
+            }
+        } catch (Throwable t) {
+            Log.w("BOTWRecompAndroid", "setWifiLock: " + t);
+        }
+    }
+
     public static void vibrateDevice(int amplitude, int ms) {
         BOTWRecompAndroidActivity a = self;
         if (a == null) return;
@@ -1702,11 +1798,11 @@ public class BOTWRecompAndroidActivity extends SDLActivity {
         });
     }
 
-    // the folder holding romfs/: dir itself or one below it (3 levels at most)
+    // the folder holding romfs/ or exefs/ (code mods: runtime/codemods.h): dir itself or one below it (3 levels at most)
     private Doc modFolder(Uri tree, Doc dir, int depth) {
         List<Doc> kids = children(tree, dir.id);
-        Doc r = named(kids, "romfs");
-        if (r != null && r.dir) return dir;
+        Doc r = named(kids, "romfs"), x = named(kids, "exefs");
+        if ((r != null && r.dir) || (x != null && x.dir)) return dir;
         if (depth >= 3) return null;
         for (Doc k : kids) {
             if (!k.dir) continue;
@@ -1744,7 +1840,7 @@ public class BOTWRecompAndroidActivity extends SDLActivity {
             }
             Doc mod = modFolder(tree, root, 0);
             if (mod == null) {
-                nativeModImportDone("0|No romfs folder in the selected folder.");
+                nativeModImportDone("0|No romfs or exefs folder in the selected folder.");
                 return;
             }
             String name = mod.name == null ? "mod" : mod.name.replaceAll("[^A-Za-z0-9 ._()\\-]", "_").trim();
@@ -1754,7 +1850,7 @@ public class BOTWRecompAndroidActivity extends SDLActivity {
             if (!mods.isDirectory() && !mods.mkdirs()) throw new IOException("Could not create the mods folder.");
             if (modInPlace) {  // its folder where it is: noted, not copied
                 String at = documentPath(mod.id);
-                if (at == null || !new File(at, "romfs").isDirectory())
+                if (at == null || !(new File(at, "romfs").isDirectory() || new File(at, "exefs").isDirectory()))
                     throw new IOException("This folder can't be used in place; choose Game files: Copy them, or a folder on the phone's storage.");
                 deleteTree(new File(mods, name));  // (a copy imported before: the noted folder from now on)
                 try (OutputStream o = new FileOutputStream(new File(mods, name + ".link"))) {
@@ -1766,8 +1862,9 @@ public class BOTWRecompAndroidActivity extends SDLActivity {
             new File(mods, name + ".link").delete();  // (one noted before: the copy from now on)
             stage = new File(mods, ".import-" + name);
             deleteTree(stage);
-            Doc romfsDoc = named(children(tree, mod.id), "romfs");
-            copyDocs(tree, romfsDoc, new File(stage, "romfs"));
+            Doc romfsDoc = named(children(tree, mod.id), "romfs"), exefsDoc = named(children(tree, mod.id), "exefs");
+            if (romfsDoc != null && romfsDoc.dir) copyDocs(tree, romfsDoc, new File(stage, "romfs"));
+            if (exefsDoc != null && exefsDoc.dir) copyDocs(tree, exefsDoc, new File(stage, "exefs"));  // (code mods)
             for (Doc k : children(tree, mod.id))  // (its notes: the menu shows one as its description)
                 if (!k.dir && k.name != null && k.name.toLowerCase().endsWith(".txt")) copyDoc(tree, k, new File(stage, k.name));
             File dst = new File(mods, name);

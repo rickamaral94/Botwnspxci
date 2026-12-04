@@ -2,7 +2,7 @@
 
 [English](README.md) | **Português**
 
-[![Listed on PlayPorted](https://playported.com/badge.svg)](https://playported.com/ports/754-the-legend-of-zelda-breath-of-the-wild/)
+[![Listed on PlayPorted](https://playported.com/badge.svg)](https://playported.com/ports/754-the-legend-of-zelda-breath-of-the-wild/) [![Discord](https://img.shields.io/badge/Discord-Mamcjr%20Ports-5865F2?logo=discord&logoColor=white)](https://discord.gg/XvfThEkx8S)
 
 Um porte de *The Legend of Zelda: Breath of the Wild* (Nintendo Switch, versões **1.0.0, 1.6.0, 1.8.2 e 1.9.0**) para
 Android. **Não é emulação do Switch**: o código do jogo pode ser recompilado em C para o celular ou, no modo nativo
@@ -14,7 +14,7 @@ O projeto parte do motor do **[LAS Recomp](https://github.com/peiikai/LASRecomp)
 > [!WARNING]
 > **Beta.** Testado principalmente em um celular (POCO F7 Ultra, Adreno 830, driver Mesa Turnip). O desempenho e a
 > compatibilidade variam entre aparelhos; espere bugs, sobretudo em GPUs ainda não testadas fisicamente. Veja as
-> [notas da 0.5.0-beta](https://github.com/mamcjr/BOTWRecompAndroid/releases/tag/v0.5.0-beta) e as
+> [notas da 0.6.2-beta](https://github.com/mamcjr/BOTWRecompAndroid/releases/tag/v0.6.2-beta) e as
 > [notas de desenvolvimento](docs/BOTW-PORT.md).
 
 ## Logs de testes
@@ -107,6 +107,30 @@ Windows, Linux e macOS podem continuar sendo usados como ambientes de desenvolvi
 - **0.5.0:** amiibo (#181): um leitor virtual - com a runa amiibo ativa, toque de novo no botão da runa (ou abra o
   menu) e escolha a figura em Configurações > Controles > amiibo; cada figura dá seus itens uma vez por dia, e os dados
   do Lobo Link ficam salvos. Menus: as listas rolam com o dedo, e as configurações do overlay ficam recolhidas.
+- **0.5.1:** um crash com os alvos da Pedra Sheikah (Magnesis, câmera) num ator que já tinha sumido (#415, #596;
+  correção do SavageWindRecomp); o movimento dos controles Nintendo no Android (eixos, relógio, viés do giroscópio;
+  PR #545); o mapa centralizado em 16:9 em telas estreitas, opcional (PR #574); Mali: a thread de espera da GPU ligada
+  por padrão (PR #466). O código do jogo precisa ser compilado de novo uma vez.
+- **0.5.2:** mods de código (#390): mods com pasta `exefs` (patches IPS do código do jogo e módulos extras como o
+  `subsdk6`) agora funcionam, nos modos Recompilado e Nativo - por exemplo, a tradução árabe que forma o próprio texto;
+  mais um crash com os alvos da Pedra Sheikah coberto (#401). O código do jogo precisa ser compilado de novo uma vez.
+- **0.5.3:** Compatibilidade do driver > **Profundidade de 16 bits (sombras)**: D16, D32 ou D24. O Automático dos
+  Huawei Maleoon agora é D24 em vez de D32, que deixava cenas inteiras escuras (#516; o 920C da #240 recusa D16 e D32).
+- **0.5.4:** o código próprio de um mod (módulos `exefs/subsdkN`) só carrega quando você liga a nova linha dele na
+  página de Mods - módulos feitos só para o Switch, como o do BOTW Optimizer, paravam o jogo depois de Jogar (#602); o
+  crash do ator que já sumiu coberto em nove pontos, também no modo Nativo (#611, #401); os Huawei Maleoon não seguem
+  mais os caminhos da Mali (#240); correção do ADPF (#544). O código do jogo precisa ser compilado de novo uma vez.
+- **0.6.0:** **co-op (experimental, só na versão 1.9.0 do jogo)**: até 4 celulares na mesma Hyrule, no mesmo Wi-Fi
+  ou pela internet (códigos de convite e de resposta, IPv6, Tailscale); quem entra pode jogar no mundo do anfitrião e
+  levar de volta o que o seu Link ganhou; inimigos, baús, hora e clima compartilhados, Feras Divinas, raios e mais (um
+  port do SavageWind-Coop). Menus e tela inicial novos; câmera direta e botão do mapa nos controles touch (#623,
+  #629); Mali: acertos do cache resolvidos na hora no r49+ (PR #529). O código do jogo precisa ser compilado de novo
+  uma vez.
+- **0.6.1:** co-op com PC: **Jogar com PC (Savage Wind Co-op 0.3.0)** entra ou cria uma sala para o Savage Wind
+  Co-op 0.3.0 no mesmo Wi-Fi (dois jogadores, cada um no próprio mundo); o passo a passo do co-op está neste README.
+- **0.6.2:** salas mistas de Android e PC para até quatro jogadores na versão 1.9.0 do jogo. Voz cifrada entre
+  Androids, com microfone aberto ou segurar para falar, moderação do anfitrião e volumes separados de música e efeitos.
+  Correção das listras ao abrir overlays no Turnip com Adreno 740 e One UI 9.
 - **Problemas conhecidos:** a grama baixa só aparece de perto; reflexos da água podem acompanhar a câmera; o fundo
   do menu de pausa pode ficar preto no driver padrão da Qualcomm; Link pode piscar no primeiro golpe no modo nativo;
   a chuva cai mais devagar que no console.
@@ -163,8 +187,9 @@ Desde a **0.2.12-beta**, enquanto você joga no mundo, os controles de toque mos
    **Configurações > Arquivos > Driver Vulkan**. Se o app informar que o driver Vulkan é antigo ao abrir, toque e
    segure o ícone do app e escolha **Escolher driver** antes de iniciar o jogo.
 
-Atualizar da 0.2.x para a 0.5.0-beta não exige recompilar o código do jogo. Os shaders são compilados novamente uma
-vez, então os primeiros minutos podem ter travadinhas. Para relatar um problema, abra uma
+Ao atualizar de uma versão anterior à 0.6.0-beta, a tela inicial pede para compilar o código do jogo de novo uma vez.
+A atualização da 0.6.0-beta ou da 0.6.1-beta para a 0.6.2-beta reutiliza o código existente. Os shaders são compilados
+novamente uma vez, então os primeiros minutos podem ter travadinhas. Para relatar um problema, abra uma
 [issue](https://github.com/mamcjr/BOTWRecompAndroid/issues) com celular, GPU, driver, versão do jogo e um log de
 **Configurações > Arquivos > Salvar um arquivo de log**.
 
@@ -185,6 +210,71 @@ console**. Nenhuma chave vem com este projeto nem é baixada.
   da própria atualização), então uma importação concluída é exatamente o conteúdo do jogo. NSZ/XCZ não são suportados.
 
 Detalhes, formatos e testes: [docs/IMPORT-NSP-XCI.md](docs/IMPORT-NSP-XCI.md).
+
+## Co-op (experimental)
+
+Até 4 celulares na mesma Hyrule, sem servidor nosso: os celulares conversam direto entre si. **Só na versão 1.9.0 do
+jogo**, e os celulares podem usar a versão 0.6.0-beta ou mais recente. É um port do lado do jogo do
+[SavageWind-Coop](https://github.com/Jaumjvrs/SavageWind-Coop). Pode haver dessincronias.
+
+**Em cada celular, uma vez:**
+
+1. Abra **Configurações > Multijogador**, ligue **Ativar co-op** e reinicie o jogo.
+2. Na mesma página, escolha um **Apelido** e a **Cor do marcador**.
+
+**Mesmo Wi-Fi:**
+
+1. O anfitrião carrega o save, abre **Configurações > Multijogador** e, em **Criar uma sala**, toca em **Criar sala**
+   (deixe o **Código da sala** vazio para gerar um código). O botão só fica ativo depois que um save é carregado.
+2. Os outros também carregam um save, abrem a mesma página, acham a sala em **Salas nesta rede** e tocam em
+   **Entrar**. Se a lista ficar vazia, digite o endereço do anfitrião em **Entrar em uma sala > Endereço ou link** e
+   toque em **Entrar na sala**.
+
+**Pela internet:**
+
+1. O anfitrião cria a sala **com um Código da sala**.
+2. Na sala, em **Jogar pela internet**, o anfitrião toca em **Gerar código de convite**, depois em **Copiar código de
+   convite**, e manda o código para os amigos. O código contém o IP do anfitrião: mande só para quem você conhece.
+3. Cada amigo copia o código, toca em **Colar convite** em **Entrar em uma sala** e depois em **Entrar na sala**.
+4. Se não conectar, o amigo toca em **Copiar código de resposta** e manda esse código de volta; o anfitrião toca em
+   **Colar código de resposta**. Se o app avisar que uma conexão direta provavelmente não funciona nessa rede, use o
+   [Tailscale](https://tailscale.com/) em todos os celulares (a sala mostra o **Endereço da VPN (Tailscale)** para
+   entrar) ou o mesmo Wi-Fi. Endereços IPv6 também funcionam.
+5. O uso de dados móveis é de cerca de 0,3 a 1 GB por hora em cada celular.
+
+**Mundo de quem:** depois de conectar, o convidado escolhe **Entrar no mundo do anfitrião** (jogar no mundo do
+anfitrião com o próprio Link: corações, vigor, itens e armaduras; o que o Link dele ganhar volta para o save dele ao
+sair, e o progresso do mundo fica com o anfitrião) ou **Só conectar** (cada um no próprio mundo, vendo os outros). O
+save do convidado nunca é alterado enquanto ele está no mundo do anfitrião.
+
+**Compartilhado:** os outros Links com equipamento e animações, inimigos (dano exato), baús, itens e progresso, hora e
+clima, lua de sangue, cavalos, runas, flechas, fogo e grama, NPCs, as Feras Divinas e o castelo, labirintos de
+giroscópio e raios.
+
+**Com um PC:** até quatro jogadores no mesmo Wi-Fi com a versão 1.9.0 do jogo em todos os aparelhos.
+No PC, use [Savage Wind](https://github.com/Revivedx/SavageWindRecomp) 0.7.0-beta.1 com
+[SavageWind-Coop](https://github.com/Jaumjvrs/SavageWind-Coop) 0.3.0.
+
+1. **Celular hospeda:** carregue um save, abra **Configurações > Multijogador > Criar sala** e use o endereço e o código
+   exibidos para entrar pelo menu Co-op do PC. Se deixar o campo vazio, o app gera um código. Celulares entram pela
+   lista de salas ou pelo endereço. Só um anfitrião Android com esta atualização aceita PCs na mesma sala que celulares.
+2. **PC hospeda:** no celular, abra **Jogar com um PC**, preencha o endereço IPv4 e o código exibidos no PC e use
+   **Entrar na sala do PC**. Repita em cada celular que quiser entrar.
+
+Enquanto houver PC na sala, cada jogador permanece no próprio mundo. O co-op sincroniza jogadores e eventos
+compatíveis, como dano e inimigos. Para PCs, use endereço IPv4 e código manualmente.
+
+Se algo der errado, abra uma [issue](https://github.com/mamcjr/BOTWRecompAndroid/issues) com o log de **cada** celular
+(**Configurações > Arquivos > Salvar um arquivo de log**).
+
+### Voz da sala no Android (experimental)
+
+Em **Áudio → Chat por voz**, escolha se você quer ouvir automaticamente ao entrar e ajuste o volume dos outros jogadores. O microfone começa desligado. Na lista de **Jogadores**, ao lado do ping, toque no microfone da sua linha para ativá-lo. Em **Áudio → Modo do microfone**, escolha **Segurar para falar** ou **Microfone aberto**. O botão touch fica ao lado do analógico de movimento. Segure-o no primeiro modo ou toque para silenciar e reativar no modo aberto. O alto-falante controla a voz só para você. O anfitrião pode silenciar o microfone de um convidado para a sala e usar o **X** para removê-lo.
+
+Em salas Android com código, o canal cifrado é negociado automaticamente usando o código que o jogo já usa para entrar. O anfitrião pode desligar a voz sem encerrar a partida. O PC pode continuar na partida mista, com voz entre os Androids. A compilação usa o Opus instalado por `android/deps/build_deps.sh`.
+
+O app ativa a supressão de ruído do Android quando o aparelho oferece esse efeito. Em **Áudio**, os controles
+**Música** e **Efeitos sonoros** entram em vigor ao reiniciar o jogo.
 
 ## Testando no Android (desenvolvedores)
 
@@ -221,6 +311,8 @@ A meta atual do projeto é adquirir um **POCO X7 Pro (US$ 455)**, um celular de 
   runtime de onde este projeto parte (MIT, ver [LICENSE](LICENSE)). O README original fica em [docs/las/](docs/las/).
 - [LASRecompAndroid](https://github.com/mamcjr/LASRecompAndroid), o porte dele para Android: o app, a compilação do
   código do jogo no celular, os controles de toque, os mods, a compatibilidade do driver e os menus em português.
+- [Jaumjvrs](https://github.com/Jaumjvrs), pelo [SavageWind-Coop](https://github.com/Jaumjvrs/SavageWind-Coop) (MIT),
+  o mod de co-op do PC do qual o co-op daqui é um port.
 - [Revivedx](https://github.com/Revivedx), pelo [SavageWindRecomp](https://github.com/Revivedx/SavageWindRecomp) (MIT),
   a referência para a 1.8.2: ritmo de quadros, resolução interna, as correções do kernel do SDK 20, setjmp.
 - [Nycolazs](https://github.com/Nycolazs), pelo LASRecomp-Android-Plus (MIT): compatibilidade de drivers Vulkan.

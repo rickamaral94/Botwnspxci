@@ -54,6 +54,8 @@ struct KThread {
     KThread *core0_next;   // a core's runnable queue (c0_m)
     int32_t tid;           // its host thread's id (kernel_busiest_threads: the ADPF session)
     uint64_t cpu_seen;     // kernel_busiest_threads: its CPU time at the last look
+    int hle_depth;         // kernel.c kernel_hle_enter: host functions the game has called and not returned from
+    bool turn_owed;        // ... and a wait ended inside one: its core's turn is taken back on the way out
 #endif
 };
 

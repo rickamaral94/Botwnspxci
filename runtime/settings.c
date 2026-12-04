@@ -1,6 +1,7 @@
 #include "settings.h"
 
 #include <math.h>
+#include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -30,12 +31,17 @@ const char *settings_file(void) {
 
 Settings g_settings = {
     .aspect = ASPECT_UNLOCKED,
+    .center_world_map = false,
     .fullscreen = false,
     .volume = 1.0f,
+    .music_volume = 100,
+    .effects_volume = 100,
     .reverb = true,
     .movie_audio = true,
     .motion = true,
+    .pad_gyro_axes_rev = PAD_GYRO_AXES_REV,
     .shadows = true,
+    .coop_port = 47000,
 #ifdef __ANDROID__
     .show_fps = true,  // (the performance overlay, ui/perf_overlay.mm: on until turned off in the menu)
     .touch_controls = true,
@@ -49,10 +55,14 @@ Settings g_settings = {
     .touch_scheme = 1,
     .touch_pos2 = {{-1, -1}, {-1, -1}, {-1, -1}, {-1, -1}, {-1, -1}, {-1, -1}, {-1, -1}, {-1, -1}, {-1, -1}, {-1, -1},
                    {-1, -1}, {-1, -1}, {-1, -1}, {-1, -1}, {-1, -1}, {-1, -1}, {-1, -1}, {-1, -1}, {-1, -1}, {-1, -1}, {-1, -1},
-                   {-1, -1}, {-1, -1}, {-1, -1}},
+                   {-1, -1}, {-1, -1}, {-1, -1}, {-1, -1}},
     .touch_scale = 1.0f,
     .touch_opacity = 1.0f,
     .touch_drag_sens = 1.0f,
+    .touch_cam_direct = true,
+    .touch_cam_sens = 1.0f,
+    .touch_cam_sens_y = 0.75f,
+    .touch_cam_aim = 0.7f,
     .touch_aim_sens = 1.0f,
     .touch_talk = true,
     .touch_minimap_top = true,
@@ -64,6 +74,7 @@ Settings g_settings = {
     .turnip_lrz = -1,
     .present_fifo = -1,
     .dyn_render = -1,
+    .depth16 = -1,
     .event_fps_unlock = false,  // (some events count frames: hle/framepace.c in_event)
     .framegen = false,
     .fg_flow = 2,
@@ -221,13 +232,19 @@ const char *settings_language_name(void) {
     return "English";
 }
 
+static pthread_mutex_t g_settings_lock = PTHREAD_MUTEX_INITIALIZER;
 static Settings g_defaults;  // (the defaults above, kept before the file overrides them: settings_reset_defaults)
 static bool g_have_defaults;
 
 void settings_reset_defaults(void) {
-    if (!g_have_defaults) return;
+    pthread_mutex_lock(&g_settings_lock);
+    if (!g_have_defaults) {
+        pthread_mutex_unlock(&g_settings_lock);
+        return;
+    }
     const Settings *d = &g_defaults;
     g_settings.aspect = d->aspect;
+    g_settings.center_world_map = d->center_world_map;
     g_settings.fullscreen = d->fullscreen;
     g_settings.res_mode = d->res_mode;
     g_settings.upscaler = d->upscaler;
@@ -235,6 +252,8 @@ void settings_reset_defaults(void) {
     g_settings.antialias = d->antialias;
     g_settings.shadows = d->shadows;
     g_settings.volume = d->volume;
+    g_settings.music_volume = d->music_volume;
+    g_settings.effects_volume = d->effects_volume;
     g_settings.reverb = d->reverb;
     g_settings.movie_audio = d->movie_audio;
     g_settings.show_fps = d->show_fps;
@@ -242,6 +261,7 @@ void settings_reset_defaults(void) {
     g_settings.motion_source = d->motion_source;
     g_settings.motion_flat = d->motion_flat;
     g_settings.pad_gyro_axes = d->pad_gyro_axes;
+    g_settings.pad_gyro_axes_rev = d->pad_gyro_axes_rev;
     g_settings.lsfg = d->lsfg;
     g_settings.lsfg_mult = d->lsfg_mult;
     g_settings.lsfg_flow = d->lsfg_flow;
@@ -274,6 +294,7 @@ void settings_reset_defaults(void) {
     g_settings.queue_thread = d->queue_thread;
     g_settings.files_in_place = d->files_in_place;
 #endif
+    pthread_mutex_unlock(&g_settings_lock);
 }
 
 void settings_load(void) {
@@ -288,7 +309,7 @@ void settings_load(void) {
 #else
     char line[256];
 #endif
-    bool tip_key = false, aspect_key = false, output_key = false;
+    bool tip_key = false, aspect_key = false, output_key = false, pad_gyro_axes_rev_key = false;
     while (fgets(line, sizeof line, f)) {
         char key[64];
 #ifdef __ANDROID__
@@ -299,8 +320,11 @@ void settings_load(void) {
         if (sscanf(line, " %63[^= ] = %127[^\r\n]", key, val) < 1) continue; val[strcspn(val, "\r\n")] = 0;
 #endif
         if (!strcmp(key, "aspect")) g_settings.aspect = !strcmp(val, "original") ? ASPECT_ORIGINAL : ASPECT_UNLOCKED;
+        else if (!strcmp(key, "center_world_map")) g_settings.center_world_map = atoi(val) != 0;
         else if (!strcmp(key, "fullscreen")) g_settings.fullscreen = atoi(val) != 0;
         else if (!strcmp(key, "volume")) g_settings.volume = (float)atof(val);
+        else if (!strcmp(key, "music_volume")) g_settings.music_volume = atoi(val);
+        else if (!strcmp(key, "effects_volume")) g_settings.effects_volume = atoi(val);
         else if (!strcmp(key, "reverb")) g_settings.reverb = atoi(val) != 0;
         else if (!strcmp(key, "movie_audio")) g_settings.movie_audio = atoi(val) != 0;
         else if (!strcmp(key, "show_fps")) g_settings.show_fps = atoi(val) != 0;
@@ -308,6 +332,7 @@ void settings_load(void) {
         else if (!strcmp(key, "motion_source")) g_settings.motion_source = atoi(val) >= 0 && atoi(val) <= 2 ? atoi(val) : 0;
         else if (!strcmp(key, "motion_flat")) g_settings.motion_flat = atoi(val) != 0;
         else if (!strcmp(key, "pad_gyro_axes")) g_settings.pad_gyro_axes = atoi(val) >= 0 && atoi(val) <= 3 ? atoi(val) : 0;
+        else if (!strcmp(key, "pad_gyro_axes_rev")) g_settings.pad_gyro_axes_rev = atoi(val), pad_gyro_axes_rev_key = true;
         else if (!strcmp(key, "frame_generation")) g_settings.lsfg = atoi(val) != 0;
         else if (!strcmp(key, "frame_generation_mult")) g_settings.lsfg_mult = atoi(val);
         else if (!strcmp(key, "frame_generation_flow")) g_settings.lsfg_flow = atoi(val);
@@ -350,6 +375,8 @@ void settings_load(void) {
         else if (!strcmp(key, "turnip_lrz")) g_settings.turnip_lrz = !strcmp(val, "auto") ? -1 : atoi(val) != 0;
         else if (!strcmp(key, "present_fifo")) g_settings.present_fifo = !strcmp(val, "auto") ? -1 : atoi(val) != 0;
         else if (!strcmp(key, "dyn_render")) g_settings.dyn_render = !strcmp(val, "auto") ? -1 : atoi(val) != 0;
+        else if (!strcmp(key, "depth16"))  // (auto / d16 / d32 / d24: vulkan/textures.c depth16)
+            g_settings.depth16 = !strcmp(val, "d16") ? 0 : !strcmp(val, "d32") ? 1 : !strcmp(val, "d24") ? 2 : -1;
         else if (!strcmp(key, "log_file")) g_settings.log_file = atoi(val) != 0;
         else if (!strcmp(key, "gpu_model")) snprintf(g_settings.gpu_model, sizeof g_settings.gpu_model, "%s", val);
         else if (!strcmp(key, "driver_env")) snprintf(g_settings.driver_env, sizeof g_settings.driver_env, "%s", val);
@@ -358,6 +385,10 @@ void settings_load(void) {
         else if (!strcmp(key, "touch_opacity")) g_settings.touch_opacity = (float)atof(val);
         else if (!strcmp(key, "touch_drag_camera")) g_settings.touch_drag_camera = atoi(val) != 0;
         else if (!strcmp(key, "touch_drag_sens")) g_settings.touch_drag_sens = (float)atof(val);
+        else if (!strcmp(key, "touch_cam_direct")) g_settings.touch_cam_direct = atoi(val) != 0;
+        else if (!strcmp(key, "touch_cam_sens")) g_settings.touch_cam_sens = fminf(fmaxf((float)atof(val), 0.1f), 5);
+        else if (!strcmp(key, "touch_cam_aim")) g_settings.touch_cam_aim = fminf(fmaxf((float)atof(val), 0.1f), 5);
+        else if (!strcmp(key, "touch_cam_sens_y")) g_settings.touch_cam_sens_y = fminf(fmaxf((float)atof(val), 0.1f), 5);
         else if (!strcmp(key, "stick_deadzone")) g_settings.stick_deadzone = fminf(fmaxf((float)atof(val), 0), 0.4f);
         else if (!strcmp(key, "vibration")) g_settings.vibration = atoi(val) < 0 ? 0 : atoi(val) > 100 ? 100 : atoi(val);
         else if (!strcmp(key, "vibration_phone")) g_settings.vibration_phone = atoi(val) != 0;
@@ -423,30 +454,47 @@ void settings_load(void) {
         }
         else if (!strcmp(key, "menu_tip_seen")) g_settings.menu_tip_seen = atoi(val) != 0, tip_key = true;
         else if (!strcmp(key, "mods_off")) snprintf(g_settings.mods_off, sizeof g_settings.mods_off, "%s", val);
+        else if (!strcmp(key, "coop_enabled")) g_settings.coop_enabled = atoi(val) != 0;
+        else if (!strcmp(key, "coop_pc")) g_settings.coop_pc = atoi(val) != 0;
+        else if (!strcmp(key, "coop_tint")) g_settings.coop_tint = atoi(val) >= 0 && atoi(val) < 8 ? atoi(val) : 0;
+        else if (!strcmp(key, "coop_port")) g_settings.coop_port = atoi(val) >= 1 && atoi(val) <= 65535 ? atoi(val) : 47000;
+        else if (!strcmp(key, "coop_name")) snprintf(g_settings.coop_name, sizeof g_settings.coop_name, "%s", val);
+        else if (!strcmp(key, "coop_room")) snprintf(g_settings.coop_room, sizeof g_settings.coop_room, "%s", val);
+        else if (!strcmp(key, "coop_addr")) snprintf(g_settings.coop_addr, sizeof g_settings.coop_addr, "%s", val);
+        else if (!strcmp(key, "mods_code")) snprintf(g_settings.mods_code, sizeof g_settings.mods_code, "%s", val);
         else if (!strcmp(key, "aspect_asked")) g_settings.aspect_asked = atoi(val) != 0, aspect_key = true;
         else bind_settings_load(key, val);  // bind_pad_* / bind_key_*: runtime/hle/bindings.c
     }
     fclose(f);
+    if (!pad_gyro_axes_rev_key)
+        g_settings.pad_gyro_axes_rev = g_settings.pad_gyro_axes ? 1 : PAD_GYRO_AXES_REV;
     if (!tip_key) g_settings.menu_tip_seen = true;  // (a settings file from before the note: not a first launch)
     if (!aspect_key) g_settings.aspect_asked = true;  // (likewise: the aspect ratio was chosen already)
     if (g_settings.volume < 0) g_settings.volume = 0;
     if (g_settings.volume > 2) g_settings.volume = 2;
+    g_settings.music_volume = g_settings.music_volume < 0 ? 0 : g_settings.music_volume > 100 ? 100 : g_settings.music_volume;
+    g_settings.effects_volume = g_settings.effects_volume < 0 ? 0 : g_settings.effects_volume > 100 ? 100 : g_settings.effects_volume;
     LOG("[settings] loaded %s\n", SETTINGS_FILE);
 }
 
-void settings_save(void) {
+static void settings_save_locked(void) {
     FILE *f = fopen(SETTINGS_FILE, "w");
     if (!f) { LOG("[settings] cannot write %s\n", SETTINGS_FILE); return; }
     fprintf(f, "# BOTWRecompAndroid settings (edited from the in-game menu: F1, Esc, or Minus+Plus on a controller)\n");
     fprintf(f, "aspect = %s\n", g_settings.aspect == ASPECT_ORIGINAL ? "original" : "unlocked");
+    fprintf(f, "center_world_map = %d\n", g_settings.center_world_map);
     fprintf(f, "fullscreen = %d\n", g_settings.fullscreen);
     fprintf(f, "volume = %.2f\n", g_settings.volume);
+    fprintf(f, "music_volume = %d\neffects_volume = %d\n", g_settings.music_volume, g_settings.effects_volume);
     fprintf(f, "reverb = %d\n", g_settings.reverb);
     fprintf(f, "movie_audio = %d\n", g_settings.movie_audio);
     fprintf(f, "show_fps = %d\n", g_settings.show_fps);
     fprintf(f, "motion = %d\nmotion_source = %d\nmotion_flat = %d\n", g_settings.motion, g_settings.motion_source,
             g_settings.motion_flat);
     fprintf(f, "pad_gyro_axes = %d\n", g_settings.pad_gyro_axes);
+    if (g_settings.pad_gyro_axes_rev >= PAD_GYRO_AXES_REV || g_settings.pad_gyro_axes == 0)
+        fprintf(f, "pad_gyro_axes_rev = %d\n",
+                g_settings.pad_gyro_axes_rev >= PAD_GYRO_AXES_REV ? g_settings.pad_gyro_axes_rev : PAD_GYRO_AXES_REV);
     fprintf(f, "frame_generation = %d\nframe_generation_mult = %d\nframe_generation_flow = %d\n", g_settings.lsfg,
             g_settings.lsfg_mult, g_settings.lsfg_flow);
 #ifdef __ANDROID__
@@ -483,10 +531,16 @@ void settings_save(void) {
     fprintf(f, "low_ram = %s\n", TRI(g_settings.low_ram));
     fprintf(f, "present_fifo = %s\n", TRI(g_settings.present_fifo));
     fprintf(f, "dyn_render = %s\n", TRI(g_settings.dyn_render));
+    {
+        static const char *const d16[] = {"d16", "d32", "d24"};
+        fprintf(f, "depth16 = %s\n", g_settings.depth16 >= 0 && g_settings.depth16 <= 2 ? d16[g_settings.depth16] : "auto");
+    }
 #undef TRI
     fprintf(f, "touch_drag_camera = %d\ntouch_drag_sens = %.2f\ntouch_sticks_hidden = %d\ntouch_half_areas = %d\n",
             g_settings.touch_drag_camera, g_settings.touch_drag_sens, g_settings.touch_sticks_hidden,
             g_settings.touch_half_areas);
+    fprintf(f, "touch_cam_direct = %d\ntouch_cam_sens = %.2f\ntouch_cam_sens_y = %.2f\ntouch_cam_aim = %.2f\n",
+            g_settings.touch_cam_direct, g_settings.touch_cam_sens, g_settings.touch_cam_sens_y, g_settings.touch_cam_aim);
     fprintf(f, "touch_minimap_top = %d\n", g_settings.touch_minimap_top ? 1 : 0);
     fprintf(f, "stick_deadzone = %.2f\n", g_settings.stick_deadzone);
     fprintf(f, "vibration = %d\nvibration_phone = %d\n", g_settings.vibration, g_settings.vibration_phone ? 1 : 0);
@@ -520,8 +574,40 @@ void settings_save(void) {
     fprintf(f, "aspect_asked = %d\n", g_settings.aspect_asked);
     fprintf(f, "menu_tip_seen = %d\n", g_settings.menu_tip_seen);
     fprintf(f, "mods_off = %s\n", g_settings.mods_off);
+    fprintf(f, "coop_enabled = %d\ncoop_pc = %d\ncoop_tint = %d\ncoop_port = %d\ncoop_name = %s\ncoop_room = %s\ncoop_addr = %s\n",
+            g_settings.coop_enabled, g_settings.coop_pc, g_settings.coop_tint, g_settings.coop_port, g_settings.coop_name, g_settings.coop_room,
+            g_settings.coop_addr);
+    fprintf(f, "mods_code = %s\n", g_settings.mods_code);
     bind_settings_save(f);
     fclose(f);
+}
+
+void settings_save(void) {
+    pthread_mutex_lock(&g_settings_lock);
+    settings_save_locked();
+    pthread_mutex_unlock(&g_settings_lock);
+}
+
+bool settings_migrate_pad_gyro_axes(int *out_prev) {
+    pthread_mutex_lock(&g_settings_lock);
+    if (g_settings.pad_gyro_axes == 0 || g_settings.pad_gyro_axes_rev >= PAD_GYRO_AXES_REV) {
+        pthread_mutex_unlock(&g_settings_lock);
+        return false;
+    }
+    if (out_prev) *out_prev = g_settings.pad_gyro_axes;
+    g_settings.pad_gyro_axes = 0;
+    g_settings.pad_gyro_axes_rev = PAD_GYRO_AXES_REV;
+    settings_save_locked();
+    pthread_mutex_unlock(&g_settings_lock);
+    return true;
+}
+
+void settings_set_pad_gyro_axes(int val) {
+    pthread_mutex_lock(&g_settings_lock);
+    g_settings.pad_gyro_axes = (val >= 0 && val <= 3) ? val : 0;
+    g_settings.pad_gyro_axes_rev = PAD_GYRO_AXES_REV;
+    settings_save_locked();
+    pthread_mutex_unlock(&g_settings_lock);
 }
 
 #ifdef __ANDROID__

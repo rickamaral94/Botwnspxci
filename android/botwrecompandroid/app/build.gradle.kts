@@ -25,8 +25,8 @@ android {
         applicationId = "com.botwrecomp.android"
         minSdk = 30
         targetSdk = 36
-        versionCode = 61
-        versionName = "0.5.0-amaral.23"
+        versionCode = 62
+        versionName = "0.6.2-amaral.24"
         ndk {
             abiFilters += "arm64-v8a"
         }
@@ -59,6 +59,10 @@ android {
     }
 
     packaging {
+        resources {
+            merges += setOf("META-INF/LICENSE", "META-INF/LICENSE.txt", "META-INF/LICENSE.md", "META-INF/NOTICE", "META-INF/NOTICE.txt", "META-INF/NOTICE.md")
+            excludes += "META-INF/versions/**"
+        }
         jniLibs {
             useLegacyPackaging = true  // adrenotools loads its hooks from nativeLibraryDir
             pickFirsts += listOf("**/libSDL3.so", "**/libshaderc_shared.so", "**/libavcodec.so", "**/libavformat.so",
@@ -98,8 +102,13 @@ val prepareBotwRecompAndroid by tasks.registering {
     val background = repo.resolve("assets/artwork/great-plateau-background-v2.png")
     val touchSkin = repo.resolve("assets/artwork/sheikah-touch-atlas-v1.png")
     val touchActions = repo.resolve("assets/artwork/touch-actions-v1.png")
+    // the menus' BOTW Mobile UI v2.1 (runtime/ui/ui_theme.mm): Karla (OFL) in four weights and the icon atlas
+    val karla = listOf("Regular", "Medium", "Text", "SemiBold", "Bold").map { repo.resolve("third_party/fonts/Karla/Karla-$it.ttf") }
+    val uiIcons = repo.resolve("assets/artwork/ui-icons-v2@3x.png")
+    val sheikahIcons = repo.resolve("assets/artwork/ui-icons-sheikah-v3@3x.png")  // (the approved illustrated icons, v3)
     val libs = listOf("libSDL3.so", "libshaderc_shared.so", "libavcodec.so", "libavformat.so", "libavutil.so", "libswscale.so")
-    inputs.files(smaa, font, icon, background, touchSkin, touchActions)
+    inputs.files(smaa, font, icon, background, touchSkin, touchActions, uiIcons, sheikahIcons)
+    inputs.files(karla)
     inputs.files(libs.map { deps.resolve("lib/$it") }.filter { it.exists() })
     if (deps.resolve("gen").exists()) inputs.dir(deps.resolve("gen"))  // (the game code's builder, below)
     inputs.files(listOf("tools/gen.py", "tools/lifter.py", "tools/analyze.py", "tools/nso.py", "tools/passes.py", "tools/patches.py",
@@ -124,6 +133,9 @@ val prepareBotwRecompAndroid by tasks.registering {
         background.copyTo(out.resolve("assets/res/launcher-background.png"), overwrite = true)
         touchSkin.copyTo(out.resolve("assets/res/sheikah-touch-atlas.png"), overwrite = true)
         touchActions.copyTo(out.resolve("assets/res/touch-actions.png"), overwrite = true)
+        for (f in karla) f.copyTo(out.resolve("assets/res/${f.name}"), overwrite = true)
+        uiIcons.copyTo(out.resolve("assets/res/ui-icons@3x.png"), overwrite = true)
+        sheikahIcons.copyTo(out.resolve("assets/res/ui-icons-sheikah@3x.png"), overwrite = true)
         icon.copyTo(out.resolve("res/mipmap-xxxhdpi/ic_launcher.png"), overwrite = true)
         // the game code's builder (docs/las/ANDROID-PORT.md, Fase 6; android/deps/build_gen_deps.sh): its programs and
         // libraries as native libraries (Android runs binaries only from nativeLibraryDir), the rest as assets/gen
@@ -170,4 +182,8 @@ val prepareBotwRecompAndroid by tasks.registering {
 tasks.named("preBuild") { dependsOn(prepareBotwRecompAndroid) }
 tasks.matching { it.name.startsWith("configureCMake") || it.name.startsWith("buildCMake") }.configureEach {
     dependsOn(prepareBotwRecompAndroid)
+}
+
+dependencies {
+    implementation("org.bouncycastle:bctls-jdk18on:1.87")
 }

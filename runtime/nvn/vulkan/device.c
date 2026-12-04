@@ -10,6 +10,7 @@
 #ifdef __ANDROID__
 #include <android/native_window.h>
 #include <dlfcn.h>
+#include <sys/system_properties.h>
 #endif
 
 #include "../../diag.h"
@@ -19,6 +20,7 @@
 #include "../../ui/menu.h"
 #include "vk.h"
 #include "dyn_vi.h"
+#include "warm_cache_fastpath.h"
 #include "timing_trace.h"
 #include "device_compat.h"
 #include "../output_scale.h"
@@ -957,6 +959,19 @@ static void create_device(void) {
         vids.pNext = f.pNext;
         f.pNext = &vids;
     }
+    // Enable Vulkan 1.3 pipelineCreationCacheControl on verified Mali r49+ drivers so warm cache hits resolve inline
+    // without skipping frames (LARECOMP_VK_CACHE_CTRL=1/0 overrides, LARECOMP_VK_NO_CACHE_CTRL=1: off).
+    const char *pcc_env = getenv("LARECOMP_VK_CACHE_CTRL");
+    bool no_pcc = env_on("LARECOMP_VK_NO_CACHE_CTRL");
+    bool no_pcache = getenv("LARECOMP_VK_NO_PIPELINE_CACHE") != NULL;
+    VkBool32 pcc_enable_v13 = VK_FALSE;
+    const char *pcc_why = NULL;
+    g_vk.pipe_cache_ctrl = vk_pipe_cache_ctrl_select(
+        g_vk.api, h13.pipelineCreationCacheControl, (uint32_t)driver.driverID, driver.driverInfo,
+        driver_props, pcc_env, no_pcc, no_pcache, &pcc_enable_v13, &pcc_why);
+    if (g_vk.api >= VK_API_VERSION_1_3)
+        f13.pipelineCreationCacheControl = pcc_enable_v13;
+    LOG("[vk-cap] pipeline cache control: %s (%s)\n", g_vk.pipe_cache_ctrl ? "on" : "off", pcc_why);
 #endif
 #ifdef __ANDROID__
     {   // Frame generation (vulkan/framegen.c, docs/FRAMEGEN.md): only with Video > Frame generation on and the
@@ -2556,7 +2571,7 @@ void ui_window_init(void) {
         // the last start's; unknown: on.
         int lrz = g_settings.turnip_lrz;
         char model[64] = "";
-        if (lrz < 0) {
+        {
             FILE *f = fopen("/sys/class/kgsl/kgsl-3d0/gpu_model", "r");
             if (f) {
                 if (!fgets(model, sizeof model, f)) model[0] = 0;
@@ -2564,8 +2579,17 @@ void ui_window_init(void) {
                 model[strcspn(model, "\r\n")] = 0;
             }
             if (!model[0]) snprintf(model, sizeof model, "%s", g_settings.gpu_model);
-            lrz = !model[0] || vk_lrz_auto(model);
         }
+        // The Adreno 740 on One UI 9 uses the newer Qualcomm UBWC flag layout when Android composites
+        // the game with another layer. Match that layout in Turnip before creating the Vulkan device.
+        const char *custom_driver = getenv("LARECOMP_VK_DRIVER");
+        char one_ui[PROP_VALUE_MAX];
+        if (custom_driver && *custom_driver && !getenv("FD_DEV_FEATURES") && adreno_number(model) == 740 &&
+            __system_property_get("ro.build.version.oneui", one_ui) > 0 && atoi(one_ui) >= 90000) {
+            if (!setenv("FD_DEV_FEATURES", "enable_tp_ubwc_flag_hint=1", 0))
+                LOG("[vk] Adreno 740 on One UI %s: enabling the Turnip UBWC flag hint for Android overlays\n", one_ui);
+        }
+        if (lrz < 0) lrz = !model[0] || vk_lrz_auto(model);
         {   // #32: on the Adreno 840 and up (Mesa's a8xx, the Turnip Gen8 drivers from V30), shadowed ground turns red -
             // ir3 moving a shader's uniform buffer into its constants reads a draw's constants stale. With that off: no
             // tint and the same ~40 fps (a Z Fold 8). An IR3_SHADER_DEBUG from the driver variables wins.
@@ -2723,7 +2747,10 @@ bool vk_driver_is_radv(void) {
     return r > 0;
 }
 
-// ARM Mali proprietary driver (or vendor 0x13B5 when driverID is unset, e.g. Vulkan 1.1).
+// ARM Mali proprietary driver (or vendor 0x13B5 when driverID is unset, e.g. Vulkan 1.1). ARM's vendor id too: Huawei's
+// Maleoon driver (vendor 0x19e5) reports VK_DRIVER_ID_ARM_PROPRIETARY (driver-id 9) on a GPU of its own, and took
+// Mali's paths - in-place target reads on Automatic among them, after which the 920C crashed in the driver at the next
+// vkCmdBeginRendering whatever the depth format (#240, its four 0.5.3 logs; #301 likely the same).
 bool vk_driver_is_mali(void) {
     static _Atomic int m = -1;
     int cur = atomic_load_explicit(&m, memory_order_relaxed);
@@ -2733,7 +2760,7 @@ bool vk_driver_is_mali(void) {
             VkPhysicalDeviceProperties2 p = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2, .pNext = &d};
             vkGetPhysicalDeviceProperties2(g_vk.phys, &p);
         }
-        cur = (d.driverID == VK_DRIVER_ID_ARM_PROPRIETARY || (!d.driverID && g_vk.props.vendorID == 0x13B5)) ? 1 : 0;
+        cur = g_vk.props.vendorID == 0x13B5 && (d.driverID == VK_DRIVER_ID_ARM_PROPRIETARY || !d.driverID) ? 1 : 0;
         atomic_store_explicit(&m, cur, memory_order_relaxed);
     }
     return cur >= 0 ? cur > 0 : g_vk.props.vendorID == 0x13B5;

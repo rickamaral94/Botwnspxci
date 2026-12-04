@@ -37,6 +37,7 @@
 #include "../platform.h"
 #include "../settings.h"
 #include "../framepace.h"
+#include "../touch_cam.h"
 
 #ifdef LARECOMP_NO_FFMPEG
 static volatile int g_movie_playing;  // (no movie.c without FFmpeg: no movies)
@@ -105,6 +106,21 @@ bool diag_in_gameplay(void) {
 }
 
 bool framepace_in_event(void) { return g_game_version >= 182 && in_event(); }  // (hle/benchmark.c)
+
+// The active event's name ("Demo011_0"; 1.9.0): a char pointer at +0x68 of the event (coop_world.inc; the layout is
+// SavageWind-Coop's). "" when there is none or it isn't readable text.
+const char *framepace_event_name(void) {
+    if (g_game_version != 190 || !in_event()) return "";
+    uint64_t evt = *(uint64_t *)(uintptr_t)GV(0x7001cd8db8ull, 0x7001e3a638ull);
+    uint64_t ev = *(uint64_t *)(uintptr_t)(evt + 0x1d2b8), s = 0;
+    if (ev < GUEST_LO || ev + 0x70 >= GUEST_HI) return "";
+    s = *(uint64_t *)(uintptr_t)(ev + 0x68);
+    if (s < GUEST_LO || s + 32 >= GUEST_HI) return "";
+    const char *p = (const char *)(uintptr_t)s;
+    size_t n = 0;
+    while (n < 32 && p[n] >= 0x20 && p[n] < 0x7f) n++;
+    return n && n < 32 && !p[n] ? p : "";
+}
 
 // ---- thermal cap (Video > "30 fps when the phone overheats", g_settings.thermal_cap; after totk-android's
 // thermal_step, MIT): at 60 fps a phone heats until Android lowers its clocks, and the frame rate then jumps between 60
@@ -197,6 +213,32 @@ uint64_t framepace_period_ns(void) {
 // The frame loop's vsync wait: the present keeps the pace instead (1: skipped; 0: the game's own wait).
 int rt_frame_wait(void) { return framepace_on(); }
 
+// A stale actor in the game's target manager was ignored (tools/patches.py _stale_actor_helper / _stale_actor_target;
+// SavageWindRecomp's, #415 #596): the game would have crashed on it. Logged the first five times, then each power of two.
+void rt_stale_actor(void) {
+    static uint32_t n;
+    uint32_t k = __atomic_add_fetch(&n, 1, __ATOMIC_RELAXED);
+    if (k <= 5 || (k & (k - 1)) == 0) LOG("[game] a stale actor in the target manager was ignored (%u so far)\n", k);
+}
+
+// An actor the game can still ask for its link (SavageWindRecomp's, MIT, d13afb5): the actor, its link (+ 0x570) and the
+// link's + 0x88 each 8-aligned and inside the game's heap, room for what the game reads of each included. A stale one
+// is logged (rt_stale_actor) and answers 0. tools/patches.py's stale-actor sites (Recompiled) and runtime/native.c's
+// (Native) call it; #401's 0.5.0 link was inside the guest window but in the game's code.
+uint64_t kernel_heap_size(void);
+static int heap_holds(uint64_t a, uint64_t n) {
+    uint64_t top = HEAP_BASE + kernel_heap_size();
+    return !(a & 7) && a >= HEAP_BASE && a + n <= top;
+}
+int rt_actor_link_valid(uint64_t actor) {
+    if (heap_holds(actor, 0x578)) {
+        uint64_t link = *(const uint64_t *)(uintptr_t)(actor + 0x570);
+        if (heap_holds(link, 0x90) && heap_holds(*(const uint64_t *)(uintptr_t)(link + 0x88), 0x770)) return 1;
+    }
+    rt_stale_actor();
+    return 0;
+}
+
 // ------------------------------------------------------------------ presents
 // The controllers (sead::ControllerBase::updateDerivativeParams_, 0x7000d9d8a0) count how long each button has been
 // held, in frames, by a step the game keeps at 1 (a float at 0x7001c4ba40, read there only): the runtime sets it to
@@ -239,7 +281,12 @@ void rt_vfr_update(uint64_t vfr) {
     extern bool g_benchmark;
     extern void benchmark_vfr(void);
     if (g_benchmark) benchmark_vfr();  // (its held time and weather)
-    if (!framepace_on()) return;
+    {   // co-op's game frame (runtime/coop.c): Recompiled from here; Native calls it from its VFR fix with the registers
+        extern bool native_on(void);
+        extern void rt_coop_frame(Cpu *c);
+        if (!native_on()) rt_coop_frame(kernel_current_cpu());
+    }
+    if (!framepace_on()) { touch_cam_frame(VF(float, vfr, VFR_RATIO)); return; }
     static uint64_t last_t;
     static double real, given;  // seconds of real time and of game time handed out (only their gap matters)
     static double smooth;       // seconds between updates, averaged over about 20
@@ -352,6 +399,7 @@ void rt_vfr_update(uint64_t vfr) {
     }
     VF(float, vfr, VFR_RATIO) = ratio;
     VF(float, vfr, VFR_NEW_RATIO) = ratio;
+    touch_cam_frame(ratio);
     VF(uint32_t, vfr, VFR_INTERVAL) = iv;
     VF(uint8_t, vfr, VFR_CHANGED) = last_iv && iv != last_iv;
     last_iv = g_vfr_iv = iv;

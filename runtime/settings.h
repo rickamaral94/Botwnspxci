@@ -24,8 +24,11 @@ enum { LANG_AUTO = 0, N_LANGUAGES = 15 };
 extern const char *const g_language_codes[N_LANGUAGES];  // what the game is told: "ja", "en-US", "es", ...
 extern const char *const g_language_names[N_LANGUAGES];  // for the menu ("Auto", "Japanese", ..., "Spanish")
 
+enum { PAD_GYRO_AXES_REV = 2 };
+
 typedef struct {
     int aspect;          // ASPECT_*: unlocked = fill the window (wider/taller views), original = 16:9 with bars
+    bool center_world_map;  // use the original map proportions on narrow landscape screens in Unlocked mode
     bool fullscreen;
     int res_mode;        // RES_MATCH, 1..4 (N x the Switch's 1080p), RES_DYNAMIC, RES_Q75/50/25 (share of the display)
     int upscaler;        // UPSCALE_*: how a lower internal resolution reaches the window (MetalFX: macOS, FSR 1: Windows)
@@ -36,12 +39,15 @@ typedef struct {
     bool shadows;        // the game's shadows drawn (off: their draws skipped - a flatter picture, a little less GPU
                          // work; vulkan/exec.c)
     float volume;        // master volume, 1 = 100%
+    int music_volume;    // percent of the game's music group volume at boot
+    int effects_volume;  // percent of the game's effects group volume at boot
     bool reverb;         // room reverb effect
     bool movie_audio;
     bool show_fps;
     bool motion;          // the phone's (or a controller's) gyroscope as the controller's motion sensor (hle/motion.c)
     int motion_source;    // whose: 0 automatic (a controller's once its gyroscope is alive), 1 the phone's, 2 a controller's
     int pad_gyro_axes;    // a controller's gyroscope axis order: 0 as reported, 1 y,x,z, 2 z,y,x, 3 x,z,y (hle/motion.c, #511)
+    int pad_gyro_axes_rev; // 2: post-Nintendo-Android normalization (untagged non-zero swaps from 0.4.12 migrate to 0)
     bool lsfg; int lsfg_mult, lsfg_flow;  // frame generation (vulkan/lsfg): on, frames per game frame 2..4, motion resolution % (0: the game's)
     bool motion_flat;     // the phone's sensors as the Switch's screen in handheld mode, not a flat controller (hle/motion.c)
 #ifdef __ANDROID__
@@ -93,6 +99,9 @@ typedef struct {
     int present_fifo;     // the swapchain's present mode: 1 FIFO (each image waits for the screen), 0 MAILBOX; -1
                           // Automatic: FIFO on Adreno 7xx (#367: the picture froze with MAILBOX while the game ran on),
                           // MAILBOX elsewhere (vulkan/device.c present_mode; LARECOMP_VK_PRESENT over it)
+    int depth16;          // the game's 16-bit depth (NVN D16: its shadow maps) as: 0 D16, 1 D32, 2 D24; -1 Automatic (D32 on
+                          // Huawei Maleoon, whose driver rejected D16 views - #301 - else D16). Read when the game starts;
+                          // LARECOMP_DEPTH16=d16/d32/d24 over it (vulkan/textures.c depth16)
     int dyn_render;       // Vulkan dynamic rendering: 1 on, 0 classic VkRenderPass, -1 Automatic (off on ARM Mali r49+,
                           // on elsewhere: vulkan/device.c); LARECOMP_NO_DYNAMIC_RENDERING over it; restart to apply
     bool log_file;        // the log in a file as well (platform/android.c), to send with a report
@@ -105,7 +114,7 @@ typedef struct {
     float touch_pos[TOUCH_NCTL][2];  // each on-screen control's place, a share of the screen (negative: default)
     // The icon layout (ui/touch_controls.mm), in the world only - the classic one above stays in the game's menus:
     // touch_scheme 1 (0: the classic one everywhere), its controls' places of their own
-#define TOUCH_NCTL2 24
+#define TOUCH_NCTL2 25
     int touch_scheme;
     float touch_pos2[TOUCH_NCTL2][2];
     float touch_size[TOUCH_NCTL], touch_size2[TOUCH_NCTL2];  // each control's own size (times touch_scale; 0: 1)
@@ -118,6 +127,11 @@ typedef struct {
     // area a whole half of the screen
     bool touch_drag_camera, touch_sticks_hidden, touch_half_areas;
     float touch_drag_sens;
+    // The direct camera (hle/touch_cam.c): a drag turns the camera by its travel instead of tilting the stick, at
+    // touch_cam_sens (1: half the screen's width is half a turn), the pitch at touch_cam_sens_y of that,
+    // and touch_cam_aim of both while aiming (the bow, a throw, the scope)
+    bool touch_cam_direct;
+    float touch_cam_sens, touch_cam_sens_y, touch_cam_aim;
     float stick_deadzone;  // a controller's sticks: a round dead zone (share of the travel, 0-0.4), rescaled past it
                            // (hle/input.c): worn sticks that drift. 0: the game's own only
     int vibration;         // a controller's rumble from the game's vibration (hle/input.c), % (0: off; 100 by default)
@@ -127,6 +141,17 @@ typedef struct {
     bool aspect_asked;   // the start screen's one-time "authentic 16:9 or unlocked?" question was answered
     bool menu_tip_seen;  // the start screen's one-time "how to open the menu" note was shown (first PLAY ever)
     char mods_off[512];  // game mods turned off (runtime/mods.c: their folder names, separated by '|')
+    // Co-op (runtime/ui/coop_menu.mm; game 1.9.0 only). coop_enabled: the co-op actor overlay is built at boot, so
+    // rt_coop_wanted() (coop.c) must honour it; coop_tint: COOP_TINT_*; coop_port: the room's port when hosting;
+    // coop_name: the nickname (UTF-8, COOP_NAME_LEN); coop_addr: the last address joined; coop_room: the name of the
+    // room to create ("": "<nickname>'s room"). No password is stored.
+    bool coop_enabled;
+    bool coop_pc;  // PC compatibility mode: play with a PC running Savage Wind Co-op 0.3.0 (coop_net_set_pc_mode)
+    int coop_tint, coop_port;
+    char coop_name[24];
+    char coop_room[24];
+    char coop_addr[128];
+    char mods_code[512];  // game mods whose own modules (exefs/subsdkN) are loaded (runtime/mods.c; the same way)
 } Settings;
 
 extern Settings g_settings;
@@ -137,6 +162,8 @@ int fps_mode_now(void);
 void framepace_thermal_sample(int thermal, float headroom);  // (once a second, from the activity: platform/android.c)
 void settings_load(void);
 void settings_save(void);
+bool settings_migrate_pad_gyro_axes(int *out_prev);
+void settings_set_pad_gyro_axes(int val);
 // The menu's RESTORE DEFAULTS: the Video and Audio options back to the defaults (the language, the controls, the touch
 // layout, mods and the one-time questions stay)
 void settings_reset_defaults(void);

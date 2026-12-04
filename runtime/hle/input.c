@@ -219,7 +219,16 @@ static void pad_open(SDL_JoystickID id) {
 }
 static void pad_close(SDL_JoystickID id) {
     for (int p = 0; p < npads; p++)
-        if (SDL_GetGamepadID(pads[p]) == id) { SDL_CloseGamepad(pads[p]); pads[p] = pads[--npads]; break; }
+        if (SDL_GetGamepadID(pads[p]) == id) {
+            SDL_Gamepad *closing = pads[p];
+            if (SDL_GamepadHasSensor(closing, SDL_SENSOR_GYRO)) SDL_SetGamepadSensorEnabled(closing, SDL_SENSOR_GYRO, false);
+            if (SDL_GamepadHasSensor(closing, SDL_SENSOR_ACCEL)) SDL_SetGamepadSensorEnabled(closing, SDL_SENSOR_ACCEL, false);
+            SDL_CloseGamepad(closing);
+            extern void motion_pad_closed(SDL_JoystickID id);  // (runtime/hle/motion.c)
+            motion_pad_closed(id);
+            pads[p] = pads[--npads];
+            break;
+        }
     pad = npads ? pads[0] : NULL;
     note_family();
 }
@@ -540,6 +549,7 @@ void input_frame(uint64_t frame) {
     script_ry = ry;
 }
 
+extern bool coop_session_hold(void);    // coop_session.c
 extern bool menu_input_captured(void);  // runtime/ui/menu.mm: overlay menu or name entry up (it has the keys / pad)
 
 // Buttons held right now (keyboard, gamepad, test script), independent of whether the game polls (movies).
@@ -600,6 +610,7 @@ static void fill_state(Cpu *c) {
     if (ry > 16000) b |= 1ull << 21;
     if (rx > 16000) b |= 1ull << 22;
     if (ry < -16000) b |= 1ull << 23;
+    if (coop_session_hold()) b &= ~(1ull << BTN_A | 1ull << BTN_PLUS);  // (a co-op guest's title screen: the host isn't in its world)
     *(uint64_t *)(s + 8) = b;
     static uint64_t last_b;
     if (b != last_b && getenv("LARECOMP_INPUT")) LOG("[input] id %#x buttons %#llx (sampling %lld, lr %llx)\n", id, (unsigned long long)b, (long long)sampling, c->x[30]);

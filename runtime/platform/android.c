@@ -84,6 +84,33 @@ void plat_vibrate(int amplitude, int ms) {
     (*env)->DeleteLocalRef(env, act);
 }
 
+// Wi-Fi multicast lock (BOTWRecompAndroidActivity.setMulticastLock): needed to receive the co-op rooms' UDP broadcast
+// beacons (runtime/coop_net.c coop_net_discover, declared there). Any thread.
+void plat_multicast_lock(bool on) {
+    JNIEnv *env = (JNIEnv *)SDL_GetAndroidJNIEnv();
+    jobject act = (jobject)SDL_GetAndroidActivity();
+    if (!env || !act) return;
+    jclass c = (*env)->GetObjectClass(env, act);
+    jmethodID m = (*env)->GetStaticMethodID(env, c, "setMulticastLock", "(Z)V");
+    if (m) (*env)->CallStaticVoidMethod(env, c, m, (jboolean)on);
+    if ((*env)->ExceptionCheck(env)) (*env)->ExceptionClear(env);
+    (*env)->DeleteLocalRef(env, c);
+    (*env)->DeleteLocalRef(env, act);
+}
+
+// Wi-Fi lock (BOTWRecompAndroidActivity.setWifiLock) while a co-op room is on. From coop_net.c's own thread.
+void plat_wifi_lock(bool on) {
+    JNIEnv *env = (JNIEnv *)SDL_GetAndroidJNIEnv();
+    jobject act = (jobject)SDL_GetAndroidActivity();
+    if (!env || !act) return;
+    jclass c = (*env)->GetObjectClass(env, act);
+    jmethodID m = (*env)->GetStaticMethodID(env, c, "setWifiLock", "(Z)V");
+    if (m) (*env)->CallStaticVoidMethod(env, c, m, (jboolean)on);
+    if ((*env)->ExceptionCheck(env)) (*env)->ExceptionClear(env);
+    (*env)->DeleteLocalRef(env, c);
+    (*env)->DeleteLocalRef(env, act);
+}
+
 // The fastest refresh rate the screen offers at its current resolution (BOTWRecompAndroidActivity.maxRefreshRate;
 // SDL registers only the current mode): 0 unknown.
 float plat_max_refresh_hz(void) {
@@ -1198,9 +1225,15 @@ static void adpf_work_locked(int slot, uint64_t work_ns, uint64_t target_ns, uin
     APerformanceHintManager *m = get_manager();
     if (!m) return;
 
+    // A session the system won't create isn't asked for again each frame: every try is a Binder call, and Android 12
+    // closed the app for "Too many Binders sent to SYSTEM" after 3-4 minutes - 4625 createHintSession calls in its bug
+    // report (#544, Adreno 660). 10 s between tries, none after the third failure.
+    static uint64_t create_retry_ns;
+    static int create_fails;
     if (!s_split) {
         // --- Single session mode (both threads in session[0]) ---
         if (!session[0]) {
+            if (create_fails >= 3 || plat_now_ns() < create_retry_ns) return;
             if (slot == 0) pin_to_fastest_cores();
             int32_t tids[2];
             int ntids = 0;
@@ -1212,10 +1245,14 @@ static void adpf_work_locked(int slot, uint64_t work_ns, uint64_t target_ns, uin
                     s_session_threads = ntids;
                     target[0] = target_ns;
                     state[0] = 1;
+                    create_fails = 0;
                     LOG("[android] performance hint single session (%d thread%s): on\n", ntids, ntids > 1 ? "s" : "");
                 } else {
                     s_errors++;
                     s_last_error = errno;
+                    create_retry_ns = plat_now_ns() + 10000000000ull;
+                    LOG("[android] performance hint session not created (error %d)%s\n", errno,
+                        ++create_fails >= 3 ? ": not asked for again" : ": again in 10 s");
                 }
             }
         } else if (s_session_threads < 2 && s_presenting_tid > 0 && s_render_tid > 0) {
@@ -1234,9 +1271,11 @@ static void adpf_work_locked(int slot, uint64_t work_ns, uint64_t target_ns, uin
                     s_session_threads = 2;
                     s_recreated++;
                     LOG("[android] performance hint session recreated with 2 threads: on\n");
-                } else {
+                } else {  // (the old one closed: the branch above asks again, with its waits)
                     s_errors++;
                     s_last_error = errno;
+                    create_retry_ns = plat_now_ns() + 10000000000ull;
+                    ++create_fails;
                 }
             }
         }
