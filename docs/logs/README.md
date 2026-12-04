@@ -32,7 +32,7 @@ Histórico compartilhado por Amaral, Claude e Codex. Cada registro guarda o cen�
 | [Amaral.21, 25/11](2026-11-25-amaral21.md) | logs do Odin já coletados + host, APK 59 | O lab do LRZ deu 0% (encerrado). Nova "1x dinâmica": 900 linhas, baixando até 720 só onde a GPU não segura 30 (como no Switch), para as quedas da área densa. Não testada no Odin. |
 | [Amaral.22, 25/11](2026-11-25-amaral22.md) | Odin (.21) + host, APK 60 | A "1x dinâmica" sai: com 28% menos pixels a GPU caiu só 2 ms, e o Link piscava nas trocas. O LRZ do G-buffer não é escrito por máscara parcial em 99% dos draws (o lab não muda isso). |
 | [Upstream 0.5.0, 26/11](2026-11-26-upstream-0.5.0.md) | merge + host, APK 61 | 26 commits do upstream (amiibo, rolagem dos menus, FIFO automático no Adreno 7xx, Mali). Com a geração de quadros ligada, o Odin segue igual. Não testada no Odin. |
-| [Upstream 0.6.2, 04/12](2026-12-04-upstream-0.6.2.md) | merge + host, APK 62 | 131 commits do upstream: chamadas mais baratas ao runtime (ganho de CPU medido em outro aparelho), correções de ator inválido (o modo Recompilado recompila o código uma vez), menus novos, co-op só no 1.9.0. Testes de host passam; não compilada para Android aqui nem testada no Odin. |
+| [Upstream 0.6.2, 04/12](2026-12-04-upstream-0.6.2.md) | merge + host, APK 62 | 131 commits do upstream: chamadas mais baratas ao runtime (ganho de CPU medido em outro aparelho), correções de ator inválido (o modo Recompilado recompila o código uma vez), menus novos, co-op só no 1.9.0. Publicada como `v0.6.2-amaral.24` (CI compilou e assinou). Não testada no Odin. |
 
 ## Revisões externas e Turnip
 
