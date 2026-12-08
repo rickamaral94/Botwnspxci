@@ -14,7 +14,7 @@ O projeto parte do motor do **[LAS Recomp](https://github.com/peiikai/LASRecomp)
 > [!WARNING]
 > **Beta.** Testado principalmente em um celular (POCO F7 Ultra, Adreno 830, driver Mesa Turnip). O desempenho e a
 > compatibilidade variam entre aparelhos; espere bugs, sobretudo em GPUs ainda não testadas fisicamente. Veja as
-> [notas da 0.6.2-beta](https://github.com/mamcjr/BOTWRecompAndroid/releases/tag/v0.6.2-beta) e as
+> [notas da 0.6.4-beta](https://github.com/mamcjr/BOTWRecompAndroid/releases/tag/v0.6.4-beta) e as
 > [notas de desenvolvimento](docs/BOTW-PORT.md).
 
 ## Logs de testes
@@ -131,6 +131,19 @@ Windows, Linux e macOS podem continuar sendo usados como ambientes de desenvolvi
 - **0.6.2:** salas mistas de Android e PC para até quatro jogadores na versão 1.9.0 do jogo. Voz cifrada entre
   Androids, com microfone aberto ou segurar para falar, moderação do anfitrião e volumes separados de música e efeitos.
   Correção das listras ao abrir overlays no Turnip com Adreno 740 e One UI 9.
+- **0.6.3:** um mod cujo código próprio trava o jogo ao iniciar tem esse código desligado na próxima abertura, e a
+  tela inicial diz qual mod foi (#656). O jogo fica na memória enquanto o app está em segundo plano (um serviço em
+  primeiro plano, do BananaNative). Texturas BC3 e BC5 como ASTC nas GPUs sem BC (PR #579), leitura de um alvo
+  depois de um clear no mesmo passo pelo caminho de feedback (do PR #612) e duas opções da Mali, desligadas por
+  padrão (PRs #652, #653).
+- **0.6.4:** importar saves guarda as três últimas cópias dos saves de antes, e **Restaurar saves anteriores** os
+  traz de volta (#600). **Buscar controle**, em Configurações > Controles, diz se o Android vê o controle e se o jogo
+  o usa (#642). **Centralizar o mapa em 16:9** funciona também em telas mais largas que 16:9 (#620). As GPUs Huawei
+  Maleoon usam render passes clássicos no Automático, para o fechamento ao entrar no mundo (#240, #301). Um convite
+  do co-op colado pelo teclado do celular entra inteiro, e não 31 caracteres por vez (#666). Co-op: jogar com um PC
+  agora usa o Savage Wind Co-op 0.3.5. Os outros jogadores aparecem como setas no minimapa e no mapa (Opções > Co-op >
+  Jogadores no mapa). Um baú travado aberto para outro jogador é liberado depois de uns 20 s quando o item dele não
+  chega, e o baú de ferro de santuário não flutua mais ao ser liberado.
 - **Problemas conhecidos:** a grama baixa só aparece de perto; reflexos da água podem acompanhar a câmera; o fundo
   do menu de pausa pode ficar preto no driver padrão da Qualcomm; Link pode piscar no primeiro golpe no modo nativo;
   a chuva cai mais devagar que no console.
@@ -177,6 +190,10 @@ Desde a **0.2.12-beta**, enquanto você joga no mundo, os controles de toque mos
 
 1. Baixe o APK em [Releases](https://github.com/mamcjr/BOTWRecompAndroid/releases) e instale (Android 11+, ARM64 e
    Vulkan). Tenha a sua própria pasta extraída com `exefs` e `romfs`.
+   Cada release também tem um APK `-antutu`: o mesmo app com o nome de pacote do AnTuTu (`com.antutu.ABenchMark`), já
+   que alguns sistemas mantêm o clock da GPU mais alto para um benchmark (45 -> 60 fps num POCO X8 Pro com HyperOS,
+   [#684](https://github.com/mamcjr/BOTWRecompAndroid/issues/684)). Ele é instalado como outro app, com arquivos do
+   jogo, saves e configurações próprios, e não pode ser instalado enquanto o AnTuTu de verdade estiver.
 2. Em **Arquivos do jogo**, escolha **Código do jogo**: **Nativo (experimental)** dispensa a compilação no celular;
    **Recompilado** compila uma vez. Em **Arquivos do jogo**, escolha **Copiar** ou **Usar no lugar** e selecione a pasta
    extraída. Usar no lugar pede acesso a todos os arquivos do Android; mantenha a pasta no mesmo local. Copiar exige
@@ -188,7 +205,7 @@ Desde a **0.2.12-beta**, enquanto você joga no mundo, os controles de toque mos
    segure o ícone do app e escolha **Escolher driver** antes de iniciar o jogo.
 
 Ao atualizar de uma versão anterior à 0.6.0-beta, a tela inicial pede para compilar o código do jogo de novo uma vez.
-A atualização da 0.6.0-beta ou da 0.6.1-beta para a 0.6.2-beta reutiliza o código existente. Os shaders são compilados
+A atualização da 0.6.0-beta ou mais nova para a 0.6.4-beta reutiliza o código existente. Os shaders são compilados
 novamente uma vez, então os primeiros minutos podem ter travadinhas. Para relatar um problema, abra uma
 [issue](https://github.com/mamcjr/BOTWRecompAndroid/issues) com celular, GPU, driver, versão do jogo e um log de
 **Configurações > Arquivos > Salvar um arquivo de log**.
@@ -253,7 +270,7 @@ giroscópio e raios.
 
 **Com um PC:** até quatro jogadores no mesmo Wi-Fi com a versão 1.9.0 do jogo em todos os aparelhos.
 No PC, use [Savage Wind](https://github.com/Revivedx/SavageWindRecomp) 0.7.0-beta.1 com
-[SavageWind-Coop](https://github.com/Jaumjvrs/SavageWind-Coop) 0.3.0.
+[SavageWind-Coop](https://github.com/Jaumjvrs/SavageWind-Coop) 0.3.5 (a 0.3.0 e a 0.3.4 não conectam mais).
 
 1. **Celular hospeda:** carregue um save, abra **Configurações > Multijogador > Criar sala** e use o endereço e o código
    exibidos para entrar pelo menu Co-op do PC. Se deixar o campo vazio, o app gera um código. Celulares entram pela
@@ -281,11 +298,20 @@ O app ativa a supressão de ruído do Android quando o aparelho oferece esse efe
 Com o Android SDK / NDK, um celular no adb e o seu dump em `Dump/`:
 
 ```bash
-cd android/botwrecompandroid && ./gradlew assembleDebug    # o app
+cd android/botwrecompandroid && ./gradlew assembleStandardDebug    # o app
 android/build_gamelib.sh Dump/01007EF00011E000/exefs  # o código do jogo (cerca de uma hora)
 android/push_game.sh Dump/01007EF00011E000           # arquivos e código do jogo para o celular
 android/run_boot.sh 120                               # abre o jogo, log em android/out/boot.log
 ```
+
+O app tem dois flavors: `standard` (`com.botwrecomp.android`) e `antutu` (`com.antutu.ABenchMark`, versão com
+`-antutu`, #684). Os scripts `android/*.sh` aceitam `BOTW_PKG=com.antutu.ABenchMark` para o segundo.
+
+**Releases** levam os dois APKs. `./gradlew assembleRelease` gera os dois, assinados com a chave de
+`~/.botwrecompandroid/keystore.properties`: `app/build/outputs/apk/standard/release/app-standard-release.apk` como
+`BOTWRecompAndroid-<versão>.apk` e `app/build/outputs/apk/antutu/release/app-antutu-release.apk` como
+`BOTWRecompAndroid-<versão>-antutu.apk`. As notas dizem que o `-antutu` não pode ser instalado junto com o AnTuTu de
+verdade.
 
 ## Apoie o projeto
 

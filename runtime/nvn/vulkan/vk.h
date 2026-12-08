@@ -87,6 +87,10 @@ bool vk_begin_rendering(VkCommandBuffer cb, const VkRenderingInfo *ri, const VkF
                         VkSampleCountFlagBits samples);
 void vk_end_rendering(VkCommandBuffer cb);
 bool vk_rendering_active(void);
+// The last passes this thread began, printed in a crash report (a crash in the driver's begin: #240, #301): on by
+// default on Huawei Maleoon, LARECOMP_PASS_RING=1 / 0 anywhere. The note: what exec.c's next pass follows.
+void vk_pass_ring_note(uint32_t dup_null, int nfeedback, int ninplace);
+void vk_pass_ring_dump(void);
 // A render pass a pipeline is made against (VK_NULL_HANDLE with dynamic rendering: VkPipelineRenderingCreateInfo then)
 VkRenderPass vk_rp_compat(uint32_t ncolor, const VkFormat *colors, VkFormat depth, VkFormat stencil, VkSampleCountFlagBits samples);
 void vk_rp_forget_view(VkImageView v);  // (a view destroyed: the framebuffers holding it go)
@@ -140,6 +144,7 @@ typedef struct TexBackend {
     uint8_t astc_bw, astc_bh;  // ASTC without GPU support: decoded to RGBA8 on upload (runtime/nvn/astc.c)
     bool astc_srgb;
     VkFormat bc_vf;  // (Android) a BC format the GPU lacks (Mali): decoded on upload into b->format (textures.c)
+    uint8_t bc_astc_mode;  // (Android) VK_BC_ASTC_*: 0 decoded/native, 1 RGBA ASTC 4x4, 2 LA ASTC 4x4 (BC5_UNORM)
     struct BcShadow *bc_shadow;  // (bc_vf) drawn into through a view of the block's size: the blocks (textures.c)
     VkFormat view_alt;  // (a render target made without MUTABLE_FORMAT: textures.c rt_formats) the one other format its
     bool fixed_fmt;     // views may have - its sRGB / UNORM twin, or none

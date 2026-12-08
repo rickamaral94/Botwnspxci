@@ -30,6 +30,7 @@
 #include <unwind.h>
 #include <link.h>
 
+#include "../input_bind.h"
 #include "../paths.h"
 #include "../platform.h"
 #include "../rt.h"
@@ -79,6 +80,20 @@ void plat_vibrate(int amplitude, int ms) {
     static jmethodID m;
     if (!m) m = (*env)->GetStaticMethodID(env, c, "vibrateDevice", "(II)V");
     if (m) (*env)->CallStaticVoidMethod(env, c, m, (jint)amplitude, (jint)ms);
+    if ((*env)->ExceptionCheck(env)) (*env)->ExceptionClear(env);
+    (*env)->DeleteLocalRef(env, c);
+    (*env)->DeleteLocalRef(env, act);
+}
+
+// The game itself runs (true: after Play, before boot) or is back on the start screen / over (false): the activity's
+// GameKeepAlive foreground service follows (BOTWRecompAndroidActivity.gameRunning). From main().
+void plat_game_running(bool on) {
+    JNIEnv *env = (JNIEnv *)SDL_GetAndroidJNIEnv();
+    jobject act = (jobject)SDL_GetAndroidActivity();
+    if (!env || !act) return;
+    jclass c = (*env)->GetObjectClass(env, act);
+    jmethodID m = (*env)->GetStaticMethodID(env, c, "gameRunning", "(Z)V");
+    if (m) (*env)->CallStaticVoidMethod(env, c, m, (jboolean)on);
     if ((*env)->ExceptionCheck(env)) (*env)->ExceptionClear(env);
     (*env)->DeleteLocalRef(env, c);
     (*env)->DeleteLocalRef(env, act);
@@ -605,6 +620,8 @@ static bool driver_error_dialog(const char *text) {
 }
 
 void plat_fatal_notice(void) {
+    extern void vk_pass_ring_dump(void);
+    vk_pass_ring_dump();  // (the crashing thread's last passes, where kept: vulkan/rpcompat.c)
     fflush(stderr);
     char message[1400];
     snprintf(message, sizeof message, "BOTWRecompAndroid stopped because of an error.\n\n%s\n\n"
@@ -888,6 +905,34 @@ JNIEXPORT void JNICALL Java_com_botwrecompandroid_BOTWRecompAndroidActivity_nati
     LOG("[android] memory pressure level %d: available %llu MB / %llu MB, low threshold %llu MB, low %d, process PSS %d MB\n",
         level, (unsigned long long)available >> 20, (unsigned long long)total >> 20,
         (unsigned long long)threshold >> 20, low != 0, pss / 1024);
+}
+
+// Controllers SDL has no gamepad mapping for (#370): the activity's key and motion events (hle/input.c: input_raw_pad_*)
+JNIEXPORT jint JNICALL Java_com_botwrecompandroid_BOTWRecompAndroidActivity_nativePadAttach(JNIEnv *env, jclass cls, jint dev, jint vendor,
+                                                                                           jint product, jstring jname) {
+    (void)cls;
+    const char *name = jname ? (*env)->GetStringUTFChars(env, jname, NULL) : NULL;
+    int r = input_raw_pad_attach(dev, vendor, product, name);
+    if (name) (*env)->ReleaseStringUTFChars(env, jname, name);
+    return r;
+}
+
+JNIEXPORT void JNICALL Java_com_botwrecompandroid_BOTWRecompAndroidActivity_nativePadDetach(JNIEnv *env, jclass cls, jint dev) {
+    (void)env, (void)cls;
+    input_raw_pad_detach(dev);
+}
+
+JNIEXPORT jboolean JNICALL Java_com_botwrecompandroid_BOTWRecompAndroidActivity_nativePadKey(JNIEnv *env, jclass cls, jint dev, jint keycode,
+                                                                                            jboolean down) {
+    (void)env, (void)cls;
+    return input_raw_pad_key(dev, keycode, down != 0);
+}
+
+JNIEXPORT void JNICALL Java_com_botwrecompandroid_BOTWRecompAndroidActivity_nativePadAxes(JNIEnv *env, jclass cls, jint dev, jfloat lx, jfloat ly,
+                                                                                         jfloat rx, jfloat ry, jfloat lt, jfloat rt, jfloat hx,
+                                                                                         jfloat hy) {
+    (void)env, (void)cls;
+    input_raw_pad_axes(dev, lx, ly, rx, ry, lt, rt, hx, hy);
 }
 
 JNIEXPORT void JNICALL Java_com_botwrecompandroid_BOTWRecompAndroidActivity_nativeDeviceStats(JNIEnv *env, jclass cls, jfloat batt_temp_c,

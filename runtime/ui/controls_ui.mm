@@ -53,6 +53,29 @@ static bool pct_row(const char *label, float *v, int lo, int hi, const char *des
     return true;  // (saved when the menu closes: not on every step of a drag)
 }
 
+extern "C" void controller_search(void);  // ui/launcher.mm (#642)
+extern "C" int controller_search_state(const char **android, const char **game);
+extern "C" void controller_open_bluetooth_settings(void);
+
+// Search for controller: what Android lists as a gamepad against what the game reads, at the top of the page whether or
+// not a controller is connected (the row's id is its label: the result text under it changes)
+static void controller_search_draw(void) {
+    opt_section("Controller search");
+    const char *an = "", *gm = "";
+    int st = controller_search_state(&an, &gm);
+    char msg[700];
+    if (st == 0) snprintf(msg, sizeof msg, "%s", tr("Looks for controllers: what Android sees and what the game can use."));
+    else if (st == 1) snprintf(msg, sizeof msg, "%s", tr("Android doesn't see a controller. Pair it in Android's Bluetooth settings (or plug it in), switch it to another mode if it has one, then search again."));
+    else if (st == 2) {
+        if (*gm) snprintf(msg, sizeof msg, tr("Android sees: %s. The game sees it but has no button layout for it (%s). Try another mode on the controller."), an, gm);
+        else snprintf(msg, sizeof msg, tr("Android sees: %s. The game doesn't: turn the controller off and on again, then search again."), an);
+    } else if (st == 3) snprintf(msg, sizeof msg, tr("Android sees: %s. The game uses: %s."), an, gm);
+    else snprintf(msg, sizeof msg, "%s", tr("Android's list of devices couldn't be read."));
+    if (opt_button("Search for controller", msg, "Search")) controller_search();
+    if (st == 1 && opt_button("Bluetooth settings", "Opens Android's Bluetooth settings.", "Open")) controller_open_bluetooth_settings();
+    opt_group_end();
+}
+
 // No controller: the on-screen controls' layout instead of bindings (Android has no keyboard to bind, as a rule)
 static void touch_layout_draw(void) {
     opt_section("Touch layout");
@@ -132,6 +155,7 @@ static void touch_layout_draw(void) {
 extern "C" void controls_bindings_draw(float scale) {
     (void)scale;
 #ifdef __ANDROID__
+    controller_search_draw();
     if (!input_pad_present()) { touch_layout_draw(); return; }
     const bool keys = false;  // (bindings: the controller's only)
 #else
@@ -177,6 +201,13 @@ extern "C" void controls_bindings_draw(float scale) {
                     "A stick held this close to the centre counts as centred, for worn sticks that move Link or the camera "
                     "on their own (drift). Off: only the game's own.", "Off"))
             g_settings.stick_deadzone = dz / 100.0f;
+    }
+    {   // (hle/input.c: the physical controllers' sticks; the touch stick keeps its own)
+        int adz = (int)roundf(g_settings.stick_anti_deadzone * 100);
+        if (opt_int("Stick anti dead zone", &adz, 0, 30, 1, 0, "%d%%",
+                    "For games that ignore small stick movements: a controller's stick that moves past its dead zone starts "
+                    "at this much of its travel instead of at nothing. Off: the stick reads as it is. Not used by the touch stick.", "Off"))
+            g_settings.stick_anti_deadzone = adz / 100.0f;
     }
     // in the order a player thinks of them: face buttons, shoulders, Plus / Minus, d-pad, sticks
     static const int order[] = {BIND_A, BIND_B, BIND_X, BIND_Y, BIND_L, BIND_R, BIND_ZL, BIND_ZR, BIND_PLUS,

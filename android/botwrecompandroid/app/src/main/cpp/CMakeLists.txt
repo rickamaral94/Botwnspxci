@@ -74,10 +74,17 @@ set(IMGUI ${R}/third_party/imgui)
 set(IMGUI_SRC ${IMGUI}/imgui.cpp ${IMGUI}/imgui_draw.cpp ${IMGUI}/imgui_tables.cpp ${IMGUI}/imgui_widgets.cpp
     ${IMGUI}/backends/imgui_impl_sdl3.cpp ${IMGUI}/backends/imgui_impl_vulkan.cpp)
 
+# BCML mods (.bnp, 7z archives: runtime/bnp_7z.c): the LZMA SDK's 7z reader (third_party/lzma, public domain)
+set(LZMA ${R}/third_party/lzma)
+set(LZMA_SRC ${LZMA}/7zAlloc.c ${LZMA}/7zArcIn.c ${LZMA}/7zBuf.c ${LZMA}/7zCrc.c ${LZMA}/7zCrcOpt.c ${LZMA}/7zDec.c
+    ${LZMA}/7zFile.c ${LZMA}/7zStream.c ${LZMA}/Bcj2.c ${LZMA}/Bra.c ${LZMA}/Bra86.c ${LZMA}/BraIA64.c ${LZMA}/CpuArch.c
+    ${LZMA}/Delta.c ${LZMA}/Lzma2Dec.c ${LZMA}/LzmaDec.c)
+set_source_files_properties(${R}/runtime/bnp_7z.c PROPERTIES INCLUDE_DIRECTORIES ${LZMA})
+
 add_library(coop_opus STATIC IMPORTED)
 set_target_properties(coop_opus PROPERTIES IMPORTED_LOCATION "${DEPS}/lib/libopus.a")
 add_library(main SHARED ${R}/runtime/platform/android_voice_opus.c ${RT_SRC} ${R}/runtime/platform/android.c ${VK_SRC} ${UI_SRC} ${IMGUI_SRC}
-            ${DEPS}/volk/volk.c ${R}/android/common/guest_window.c ${R}/runtime/native_gate.S
+            ${DEPS}/volk/volk.c ${R}/android/common/guest_window.c ${R}/runtime/native_gate.S ${LZMA_SRC}
             ${CMAKE_CURRENT_SOURCE_DIR}/package_import.cpp ${CMAKE_CURRENT_SOURCE_DIR}/lsfg_extract.cpp
             ${CMAKE_CURRENT_SOURCE_DIR}/lsfg_translate.cpp)
 set_source_files_properties(${CMAKE_CURRENT_SOURCE_DIR}/lsfg_extract.cpp ${CMAKE_CURRENT_SOURCE_DIR}/lsfg_translate.cpp

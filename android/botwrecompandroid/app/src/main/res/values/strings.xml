@@ -21,6 +21,9 @@
     <string name="import_copy_text">Android can\'t read %1$s where it is (a cloud or streaming folder). BOTWRecompAndroid can copy it to its own storage first: %2$s GB more, deleted after the import (%3$s GB free). Copy it?</string>
     <string name="import_copy_yes">Copy it</string>
     <string name="import_copy_no">Cancel</string>
+    <string name="keepalive_channel">Game kept running</string>
+    <string name="keepalive_title">BOTWRecompAndroid is running</string>
+    <string name="keepalive_text">Kept in memory while you are away</string>
     <string name="coop_voice_test_title">Microphone test</string>
     <string name="coop_voice_test_description">Hold the button to record up to three seconds. Play the sample here. Use headphones to check the sound.</string>
     <string name="coop_voice_hold">Hold to record</string>

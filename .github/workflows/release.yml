@@ -112,9 +112,9 @@ jobs:
             echo "keyPassword=$PASS"; } > ~/.botwrecompandroid/keystore.properties
           chmod 600 ~/.botwrecompandroid/*
 
-      - name: assembleRelease
+      - name: assembleStandardRelease (o APK normal; o "antutu" do upstream, #684, fica de fora)
         working-directory: android/botwrecompandroid
-        run: bash ./gradlew assembleRelease --no-daemon
+        run: bash ./gradlew assembleStandardRelease --no-daemon
 
       - name: Assinatura v3 e certificado conferido
         env:
@@ -122,7 +122,7 @@ jobs:
           ALIAS: ${{ secrets.BOTW_KEY_ALIAS }}
         run: |
           BT="$ANDROID_HOME/build-tools/36.0.0"
-          src=$(ls android/botwrecompandroid/app/build/outputs/apk/release/*.apk | head -1)
+          src=$(ls android/botwrecompandroid/app/build/outputs/apk/standard/release/*.apk | head -1)
           ver=$(grep -oP 'versionName = "\K[^"]+' android/botwrecompandroid/app/build.gradle.kts)
           mkdir -p out
           apk="out/BOTWDroid-Amaral-$ver.apk"
@@ -138,7 +138,7 @@ jobs:
           [ -n "$got" ] && [ "$got" = "$want" ] || { echo "::error::certificado diferente do registrado"; exit 1; }
           # (the runtime's own library with its symbols, for tools/diag_symbolize.py on a performance diagnosis: our code
           # only, the same build id as the APK's stripped one)
-          sym=android/botwrecompandroid/app/build/intermediates/merged_native_libs/release/mergeReleaseNativeLibs/out/lib/arm64-v8a/libmain.so
+          sym=android/botwrecompandroid/app/build/intermediates/merged_native_libs/standardRelease/mergeStandardReleaseNativeLibs/out/lib/arm64-v8a/libmain.so
           [ -f "$sym" ] && gzip -9c "$sym" > "out/libmain-symbols-$ver.so.gz"
           (cd out && sha256sum *.apk *.gz 2>/dev/null > SHA256SUMS && cat SHA256SUMS)
           rm -rf ~/.botwrecompandroid

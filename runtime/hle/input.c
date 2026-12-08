@@ -15,6 +15,7 @@
 #include "../nvn/renderer.h"
 #include "../settings.h"
 #include "../input_bind.h"
+#include "../ui/menu.h"
 
 enum {
     BTN_A = 0, BTN_B, BTN_X, BTN_Y, BTN_LSTICK, BTN_RSTICK, BTN_L, BTN_R, BTN_ZL, BTN_ZR, BTN_PLUS, BTN_MINUS,
@@ -87,7 +88,11 @@ static void recompute_pad(void) {
     float dz = fmaxf(g_settings.stick_deadzone, 0.08f);
     for (int s = 0; dz > 0 && s < 2; s++) {
         float x = ax[2 * s] / 32767.0f, y = ax[2 * s + 1] / 32767.0f, m = sqrtf(x * x + y * y);
-        float k = m <= dz ? 0 : fminf((m - dz) / (1 - dz), 1) / m;
+        float t = m <= dz ? 0 : fminf((m - dz) / (1 - dz), 1);
+        // Settings > Controls' anti dead zone: past the dead zone the stick starts at that share of the travel instead
+        // of 0 (and the rest is stretched to full), for a game that ignores small stick movements; the angle is kept
+        if (t > 0 && g_settings.stick_anti_deadzone > 0) t = g_settings.stick_anti_deadzone + t * (1 - g_settings.stick_anti_deadzone);
+        float k = m > 0 ? t / m : 0;
         ax[2 * s] = (int32_t)(x * k * 32767), ax[2 * s + 1] = (int32_t)(y * k * 32767);
     }
     pad_lx = ax[0], pad_ly = ax[1], pad_rx = ax[2], pad_ry = ax[3];
@@ -213,6 +218,13 @@ static void pad_open(SDL_JoystickID id) {
     pads[npads++] = g;
     pad = pads[0];
     LOG("[input] gamepad %u: %s (type %d, %d open)\n", (unsigned)id, SDL_GetGamepadName(g), (int)SDL_GetGamepadType(g), npads);
+    {   // what a report needs for a pad that misbehaves (#370): the ids and the mapping SDL took, button by button
+        SDL_Joystick *j = SDL_GetGamepadJoystick(g);
+        char *map = SDL_GetGamepadMapping(g);
+        LOG("[input] gamepad %u: %04x:%04x, %d buttons, %d axes, %d hats; mapping %s\n", (unsigned)id, SDL_GetGamepadVendor(g),
+            SDL_GetGamepadProduct(g), SDL_GetNumJoystickButtons(j), SDL_GetNumJoystickAxes(j), SDL_GetNumJoystickHats(j), map ? map : "(none)");
+        SDL_free(map);
+    }
     note_family();
     extern void motion_pad_opened(SDL_Gamepad *g);  // (runtime/hle/motion.c: its gyroscope, if it has one)
     motion_pad_opened(g);
@@ -314,6 +326,171 @@ void input_rumble_apply(void) {
     last_l = l, last_r = r, last_sent = now, last_phone = to_phone;
 }
 
+// ---- Controllers SDL has no gamepad mapping for (#370): the activity reads their Android key and motion events
+// (BOTWRecompAndroidActivity.dispatchKeyEvent / dispatchGenericMotionEvent, Android's standard BUTTON_* and AXIS_*
+// layout) and hands them here. Each gets a virtual SDL gamepad in the standard layout, so the rest of the app (the
+// game's pad state, the menus, the touch controls hiding, the bindings) treats it like any other controller. A device
+// SDL itself maps as a gamepad (the same vendor and product, or the same name without ids) is never taken: no feed twice.
+#define MAX_RAW 4
+static struct RawPad {
+    int dev;                // Android's device id (0 with no joystick: the slot is free)
+    SDL_JoystickID id;
+    SDL_Joystick *joy;
+    uint32_t keys;          // SDL_GamepadButton bits held by key events (the D-pad's keys too)
+    uint32_t hat;           // the D-pad by the hat axes, same bits
+    float axis[6];          // SDL_GamepadAxis order; triggers 0..1
+    uint8_t trig_key[2];    // L2 / R2 as keys
+} raw_pads[MAX_RAW];
+static pthread_mutex_t raw_lock = PTHREAD_MUTEX_INITIALIZER;
+
+static bool sdl_maps_pad(int vendor, int product, const char *name) {
+    bool owned = false;
+    int n = 0;
+    SDL_JoystickID *ids = SDL_GetGamepads(&n);
+    for (int i = 0; ids && i < n && !owned; i++) {
+        if (SDL_IsJoystickVirtual(ids[i])) continue;
+        if (vendor || product) owned = SDL_GetGamepadVendorForID(ids[i]) == vendor && SDL_GetGamepadProductForID(ids[i]) == product;
+        else {
+            const char *nm = SDL_GetGamepadNameForID(ids[i]);
+            owned = nm && name && !strcmp(nm, name);
+        }
+    }
+    SDL_free(ids);
+    return owned;
+}
+
+static void raw_drop(struct RawPad *p) {
+    LOG("[input] Android controller %d: no longer read directly\n", p->dev);
+    SDL_JoystickID id = p->id;
+    if (p->joy) SDL_CloseJoystick(p->joy);
+    SDL_DetachVirtualJoystick(id);
+    memset(p, 0, sizeof *p);
+}
+
+// The Android device `dev` (a gamepad or joystick to Android): 1 when it is read directly now (a virtual gamepad stands
+// for it), 0 when SDL has it as a gamepad or can't be asked yet. Asked again every few seconds: SDL may take the device
+// up late (or lose it), and the answer follows.
+int input_raw_pad_attach(int dev, int vendor, int product, const char *name) {
+    if (!dev) return 0;
+    pthread_mutex_lock(&raw_lock);
+    struct RawPad *have = NULL, *spare = NULL;
+    for (int i = 0; i < MAX_RAW; i++) {
+        if (raw_pads[i].dev == dev) have = &raw_pads[i];
+        else if (!raw_pads[i].dev && !spare) spare = &raw_pads[i];
+    }
+    int r = 0;
+    if (!SDL_WasInit(SDL_INIT_JOYSTICK)) {
+        r = have != NULL;
+    } else if (sdl_maps_pad(vendor, product, name)) {
+        if (have) raw_drop(have);
+    } else if (have) {
+        r = 1;
+    } else if (spare) {
+        SDL_VirtualJoystickDesc d;
+        SDL_INIT_INTERFACE(&d);
+        char label[96];
+        snprintf(label, sizeof label, "%s", name && *name ? name : "Android controller");
+        d.type = SDL_JOYSTICK_TYPE_GAMEPAD;
+        d.vendor_id = (Uint16)vendor, d.product_id = (Uint16)product;
+        d.naxes = SDL_GAMEPAD_AXIS_COUNT;                 // the standard layout: buttons and axes in SDL's own order
+        d.nbuttons = SDL_GAMEPAD_BUTTON_DPAD_RIGHT + 1;
+        d.name = label;
+        SDL_JoystickID id = SDL_AttachVirtualJoystick(&d);
+        SDL_Joystick *joy = id ? SDL_OpenJoystick(id) : NULL;
+        if (!joy) {
+            LOG("[input] Android controller %d (%s): no virtual gamepad: %s\n", dev, label, SDL_GetError());
+            if (id) SDL_DetachVirtualJoystick(id);
+        } else {
+            memset(spare, 0, sizeof *spare);
+            spare->dev = dev, spare->id = id, spare->joy = joy;
+            LOG("[input] Android controller %d: %s (%04x:%04x) has no gamepad mapping in SDL - read from Android's own input events\n",
+                dev, label, vendor, product);
+            r = 1;
+        }
+    }
+    pthread_mutex_unlock(&raw_lock);
+    return r;
+}
+
+void input_raw_pad_detach(int dev) {
+    pthread_mutex_lock(&raw_lock);
+    for (int i = 0; i < MAX_RAW; i++)
+        if (raw_pads[i].dev == dev) raw_drop(&raw_pads[i]);
+    pthread_mutex_unlock(&raw_lock);
+}
+
+static Sint16 raw_stick(float v) { return (Sint16)(fmaxf(-1.0f, fminf(v, 1.0f)) * 32767.0f); }
+
+// Everything held, onto the virtual gamepad (raw_lock held)
+static void raw_apply(struct RawPad *p) {
+    uint32_t b = p->keys | p->hat;
+    for (int i = 0; i <= SDL_GAMEPAD_BUTTON_DPAD_RIGHT; i++) SDL_SetJoystickVirtualButton(p->joy, i, (b >> i & 1) != 0);
+    for (int a = 0; a < 6; a++) {
+        float v = p->axis[a];
+        if (a >= SDL_GAMEPAD_AXIS_LEFT_TRIGGER) {   // triggers rest at the minimum: 0..1 over the whole range
+            if (p->trig_key[a - SDL_GAMEPAD_AXIS_LEFT_TRIGGER]) v = 1.0f;
+            SDL_SetJoystickVirtualAxis(p->joy, a, (Sint16)(fmaxf(0.0f, fminf(v, 1.0f)) * 65535.0f - 32768.0f));
+        } else {
+            SDL_SetJoystickVirtualAxis(p->joy, a, raw_stick(v));
+        }
+    }
+}
+
+// An Android key of a gamepad (KeyEvent.KEYCODE_*): true when it is one the pad's layout has
+bool input_raw_pad_key(int dev, int keycode, bool down) {
+    int bit = -1, trig = -1;
+    switch (keycode) {
+    case 96: bit = SDL_GAMEPAD_BUTTON_SOUTH; break;           // BUTTON_A
+    case 97: bit = SDL_GAMEPAD_BUTTON_EAST; break;            // BUTTON_B
+    case 99: bit = SDL_GAMEPAD_BUTTON_WEST; break;            // BUTTON_X
+    case 100: bit = SDL_GAMEPAD_BUTTON_NORTH; break;          // BUTTON_Y
+    case 102: bit = SDL_GAMEPAD_BUTTON_LEFT_SHOULDER; break;  // BUTTON_L1
+    case 103: bit = SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER; break; // BUTTON_R1
+    case 104: trig = 0; break;                                // BUTTON_L2
+    case 105: trig = 1; break;                                // BUTTON_R2
+    case 106: bit = SDL_GAMEPAD_BUTTON_LEFT_STICK; break;     // BUTTON_THUMBL
+    case 107: bit = SDL_GAMEPAD_BUTTON_RIGHT_STICK; break;    // BUTTON_THUMBR
+    case 108: bit = SDL_GAMEPAD_BUTTON_START; break;          // BUTTON_START
+    case 109: bit = SDL_GAMEPAD_BUTTON_BACK; break;           // BUTTON_SELECT
+    case 110: bit = SDL_GAMEPAD_BUTTON_GUIDE; break;          // BUTTON_MODE
+    case 19: bit = SDL_GAMEPAD_BUTTON_DPAD_UP; break;         // DPAD_UP
+    case 20: bit = SDL_GAMEPAD_BUTTON_DPAD_DOWN; break;
+    case 21: bit = SDL_GAMEPAD_BUTTON_DPAD_LEFT; break;
+    case 22: bit = SDL_GAMEPAD_BUTTON_DPAD_RIGHT; break;
+    default: return false;
+    }
+    bool took = false;
+    pthread_mutex_lock(&raw_lock);
+    for (int i = 0; i < MAX_RAW; i++) {
+        struct RawPad *p = &raw_pads[i];
+        if (p->dev != dev || !p->joy) continue;
+        if (bit >= 0) p->keys = down ? p->keys | 1u << bit : p->keys & ~(1u << bit);
+        else p->trig_key[trig] = down;
+        raw_apply(p);
+        took = true;
+    }
+    pthread_mutex_unlock(&raw_lock);
+    return took;
+}
+
+// The pad's axes as the activity read them: the sticks -1..1 (up is negative, as Android has it), the triggers 0..1, the
+// hat -1, 0, 1 (up is negative)
+void input_raw_pad_axes(int dev, float lx, float ly, float rx, float ry, float lt, float rt, float hx, float hy) {
+    pthread_mutex_lock(&raw_lock);
+    for (int i = 0; i < MAX_RAW; i++) {
+        struct RawPad *p = &raw_pads[i];
+        if (p->dev != dev || !p->joy) continue;
+        // SDL's sticks: down is positive too
+        p->axis[SDL_GAMEPAD_AXIS_LEFTX] = lx, p->axis[SDL_GAMEPAD_AXIS_LEFTY] = ly;
+        p->axis[SDL_GAMEPAD_AXIS_RIGHTX] = rx, p->axis[SDL_GAMEPAD_AXIS_RIGHTY] = ry;
+        p->axis[SDL_GAMEPAD_AXIS_LEFT_TRIGGER] = lt, p->axis[SDL_GAMEPAD_AXIS_RIGHT_TRIGGER] = rt;
+        p->hat = (hx < -0.5f ? 1u << SDL_GAMEPAD_BUTTON_DPAD_LEFT : 0) | (hx > 0.5f ? 1u << SDL_GAMEPAD_BUTTON_DPAD_RIGHT : 0) |
+                 (hy < -0.5f ? 1u << SDL_GAMEPAD_BUTTON_DPAD_UP : 0) | (hy > 0.5f ? 1u << SDL_GAMEPAD_BUTTON_DPAD_DOWN : 0);
+        raw_apply(p);
+    }
+    pthread_mutex_unlock(&raw_lock);
+}
+
 void input_handle_event(const SDL_Event *e) {
     static bool scanned;  // pads present at startup: their ADDED event may have gone to the start screen's loop
     if (!scanned) {
@@ -335,6 +512,11 @@ void input_handle_event(const SDL_Event *e) {
         break;
     case SDL_EVENT_GAMEPAD_ADDED:
         pad_open(e->gdevice.which);
+        break;
+    case SDL_EVENT_JOYSTICK_ADDED:   // listed as a joystick but with no gamepad mapping: never a controller to the game
+        if (!SDL_IsGamepad(e->jdevice.which))
+            LOG("[input] joystick %u: %s (%04x:%04x) has no gamepad mapping - not used\n", (unsigned)e->jdevice.which,
+                SDL_GetJoystickNameForID(e->jdevice.which), SDL_GetJoystickVendorForID(e->jdevice.which), SDL_GetJoystickProductForID(e->jdevice.which));
         break;
     case SDL_EVENT_GAMEPAD_REMOVED:
         pad_close(e->gdevice.which);
@@ -358,6 +540,7 @@ static _Atomic int32_t script_lx, script_ly, script_rx, script_ry;
 //   "frame:lstick:<x>/<y>:frames" holds the controller's left stick there (raw SDL units, y up: a drifting stick).
 // "frame:type:<text>" types <text> as real key events (down, text, up per character), through the overlay menu / name
 //   entry first like a player's typing; "{Escape}" (any SDL key name) presses that key. No ',' or ':' in <text>.
+// "frame:paste:<text>" sends <text> as one text event, the way SDL hands over a paste from the keyboard.
 // "frame:sdlpad:<button>:frames" / "frame:sdlkey:<key>:frames" hold a controller button / key as real events (down
 //   at frame, up `frames` later): they reach menus and the on-screen keyboard first, as a player's would.
 // "frame:shot:<name>" saves the window (game + menus) to build/<name>.png.
@@ -390,6 +573,21 @@ static void test_push(uint64_t frame, unsigned long start, unsigned long len, co
         if (b < 0 || b >= SDL_GAMEPAD_BUTTON_COUNT || (frame != start && frame != start + len)) return;
         e.type = frame == start ? SDL_EVENT_GAMEPAD_BUTTON_DOWN : SDL_EVENT_GAMEPAD_BUTTON_UP;
         e.gbutton.which = TEST_DEVICE, e.gbutton.button = (Uint8)b, e.gbutton.down = frame == start;
+        SDL_PushEvent(&e);
+        return;
+    }
+    if (!strcmp(dev, "paste")) {  // (at the first frame from start where a menu text field has the keys: tap it any time)
+        static unsigned long done[8];
+        static int next;
+        if (frame < start || !menu_text_field_active()) return;
+        for (int i = 0; i < next && i < 8; i++)
+            if (done[i] == start + 1) return;
+        done[next % 8] = start + 1;
+        static char pasted[8][400];  // (a text event keeps a pointer to its text: these live on)
+        char *t = pasted[next++ % 8];
+        snprintf(t, sizeof pasted[0], "%s", arg);
+        LOG("[input] test: pasting %zu letters\n", strlen(t));
+        e.type = SDL_EVENT_TEXT_INPUT, e.text.windowID = TEST_DEVICE, e.text.text = t;
         SDL_PushEvent(&e);
         return;
     }
@@ -434,7 +632,7 @@ static void host_test_frame(uint64_t frame) {
             unsigned long start = 0, len = 10;
             char dev[8] = "", name[400] = "";
             if (sscanf(tok, "%lu:%7[a-z]:%399[^:]:%lu", &start, dev, name, &len) < 3) continue;
-            if (!strcmp(dev, "type") || !strcmp(dev, "sdlpad") || !strcmp(dev, "sdlkey") || !strcmp(dev, "shot")) {
+            if (!strcmp(dev, "type") || !strcmp(dev, "paste") || !strcmp(dev, "sdlpad") || !strcmp(dev, "sdlkey") || !strcmp(dev, "shot")) {
                 test_push(frame, start, len, dev, name);
                 continue;
             }

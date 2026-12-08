@@ -48,6 +48,7 @@ uint64_t renderer_present_count(void) { return frame; }
 bool touch_hud_top(void) { return touch; }
 bool vk_low_ram(void) { return low_ram_flag; }
 void rt_coop_persp(uint64_t proj) { (void)proj; }  // (runtime/coop_looks.inc: names over heads)
+bool framepace_menu_screens_only(void) { return false; }  // (runtime/hle/framepace.c: an item popup over the world, #620 - none here)
 
 static float from_bits(uint32_t u) { float f; memcpy(&f, &u, 4); return f; }
 static void eqf(float a, float b) {
@@ -670,7 +671,8 @@ int main(int argc, char **argv) {
     assert(run_cbuf(f, sizeof f, &target));
     eqf(copied[19], -574.0f - 160.0f);
     menu = true; widescreen_map_seen();
-    g_settings.center_world_map = true; assert(!widescreen_cropped());
+    g_settings.center_world_map = true; assert(widescreen_cropped());  /* (f40e047, #620: centred at 16:9 on wide screens too) */
+    g_settings.center_world_map = false; assert(!widescreen_cropped());
     target.width = 1920; target.height = 1080; pass_w = 2400; pass_h = 1080; vp_sx = 1.25f; vp_sy = 1.0f; vp_ox = 0; vp_oy = 0;
     st.scissor[0][0] = 160; st.scissor[0][1] = 100; st.scissor[0][2] = 1600; st.scissor[0][3] = 880;
     sr = run_scissor_blocks();

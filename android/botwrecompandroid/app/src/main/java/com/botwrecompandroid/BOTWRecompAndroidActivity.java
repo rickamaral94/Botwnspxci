@@ -37,6 +37,8 @@ import android.os.PowerManager;
 import android.system.ErrnoException;
 import android.system.Os;
 import android.util.Log;
+import android.view.KeyEvent;
+import android.view.MotionEvent;
 
 import org.libsdl.app.SDLActivity;
 
@@ -57,6 +59,131 @@ public class BOTWRecompAndroidActivity extends SDLActivity {
     private static final String TAG = "BOTWRecompAndroid";
     private static String bootState;
     private static native void nativeMemoryPressure(int level, long available, long total, long threshold, boolean low, int pss);
+
+    // ---- Controllers SDL has no gamepad mapping for (#370; runtime/hle/input.c input_raw_pad_*). Android lists them as a
+    // gamepad or joystick and sends their buttons and axes in its standard layout (KEYCODE_BUTTON_*, AXIS_*), so those events
+    // are read here and handed to the runtime, which makes a virtual gamepad of each. A device SDL has as a gamepad is left
+    // to SDL: the runtime says which (nativePadAttach, asked again every few seconds).
+    private static native int nativePadAttach(int deviceId, int vendor, int product, String name);
+    private static native void nativePadDetach(int deviceId);
+    private static native boolean nativePadKey(int deviceId, int keyCode, boolean down);
+    private static native void nativePadAxes(int deviceId, float lx, float ly, float rx, float ry, float lt, float rt, float hx, float hy);
+
+    private static final class RawPad {
+        boolean candidate;   // looks like a controller (fixed for the device)
+        boolean on;          // the runtime reads it from these events now
+        long asked;          // when nativePadAttach was last asked (uptime ms)
+        // the axes it has: left stick, right stick, triggers, hat (-1: none); trigger ranges
+        int lx = -1, ly = -1, rx = -1, ry = -1, lt = -1, rt = -1, hx = -1, hy = -1;
+        float ltMin, ltMax = 1, rtMin, rtMax = 1;
+    }
+    private final android.util.SparseArray<RawPad> rawPads = new android.util.SparseArray<>();
+    private static final int RAW_RECHECK_MS = 3000;
+
+    private static boolean hasAxis(android.view.InputDevice d, int axis) {
+        return d.getMotionRange(axis, android.view.InputDevice.SOURCE_JOYSTICK) != null;
+    }
+
+    // What the device is: a real (not virtual) gamepad or joystick with a stick, or with the A and B buttons - not a
+    // phone's sensor that registers one button (#477)
+    private static RawPad rawLayout(android.view.InputDevice d) {
+        RawPad p = new RawPad();
+        int src = d.getSources();
+        boolean pad = (src & android.view.InputDevice.SOURCE_GAMEPAD) == android.view.InputDevice.SOURCE_GAMEPAD
+                || (src & android.view.InputDevice.SOURCE_JOYSTICK) == android.view.InputDevice.SOURCE_JOYSTICK;
+        boolean stick = hasAxis(d, android.view.MotionEvent.AXIS_X) && hasAxis(d, android.view.MotionEvent.AXIS_Y);
+        boolean[] ab = d.hasKeys(KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_BUTTON_B);
+        p.candidate = pad && !d.isVirtual() && (stick || (ab[0] && ab[1]));
+        if (!p.candidate) return p;
+        if (stick) { p.lx = android.view.MotionEvent.AXIS_X; p.ly = android.view.MotionEvent.AXIS_Y; }
+        // right stick: Z / RZ (Xbox, PlayStation and most pads on Android), else RX / RY
+        boolean zrz = hasAxis(d, android.view.MotionEvent.AXIS_Z) && hasAxis(d, android.view.MotionEvent.AXIS_RZ);
+        boolean rxry = hasAxis(d, android.view.MotionEvent.AXIS_RX) && hasAxis(d, android.view.MotionEvent.AXIS_RY);
+        if (zrz) { p.rx = android.view.MotionEvent.AXIS_Z; p.ry = android.view.MotionEvent.AXIS_RZ; }
+        else if (rxry) { p.rx = android.view.MotionEvent.AXIS_RX; p.ry = android.view.MotionEvent.AXIS_RY; }
+        // triggers: LTRIGGER / RTRIGGER, else BRAKE / GAS, else (the right stick on Z / RZ) RX / RY
+        if (hasAxis(d, android.view.MotionEvent.AXIS_LTRIGGER) && hasAxis(d, android.view.MotionEvent.AXIS_RTRIGGER)) {
+            p.lt = android.view.MotionEvent.AXIS_LTRIGGER; p.rt = android.view.MotionEvent.AXIS_RTRIGGER;
+        } else if (hasAxis(d, android.view.MotionEvent.AXIS_BRAKE) && hasAxis(d, android.view.MotionEvent.AXIS_GAS)) {
+            p.lt = android.view.MotionEvent.AXIS_BRAKE; p.rt = android.view.MotionEvent.AXIS_GAS;
+        } else if (zrz && rxry) {
+            p.lt = android.view.MotionEvent.AXIS_RX; p.rt = android.view.MotionEvent.AXIS_RY;
+        }
+        if (p.lt >= 0) {
+            android.view.InputDevice.MotionRange a = d.getMotionRange(p.lt, android.view.InputDevice.SOURCE_JOYSTICK);
+            android.view.InputDevice.MotionRange b = d.getMotionRange(p.rt, android.view.InputDevice.SOURCE_JOYSTICK);
+            p.ltMin = a.getMin(); p.ltMax = a.getMax(); p.rtMin = b.getMin(); p.rtMax = b.getMax();
+        }
+        if (hasAxis(d, android.view.MotionEvent.AXIS_HAT_X) && hasAxis(d, android.view.MotionEvent.AXIS_HAT_Y)) {
+            p.hx = android.view.MotionEvent.AXIS_HAT_X; p.hy = android.view.MotionEvent.AXIS_HAT_Y;
+        }
+        return p;
+    }
+
+    // The device's entry when the runtime reads it from the events here, else null
+    private RawPad rawPad(android.view.InputDevice d) {
+        if (d == null) return null;
+        int id = d.getId();
+        RawPad p = rawPads.get(id);
+        if (p == null) {
+            p = rawLayout(d);
+            rawPads.put(id, p);
+        }
+        if (!p.candidate) return null;
+        long now = android.os.SystemClock.uptimeMillis();
+        if (p.asked == 0 || now - p.asked >= RAW_RECHECK_MS) {
+            p.asked = now;
+            boolean was = p.on;
+            p.on = nativePadAttach(id, d.getVendorId(), d.getProductId(), d.getName()) != 0;
+            if (was != p.on) Log.i(TAG, "controller " + id + " (" + d.getName() + "): " + (p.on ? "read from Android's input events" : "left to SDL"));
+        }
+        return p.on ? p : null;
+    }
+
+    private static float rawAxis(MotionEvent e, int axis) { return axis < 0 ? 0 : e.getAxisValue(axis); }
+    private static float rawTrigger(MotionEvent e, int axis, float min, float max) {
+        if (axis < 0 || max <= min) return 0;
+        return Math.max(0, Math.min(1, (e.getAxisValue(axis) - min) / (max - min)));
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent e) {
+        int src = e.getSource();
+        if ((src & (android.view.InputDevice.SOURCE_GAMEPAD | android.view.InputDevice.SOURCE_JOYSTICK | android.view.InputDevice.SOURCE_DPAD)) != 0
+                && e.getDevice() != null && !SDLActivity.mBrokenLibraries) {
+            RawPad p = rawPad(e.getDevice());
+            if (p != null) {
+                if (e.getRepeatCount() > 0) return nativePadKey(e.getDeviceId(), e.getKeyCode(), true) || super.dispatchKeyEvent(e);
+                if (nativePadKey(e.getDeviceId(), e.getKeyCode(), e.getAction() == KeyEvent.ACTION_DOWN)) return true;
+            }
+        }
+        return super.dispatchKeyEvent(e);
+    }
+
+    @Override
+    public boolean dispatchGenericMotionEvent(MotionEvent e) {
+        if ((e.getSource() & android.view.InputDevice.SOURCE_JOYSTICK) == android.view.InputDevice.SOURCE_JOYSTICK
+                && e.getAction() == MotionEvent.ACTION_MOVE && !SDLActivity.mBrokenLibraries) {
+            RawPad p = rawPad(e.getDevice());
+            if (p != null) {
+                nativePadAxes(e.getDeviceId(), rawAxis(e, p.lx), rawAxis(e, p.ly), rawAxis(e, p.rx), rawAxis(e, p.ry),
+                        rawTrigger(e, p.lt, p.ltMin, p.ltMax), rawTrigger(e, p.rt, p.rtMin, p.rtMax), rawAxis(e, p.hx), rawAxis(e, p.hy));
+                return true;
+            }
+        }
+        return super.dispatchGenericMotionEvent(e);
+    }
+
+    // A device that went (its virtual gamepad too) or changed: asked about again
+    private final android.hardware.input.InputManager.InputDeviceListener rawPadListener = new android.hardware.input.InputManager.InputDeviceListener() {
+        @Override public void onInputDeviceAdded(int id) { rawPads.remove(id); }
+        @Override public void onInputDeviceChanged(int id) { rawPads.remove(id); }
+        @Override public void onInputDeviceRemoved(int id) {
+            RawPad p = rawPads.get(id);
+            rawPads.remove(id);
+            if (p != null && p.on) nativePadDetach(id);
+        }
+    };
 
     private final Handler stats = new Handler(Looper.getMainLooper());
     private final Runnable report = new Runnable() {
@@ -82,6 +209,8 @@ public class BOTWRecompAndroidActivity extends SDLActivity {
     private static native String nativeImageLoose(int fd);
     private static native void nativeDriverPicked(String name);
     private static native void nativeModImportDone(String message);
+    // A .bnp (BCML mod) unpacked into dir (runtime/bnp.h bnp_unpack): "" done, else why not (English, for the menu)
+    private static native String nativeBnpUnpack(String bnp, String dir);
     private static native void nativeLogFolderPicked(String name);
 
     private static native String nativeSaveDir();  // (this version's save_0, absolute)
@@ -90,6 +219,7 @@ public class BOTWRecompAndroidActivity extends SDLActivity {
             REQ_DRIVER_RECOVER = 0x4c48, REQ_SAVE_IN = 0x4c49, REQ_SAVE_OUT = 0x4c4a, REQ_SAVE_IN_TREE = 0x4c4c,
             REQ_DLC = 0x4c4d,
             REQ_LSFG_COPY = 0x4c61;  // (upstream's Lossless.dll copy - only with -DBOTW_LSFG=ON; ours is REQ_LSFG below)
+    private static final int REQ_BNP = 0x4c62;  // (upstream's 0x4c50 is our REQ_PKG's; 0x4c60-0x4c61 taken)
     private static native void nativeLsfgImported(int result, String detail);  // (0 imported, 1 cancelled, 2 failed)
     private native String nativeBuildDlc(String[] paths, long[] sizes);
     private static native String nativeBuildDlcPackage(int fd, boolean xci, int prodKeysFd, int titleKeysFd);
@@ -177,6 +307,8 @@ public class BOTWRecompAndroidActivity extends SDLActivity {
         watchMap = new WatchMapServer(this);
         coopVoiceTest = new CoopVoiceTest(this);
         coopVoiceRoom = new CoopVoiceRoom(this);
+        android.hardware.input.InputManager im = (android.hardware.input.InputManager) getSystemService(Context.INPUT_SERVICE);
+        if (im != null) im.registerInputDeviceListener(rawPadListener, stats);
         if (getIntent() != null && WatchMapServer.ACTION.equals(getIntent().getAction()))
             stats.post(() -> watchMap.showSettings());
     }
@@ -187,6 +319,7 @@ public class BOTWRecompAndroidActivity extends SDLActivity {
         stats.post(report);
         if (watchMap != null) watchMap.resume();
         if (coopVoiceRoom != null) coopVoiceRoom.foreground(true);
+        if (gameOn) GameKeepAlive.ensure(this);  // (refused from the background earlier: asked again while the screen shows)
     }
 
     @Override
@@ -204,6 +337,10 @@ public class BOTWRecompAndroidActivity extends SDLActivity {
 
     @Override
     protected void onDestroy() {
+        gameOn = false;
+        GameKeepAlive.stop(this);
+        android.hardware.input.InputManager im = (android.hardware.input.InputManager) getSystemService(Context.INPUT_SERVICE);
+        if (im != null) im.unregisterInputDeviceListener(rawPadListener);
         if (coopVoiceRoom != null) coopVoiceRoom.close();
         if (coopVoiceTest != null) coopVoiceTest.close();
         super.onDestroy();
@@ -311,6 +448,18 @@ public class BOTWRecompAndroidActivity extends SDLActivity {
     }
 
     public static void buildServiceStop() { BuildService.stop(self); }
+
+    // ---- the game running (runtime/platform/android.c plat_game_running, from main(): true after Play, false back on
+    // the start screen): the keep-alive foreground service (GameKeepAlive) follows. Any thread.
+    private static volatile boolean gameOn;
+
+    public static void gameRunning(boolean on) {
+        gameOn = on;
+        BOTWRecompAndroidActivity a = self;
+        if (a == null) return;
+        if (on) GameKeepAlive.ensure(a);
+        else GameKeepAlive.stop(a);
+    }
 
     public static void buildServiceProgress(int percent) { BuildService.progress(self, percent); }
 
@@ -445,6 +594,12 @@ public class BOTWRecompAndroidActivity extends SDLActivity {
             Uri tree = result == Activity.RESULT_OK && data != null ? data.getData() : null;
             if (tree == null) nativeModImportDone("2|");
             else new Thread(() -> importMod(tree), "mod-import").start();
+            return;
+        }
+        if (req == REQ_BNP) {
+            Uri f = result == Activity.RESULT_OK && data != null ? data.getData() : null;
+            if (f == null) nativeModImportDone("2|");
+            else new Thread(() -> importBnpFile(f), "bnp-import").start();
             return;
         }
         if (req == REQ_DRIVER) {
@@ -647,7 +802,8 @@ public class BOTWRecompAndroidActivity extends SDLActivity {
     // (issue #40, the same layout: slots 0/ to 5/ with game_data.sav, option.sav). Export writes it as one .zip where
     // the player saves it; import makes the save in a .zip - or, from a folder, an emulator's - this version's, the one
     // before kept beside it.
-    private static final int SAVE_IMPORTED = 0, SAVE_EXPORTED = 1, SAVE_CANCELLED = 2, SAVE_NONE = 3, SAVE_FAILED = 4;
+    private static final int SAVE_IMPORTED = 0, SAVE_EXPORTED = 1, SAVE_CANCELLED = 2, SAVE_NONE = 3, SAVE_FAILED = 4,
+                              SAVE_RESTORED = 5, SAVE_SAME = 6, SAVE_NO_COPY = 7;
 
     public static void pickSaveImport() {
         pick(REQ_SAVE_IN, () -> {
@@ -726,19 +882,116 @@ public class BOTWRecompAndroidActivity extends SDLActivity {
                 new java.text.SimpleDateFormat("yyyy-MM-dd HH.mm", java.util.Locale.ROOT).format(new java.util.Date()) + ".zip";
     }
 
-    // The new save (tmp, complete) in place of this version's, that one kept as save_0.before-import[-n]
-    private void installSave(File tmp) throws IOException {
-        File dst = new File(nativeSaveDir()), parent = dst.getParentFile();
-        File keep = new File(parent, dst.getName() + ".before-import");
-        for (int n = 2; keep.exists() && n < 100; n++) keep = new File(parent, dst.getName() + ".before-import-" + n);
-        boolean had = dst.exists();
-        if (had && !dst.renameTo(keep)) throw new IOException("can't move the current save aside");
-        if (!tmp.renameTo(dst)) {
-            if (had) keep.renameTo(dst);
-            throw new IOException("can't put the imported save in place");
+    // The saves this version had before an import (issue #600): save_0.before-import-<date>-<time> beside save_0 - a
+    // rename, so a copy that can't be made can't leave the saves half-replaced - the last 3 kept, newest first
+    private static final int SAVE_BACKUPS = 3;
+
+    private static File[] saveBackups(File dst) {
+        File[] l = dst.getParentFile().listFiles((d, n) -> n.startsWith(dst.getName() + ".before-import"));
+        if (l == null) return new File[0];
+        java.util.ArrayList<File> dirs = new java.util.ArrayList<>();
+        for (File f : l) if (f.isDirectory()) dirs.add(f);
+        java.util.Collections.sort(dirs, (a, b) -> a.lastModified() != b.lastModified()
+                ? Long.compare(b.lastModified(), a.lastModified()) : b.getName().compareTo(a.getName()));
+        return dirs.toArray(new File[0]);
+    }
+
+    private static boolean sameTree(File a, File b) throws IOException {
+        if (a.isDirectory() != b.isDirectory()) return false;
+        if (!a.isDirectory()) {
+            if (a.length() != b.length()) return false;
+            try (InputStream x = new FileInputStream(a); InputStream y = new FileInputStream(b)) {
+                byte[] p = new byte[1 << 16], q = new byte[1 << 16];
+                for (int r; (r = x.read(p)) > 0; ) {
+                    int got = 0;
+                    while (got < r) {
+                        int m = y.read(q, got, r - got);
+                        if (m <= 0) return false;
+                        got += m;
+                    }
+                    if (!Arrays.equals(Arrays.copyOf(p, r), Arrays.copyOf(q, r))) return false;
+                }
+            }
+            return true;
         }
-        Log.i(TAG, "save imported into " + dst + (had ? ", the one before kept as " + keep.getName() : ""));
-        nativeSaveDone(SAVE_IMPORTED, had ? keep.getName() : "");
+        String[] na = a.list(), nb = b.list();
+        if (na == null || nb == null || na.length != nb.length) return false;
+        Arrays.sort(na);
+        Arrays.sort(nb);
+        if (!Arrays.equals(na, nb)) return false;
+        for (String n : na) if (!sameTree(new File(a, n), new File(b, n))) return false;
+        return true;
+    }
+
+    // The new save (tmp, complete) in place of this version's. The ones there now (if any) are kept first as a copy
+    // (not again when they are what the newest copy holds already: the same zip imported twice would push the older
+    // copies out), and if that can't be done nothing is replaced. Then only the last 3 copies stay.
+    private void installSave(File tmp, int result) throws IOException {
+        String path = nativeSaveDir();
+        if (path.isEmpty()) throw new IOException("no game version is set up");
+        File dst = new File(path), parent = dst.getParentFile();
+        String[] now = dst.list();
+        boolean had = now != null && now.length > 0;  // (no saves yet - or no folder: nothing to keep)
+        File[] old = saveBackups(dst);
+        File keep = null;
+        String kept = "";
+        boolean same = false;
+        if (had) {
+            if (old.length > 0 && sameTree(dst, old[0])) {
+                same = true;
+                kept = old[0].getName();
+                deleteTree(dst);
+                if (dst.exists()) throw new IOException("can't remove the current save");
+            } else {
+                String stamp = new java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.ROOT).format(new java.util.Date());
+                keep = new File(parent, dst.getName() + ".before-import-" + stamp);
+                for (int n = 2; keep.exists() && n < 100; n++) keep = new File(parent, dst.getName() + ".before-import-" + stamp + "-" + n);
+                if (!dst.renameTo(keep)) throw new IOException("can't keep a copy of the current saves, so nothing was replaced");
+                keep.setLastModified(System.currentTimeMillis());
+                kept = keep.getName();
+            }
+        } else if (dst.exists()) {
+            deleteTree(dst);
+        }
+        if (!tmp.renameTo(dst)) {
+            if (keep != null) keep.renameTo(dst);
+            throw new IOException("can't put the new saves in place");
+        }
+        int left = SAVE_BACKUPS - (kept.isEmpty() ? 0 : 1);
+        for (File f : saveBackups(dst)) {
+            if (f.getName().equals(kept)) continue;
+            if (left-- > 0) continue;
+            deleteTree(f);
+        }
+        Log.i(TAG, "saves put in " + dst + (kept.isEmpty() ? "" : ", the ones before " + (same ? "are the copy " : "kept as ") + kept));
+        nativeSaveDone(same && result == SAVE_IMPORTED ? SAVE_SAME : result, kept);
+    }
+
+    private void installSave(File tmp) throws IOException { installSave(tmp, SAVE_IMPORTED); }
+
+    // Settings > Saves > Restore previous saves: the newest copy is put back, the saves now kept as a copy in turn (so
+    // pressing it again undoes it)
+    public static void restoreSaveBackup() {
+        new Thread(() -> {
+            File tmp = null, copy = null;
+            try {
+                String path = nativeSaveDir();
+                if (path.isEmpty()) throw new IOException("no game version is set up");
+                File[] b = saveBackups(new File(path));
+                if (b.length == 0) {
+                    nativeSaveDone(SAVE_NO_COPY, "");
+                    return;
+                }
+                copy = b[0];
+                tmp = self.importTmp();
+                if (!copy.renameTo(tmp)) throw new IOException("can't take the copy out");
+                self.installSave(tmp, SAVE_RESTORED);
+            } catch (Exception e) {
+                Log.e(TAG, "save restore", e);
+                if (tmp != null && tmp.exists() && copy != null && !copy.exists()) tmp.renameTo(copy);  // (the copy stays a copy)
+                nativeSaveDone(SAVE_FAILED, e.getMessage() != null ? e.getMessage() : e.toString());
+            }
+        }, "saves").start();
     }
 
     private File importTmp() {
@@ -1459,6 +1712,53 @@ public class BOTWRecompAndroidActivity extends SDLActivity {
         }
     }
 
+    // Controls > Search for controller (ui/launcher.mm): the gamepads and joysticks Android itself lists, one per line as
+    // "name<TAB>vendor:product (hex)<TAB>number of axes", so the app can tell "Android doesn't see one" from "Android
+    // sees it and SDL doesn't". Also asks SDL's Java side to look at the devices again (a pad that came up after the
+    // app started, or whose hot-plug event was missed). null: the device list can't be read.
+    public static String findControllers() {
+        try {
+            try {   // (SDLControllerManager.pollInputDevices is package-private: reflection; it adds what SDL hasn't seen)
+                Class<?> c = Class.forName("org.libsdl.app.SDLControllerManager");
+                java.lang.reflect.Method m = c.getDeclaredMethod("pollInputDevices");
+                m.setAccessible(true);
+                m.invoke(null);
+            } catch (Throwable t) {
+                Log.w("BOTWRecompAndroid", "findControllers: rescan: " + t);
+            }
+            StringBuilder sb = new StringBuilder();
+            for (int id : android.view.InputDevice.getDeviceIds()) {
+                android.view.InputDevice d = android.view.InputDevice.getDevice(id);
+                if (d == null || d.isVirtual()) continue;
+                if (!d.supportsSource(android.view.InputDevice.SOURCE_GAMEPAD)
+                        && !d.supportsSource(android.view.InputDevice.SOURCE_JOYSTICK)) continue;
+                int axes = 0;
+                for (android.view.InputDevice.MotionRange r : d.getMotionRanges())
+                    if ((r.getSource() & android.view.InputDevice.SOURCE_CLASS_JOYSTICK) != 0) axes++;
+                sb.append(d.getName().replace('\t', ' ').replace('\n', ' ')).append('\t')
+                  .append(String.format("%04x:%04x", d.getVendorId(), d.getProductId())).append('\t')
+                  .append(axes).append('\n');
+            }
+            return sb.toString();
+        } catch (Throwable t) {
+            Log.w("BOTWRecompAndroid", "findControllers: " + t);
+            return null;
+        }
+    }
+
+    // Android's Bluetooth settings, for a controller that has to be paired (Search for controller finds none)
+    public static void openBluetoothSettings() {
+        BOTWRecompAndroidActivity a = self;
+        if (a == null) return;
+        a.runOnUiThread(() -> {
+            try {
+                a.startActivity(new Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS));
+            } catch (Exception e) {
+                Log.w("BOTWRecompAndroid", "openBluetoothSettings: " + e);
+            }
+        });
+    }
+
     // The game's vibration on the phone's (or a handheld's) own motor, where the controller has none (hle/input.c
     // input_rumble_apply, Controls > Vibration): a one-shot of ms at amplitude 1-255 the native side renews while the
     // game keeps vibrating, so a stalled game stops it; 0 stops it now.
@@ -1798,6 +2098,80 @@ public class BOTWRecompAndroidActivity extends SDLActivity {
         });
     }
 
+    // A BCML mod (.bnp, Switch): the file picked (ACTION_OPEN_DOCUMENT), copied in and unpacked into <dir>/<its name>/
+    // (runtime/bnp.c: romfs/, bnp/logs...; merged with the game's files at the game's start). Answers as importMod.
+    public static void importBnp(String dir) {
+        modInPlace = false;
+        modsDir = dir;
+        self.runOnUiThread(() -> {
+            try {
+                Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                i.addCategory(Intent.CATEGORY_OPENABLE);
+                i.setType("*/*");  // (.bnp has no MIME type of its own)
+                self.startActivityForResult(i, REQ_BNP);
+            } catch (Exception e) {
+                nativeModImportDone("0|" + e.getMessage());
+            }
+        });
+    }
+
+    private void importBnpFile(Uri f) {
+        String name = null;
+        try (Cursor c = getContentResolver().query(f, new String[] {OpenableColumns.DISPLAY_NAME}, null, null, null)) {
+            if (c != null && c.moveToFirst()) name = c.getString(0);
+        } catch (Exception ignored) {
+        }
+        try (InputStream in = getContentResolver().openInputStream(f)) {
+            if (in == null) throw new IOException("Could not open the file.");
+            importBnpStream(in, name);
+        } catch (Exception e) {
+            Log.e(TAG, "bnp import", e);
+            nativeModImportDone("0|" + e.getMessage());
+        }
+    }
+
+    // the .bnp's bytes: copied beside the mods, unpacked into a staging folder, moved into place
+    private void importBnpStream(InputStream in, String fileName) throws IOException {
+        String name = fileName == null ? "mod" : fileName;
+        if (name.toLowerCase().endsWith(".bnp")) name = name.substring(0, name.length() - 4);
+        name = name.replaceAll("[^A-Za-z0-9 ._()\\-]", "_").trim();
+        if (name.isEmpty() || name.startsWith(".")) name = "mod";
+        if (name.length() > 80) name = name.substring(0, 80);
+        File mods = new File(modsDir != null ? modsDir : new File(getExternalFilesDir(null), "mods").getPath());
+        if (!mods.isDirectory() && !mods.mkdirs()) throw new IOException("Could not create the mods folder.");
+        File file = new File(mods, ".import-" + name + ".bnp"), stage = new File(mods, ".import-" + name);
+        try {
+            copyNoClose(in, file);
+            deleteTree(stage);
+            String why = nativeBnpUnpack(file.getPath(), stage.getPath());
+            if (why != null && !why.isEmpty()) {
+                nativeModImportDone("0|" + why);
+                return;
+            }
+            new File(mods, name + ".link").delete();  // (one noted before: the unpacked copy from now on)
+            File dst = new File(mods, name);
+            deleteTree(dst);
+            if (!stage.renameTo(dst)) throw new IOException("Could not move the mod into place.");
+            nativeModImportDone("1|" + name);
+        } finally {
+            file.delete();
+            deleteTree(stage);
+        }
+    }
+
+    // a .bnp in dir or a level below it (a folder picked that holds one instead of romfs/)
+    private Doc bnpIn(Uri tree, Doc dir, int depth) {
+        for (Doc k : children(tree, dir.id))
+            if (!k.dir && k.name != null && k.name.toLowerCase().endsWith(".bnp")) return k;
+        if (depth >= 1) return null;
+        for (Doc k : children(tree, dir.id)) {
+            if (!k.dir) continue;
+            Doc b = bnpIn(tree, k, depth + 1);
+            if (b != null) return b;
+        }
+        return null;
+    }
+
     // the folder holding romfs/ or exefs/ (code mods: runtime/codemods.h): dir itself or one below it (3 levels at most)
     private Doc modFolder(Uri tree, Doc dir, int depth) {
         List<Doc> kids = children(tree, dir.id);
@@ -1810,6 +2184,17 @@ public class BOTWRecompAndroidActivity extends SDLActivity {
             if (f != null) return f;
         }
         return null;
+    }
+
+    // A Cemu (Wii U) mod: content/ or aoc/ (the Wii U's game and DLC files) or a graphic pack's rules.txt, in dir or a
+    // few levels below it
+    private boolean cemuMod(Uri tree, Doc dir, int depth) {
+        List<Doc> kids = children(tree, dir.id);
+        Doc c = named(kids, "content"), a = named(kids, "aoc"), r = named(kids, "rules.txt");
+        if ((c != null && c.dir) || (a != null && a.dir) || (r != null && !r.dir)) return true;
+        if (depth >= 3) return false;
+        for (Doc k : kids) if (k.dir && cemuMod(tree, k, depth + 1)) return true;
+        return false;
     }
 
     private void copyDocs(Uri tree, Doc dir, File to) throws IOException {
@@ -1839,8 +2224,18 @@ public class BOTWRecompAndroidActivity extends SDLActivity {
                 if (c != null && c.moveToFirst()) root.name = c.getString(0);
             }
             Doc mod = modFolder(tree, root, 0);
+            Doc bnp = mod == null ? bnpIn(tree, root, 0) : null;
+            if (bnp != null) {  // (a BCML mod's .bnp in the folder)
+                try (InputStream in = getContentResolver().openInputStream(DocumentsContract.buildDocumentUriUsingTree(tree, bnp.id))) {
+                    if (in == null) throw new IOException("Could not open " + bnp.name);
+                    importBnpStream(in, bnp.name);
+                }
+                return;
+            }
             if (mod == null) {
-                nativeModImportDone("0|No romfs or exefs folder in the selected folder.");
+                nativeModImportDone(cemuMod(tree, root, 0)
+                        ? "0|This mod is made for the Wii U (Cemu: a content folder or rules.txt). Its files don't work with the Switch's game files; look for the mod's Switch version, with a romfs folder."
+                        : "0|No romfs or exefs folder in the selected folder.");
                 return;
             }
             String name = mod.name == null ? "mod" : mod.name.replaceAll("[^A-Za-z0-9 ._()\\-]", "_").trim();
