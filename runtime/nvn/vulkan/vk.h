@@ -61,6 +61,9 @@ typedef struct {
     bool eds2;                    // extended dynamic state 2 in use; without it, depth bias and primitive restart are
                                   // pipeline state (exec.c PipeKey.prim_restart)
     bool dyn_vi;                  // VK_EXT_vertex_input_dynamic_state in use: vertex attributes/bindings set dynamically
+    bool fb_loop;                 // (LARECOMP_FB_LOOP=1, a test) VK_EXT_attachment_feedback_loop_layout + _dynamic_state:
+                                  // a draw sampling a target its pass wrote announces the loop and stays in the pass
+                                  // (exec.c resolve_feedback, fbl_*)
     bool vb_compact;              // (not dyn_vi) vertex bindings numbered without gaps (exec.c vb_slot): Huawei Maleoon
 #ifdef __ANDROID__
     bool pipe_cache_ctrl;         // Vulkan 1.3 pipelineCreationCacheControl enabled for inline warm pipeline hits

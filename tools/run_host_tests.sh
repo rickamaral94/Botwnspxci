@@ -59,6 +59,11 @@ if [ -n "$VKINC" ]; then
 else
     skip+=("upstream unit tests (Vulkan headers)")
 fi
+# (Amaral.26) LARECOMP_FB_LOOP's Vulkan usage on lavapipe + the validation layer: skipped without them
+# (apt: mesa-vulkan-drivers vulkan-validationlayers glslang-tools libvulkan-dev)
+"$ROOT/tools/test_fb_loop_vk/run.sh" "$OUT" > "$OUT/fb_loop_vk.log" 2>&1; rc=$?
+if [ $rc = 2 ]; then skip+=("fb_loop_vk ($(tail -1 "$OUT/fb_loop_vk.log"))")
+else run fb_loop_vk bash -c "tail -1 '$OUT/fb_loop_vk.log'; exit $rc"; fi
 run fullscreen_narrow bash -c "python3 '$ROOT/tools/test_fullscreen_narrow.py' | tail -1"
 # (not here: upstream's test_rt_load_upload.c, which includes exec.c and textures.c with its build's own flags - it
 # doesn't build on the host, upstream's tree included)

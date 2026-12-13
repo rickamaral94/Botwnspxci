@@ -183,6 +183,10 @@ typedef struct {
 static Sub subs[SUBS];
 static int cur_sub;
 static void ss_forget(void);
+// (g_vk.fb_loop, LARECOMP_FB_LOOP=1) the attachment feedback loop aspects: the draw's (resolve_feedback) and the ones
+// recorded in the command buffer (~0u: not known - a new command buffer, pass or another pipeline: ss_forget)
+static VkImageAspectFlags fbl_want, fbl_cur = ~0u;
+static uint32_t stat_fbl_kept, stat_fbl_draws, stat_fbl_sets;  // (per stats interval: breaks avoided, draws announced, sets)
 static uint64_t submit_seq;  // last submitted
 #ifdef __ANDROID__
 // The last submission with the game's commands in it (backend_execute's), and whether some are not submitted yet.
@@ -2606,6 +2610,12 @@ const char *renderer_stats(void) {
              (unsigned long long)stat_dispatches, (unsigned long long)stat_dchained, (unsigned long long)stat_flushes, (double)stat_wait_ns / 1e6,
              compiles, (double)stat_build_wait_ns / 1e6, (unsigned long long)stat_feedback_copies, (unsigned long long)stat_feedback_reads, (unsigned long long)stat_inplace_breaks, (double)stat_upload_bytes / 1048576.0,
              (unsigned long long)stat_pipe_binds, (unsigned long long)stat_set_binds, (unsigned long long)stat_set_binds_offs);
+    if (g_vk.fb_loop) {  // (LARECOMP_FB_LOOP=1: the in-place breaks it kept in their pass, the draws that announced it)
+        size_t n = strlen(stats_text);
+        snprintf(stats_text + n, sizeof stats_text - n, ", feedback loop %u kept (%u draws, %u sets)", stat_fbl_kept, stat_fbl_draws,
+                 stat_fbl_sets);
+    }
+    stat_fbl_kept = stat_fbl_draws = stat_fbl_sets = 0;
     LOG("[guest-copy-diag] mode=%d copied=%.2fMB reused=%.2fMB grow_saved=%.2fMB tail_appends=%llu; vertex binds direct=%llu "
         "copied=%llu; same renderer interval\n",
         gcopy_range_mode > 0, gcopy_copied / 1048576.0, gcopy_reused / 1048576.0,
@@ -2844,7 +2854,7 @@ static struct {
     uint32_t vi_mask;
 } ss;
 static int ss_on = -1;
-static void ss_forget(void) { ss.known = 0; ss.vb_known = 0; }
+static void ss_forget(void) { ss.known = 0; ss.vb_known = 0; fbl_cur = ~0u; }
 static bool ss_enabled(void) {
     if (ss_on < 0) { const char *e = getenv("LARECOMP_VK_STATE_FILTER"); ss_on = !e || atoi(e) != 0; }
     return ss_on;
@@ -3462,6 +3472,11 @@ static void begin_pass(void) {
             }
             long f = first;
             int fab = AB("firstpart");
+#ifdef __ANDROID__
+            extern volatile int g_diag_ab;
+            extern int g_diag_ab_what;
+            if (g_diag_ab >= 0 && g_diag_ab_what == 5) fab = g_diag_ab == 1;  // (Measure and compare, LARECOMP_COMPARE=firstpart)
+#endif
             if (fab >= 0) f = fab == 1 ? (first > 0 ? first : 150) : 0;
             if (f > 0 && !frame_part_done && frame_draws >= (unsigned)f && vk_async_on() && !no_chunks_now()) {
                 static int logged;
@@ -5274,12 +5289,15 @@ static bool build_pipeline_ex(Pipe *pp, bool cache_only) {
     VkPipelineDynamicStateCreateInfo dy = {.sType = VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO,
                                            .dynamicStateCount = NDYN, .pDynamicStates = DYN};
 #ifdef __ANDROID__
-    _Static_assert(sizeof DYN / sizeof DYN[0] < 20, "gdyn buffer too small for VK_DYNAMIC_STATE_VERTEX_INPUT_EXT");
+    _Static_assert(sizeof DYN / sizeof DYN[0] + 2 <= 20, "gdyn buffer too small for the vertex input and feedback loop states");
     VkDynamicState gdyn[20];
-    if (g_vk.dyn_vi) {
+    if (g_vk.dyn_vi || g_vk.fb_loop) {
         uint32_t ngdyn = NDYN;
         memcpy(gdyn, DYN, ngdyn * sizeof *gdyn);
-        gdyn[ngdyn++] = VK_DYNAMIC_STATE_VERTEX_INPUT_EXT;
+        if (g_vk.dyn_vi) gdyn[ngdyn++] = VK_DYNAMIC_STATE_VERTEX_INPUT_EXT;
+        // (LARECOMP_FB_LOOP=1: the loop announced per draw, fbl_want; Turnip leaves a pass in tile memory unless a draw
+        // of it sets it - a pipeline with it dynamic forces nothing)
+        if (g_vk.fb_loop) gdyn[ngdyn++] = VK_DYNAMIC_STATE_ATTACHMENT_FEEDBACK_LOOP_ENABLE_EXT;
         dy.dynamicStateCount = ngdyn;
         dy.pDynamicStates = gdyn;
     }
@@ -5890,9 +5908,26 @@ static uint32_t draw_writes(const Prog *pr) {
     return w;
 }
 
+// (g_vk.fb_loop) whether this draw announces the loop: LARECOMP_FB_LOOP=1 always; Measure and compare with
+// LARECOMP_COMPARE=fbloop in its ON blocks (diag.c, 4); LARECOMP_AB=<frames>:fbloop in the odd stretches
+static bool fbl_active(void) {
+    if (!g_vk.fb_loop) return false;
+#ifdef __ANDROID__
+    extern volatile int g_diag_ab;
+    extern int g_diag_ab_what;
+    if (g_diag_ab >= 0 && g_diag_ab_what == 4) return g_diag_ab == 1;
+#endif
+    int ab = AB("fbloop");
+    if (ab >= 0) return ab == 1;
+    static int env = -1;
+    if (env < 0) { const char *e = getenv("LARECOMP_FB_LOOP"); env = e && atoi(e) != 0; }
+    return env;
+}
+
 static void resolve_feedback(Prog *pr, uint32_t draw_written) {
     nfeedback = 0;
     ninplace = 0;
+    fbl_want = 0;
     static int off = -1;
     if (off < 0) off = getenv("LARECOMP_NO_FEEDBACK") != NULL;
     if (off) return;
@@ -5968,8 +6003,15 @@ static void resolve_feedback(Prog *pr, uint32_t draw_written) {
                     }
                     int si = -1;
                     for (int k = 0; k < 8; k++) if (snap_tex[k] == t) si = k;
+                    // (g_vk.fb_loop, LARECOMP_FB_LOOP=1: the loop announced - VK_EXT_attachment_feedback_loop_dynamic_state -
+                    // and the draw stays in its pass, device.c; the same draws as before, only not split)
+                    const bool fbl = fbl_active();
+                    if (fbl) fbl_want |= VK_IMAGE_ASPECT_COLOR_BIT;
                     if (si < 0 || !snap_ok[si]) {
-                        if (in_pass && !st.rt_dirty && (pass_written & bit)) st.rt_dirty = true, stat_inplace_breaks++, cum_breaks++, prof_dirty[0]++;
+                        if (in_pass && !st.rt_dirty && (pass_written & bit)) {
+                            if (fbl) stat_fbl_kept++;
+                            else st.rt_dirty = true, stat_inplace_breaks++, cum_breaks++, prof_dirty[0]++;
+                        }
                         if (si < 0) { static int rr; si = rr++ & 7; snap_tex[si] = t; }
                         snap_ok[si] = true, snap_any = true;
                         snap_fb_dirty[si] = false;
@@ -10993,6 +11035,11 @@ static void draw_(CmdRec *r, bool indexed) {
 
     if (prof) prof_vtx += SDL_GetTicksNS() - prof_t2_;
     // ---- draw
+    if (g_vk.fb_loop) {  // (LARECOMP_FB_LOOP=1: set in every command buffer and pass before its first draw - the
+                         // pipelines have it dynamic - and again where it changes)
+        if (fbl_want) stat_fbl_draws++;
+        if (fbl_cur != fbl_want) vkCmdSetAttachmentFeedbackLoopEnableEXT(cb, fbl_want), fbl_cur = fbl_want, stat_fbl_sets++;
+    }
     if (!use_index) vkCmdDraw(cb, count, inst, first, base_inst);
     else vkCmdDrawIndexed(cb, icount, inst, 0, base_vertex, base_inst);
 #ifdef __ANDROID__

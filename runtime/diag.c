@@ -293,7 +293,10 @@ static bool ab_warm;
 static uint64_t ab_on_frames, ab_on_active;  // (the queue thread's A/B: ON gameplay frames, and those it really ran in)
 // which feature (LARECOMP_COMPARE): 2 the queue thread (vulkan/exec.c qt_wanted; the default since Amaral.10, "queue"),
 // 3 the texture checks' helper thread (textures.c, "texhelper"), 0 the early depth tests (exec.c early_z_on, "early_z"),
-// 1 the game's busiest threads in the ADPF session (platform/android.c, "adpf" - also LARECOMP_AB=adpf; no gain, 30/10)
+// 1 the game's busiest threads in the ADPF session (platform/android.c, "adpf" - also LARECOMP_AB=adpf; no gain, 30/10),
+// (Amaral.26) 4 the announced attachment feedback loop instead of the in-place reads' pass breaks (vulkan/exec.c
+// fbl_active, "fbloop": device.c enables the extension for it), 5 the frame's first submission after 150 draws (exec.c
+// LARECOMP_VK_FIRST_PART, "firstpart")
 int g_diag_ab_what = -1;
 static int g_ab_want;
 static uint64_t f_next_ab;
@@ -335,6 +338,7 @@ void diag_request_ab(int seconds) {
     if (atomic_load(&g_state) == 1 || atomic_load(&g_state) == 2 || atomic_load(&g_state) == 3) return;
     const char *what = getenv("LARECOMP_COMPARE"), *ab = getenv("LARECOMP_AB");
     g_diag_ab_what = what && !strcmp(what, "early_z") ? 0 : what && !strcmp(what, "adpf") ? 1 : what && !strcmp(what, "texhelper") ? 3
+                   : what && !strcmp(what, "fbloop") ? 4 : what && !strcmp(what, "firstpart") ? 5
                    : !what && ab && !strcmp(ab, "adpf") ? 1 : 2;
     g_ab_want = 1;
     diag_request(seconds);
@@ -927,9 +931,11 @@ static void *report_main(void *arg) {
     stat_line("present call (vkQueuePresentKHR), gameplay", f_present, f_n, f_flags, 1, 1);
     if (g_ab_want) {
         static const char *ab_name[] = {"early depth tests, Video > Early depth test", "the game's busiest threads in the ADPF session",
-                                        "the queue thread, Video > Queue thread", "the texture checks' helper thread"};
+                                        "the queue thread, Video > Queue thread", "the texture checks' helper thread",
+                                        "the attachment feedback loop announced, no in-place pass breaks (LARECOMP_COMPARE=fbloop)",
+                                        "the frame's first submission after 150 draws (LARECOMP_COMPARE=firstpart)"};
         out("-- A/B: %s (on / off, alternating every 10 s; gameplay frames)",
-            g_diag_ab_what >= 0 && g_diag_ab_what <= 3 ? ab_name[g_diag_ab_what] : "?");
+            g_diag_ab_what >= 0 && g_diag_ab_what <= 5 ? ab_name[g_diag_ab_what] : "?");
         out("(the first 10 s left out of both sides)");
         if (g_diag_ab_what == 2)
             out("the queue thread ran in %llu of the ON side's %llu real frames%s", (unsigned long long)ab_on_active,

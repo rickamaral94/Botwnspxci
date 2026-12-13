@@ -606,6 +606,10 @@ static void create_device(void) {
         .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PIPELINE_EXECUTABLE_PROPERTIES_FEATURES_KHR};
     VkPhysicalDeviceVertexInputDynamicStateFeaturesEXT vids_have = {
         .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VERTEX_INPUT_DYNAMIC_STATE_FEATURES_EXT};
+    VkPhysicalDeviceAttachmentFeedbackLoopLayoutFeaturesEXT fbl_have = {
+        .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ATTACHMENT_FEEDBACK_LOOP_LAYOUT_FEATURES_EXT};
+    VkPhysicalDeviceAttachmentFeedbackLoopDynamicStateFeaturesEXT fbd_have = {
+        .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ATTACHMENT_FEEDBACK_LOOP_DYNAMIC_STATE_FEATURES_EXT};
     VkPhysicalDeviceFeatures2 optional = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2};
 #define QUERY_OPTIONAL(name, feature) do { if (has_ext(ep, ne, name)) { \
         feature.pNext = optional.pNext; optional.pNext = &feature; } } while (0)
@@ -615,6 +619,8 @@ static void create_device(void) {
     QUERY_OPTIONAL(VK_KHR_MAINTENANCE_5_EXTENSION_NAME, maintenance5_have);
     QUERY_OPTIONAL(VK_KHR_PIPELINE_EXECUTABLE_PROPERTIES_EXTENSION_NAME, executable_have);
     QUERY_OPTIONAL(VK_EXT_VERTEX_INPUT_DYNAMIC_STATE_EXTENSION_NAME, vids_have);
+    QUERY_OPTIONAL(VK_EXT_ATTACHMENT_FEEDBACK_LOOP_LAYOUT_EXTENSION_NAME, fbl_have);
+    QUERY_OPTIONAL(VK_EXT_ATTACHMENT_FEEDBACK_LOOP_DYNAMIC_STATE_EXTENSION_NAME, fbd_have);
 #undef QUERY_OPTIONAL
     vkGetPhysicalDeviceFeatures2(g_vk.phys, &optional);
 #endif
@@ -1072,6 +1078,41 @@ static void create_device(void) {
         vids.pNext = f.pNext;
         f.pNext = &vids;
     }
+    // (Amaral.26, a test: LARECOMP_FB_LOOP=1) BOTW's terrain decals sample G-buffer targets that draws of their own pass
+    // wrote. Read in place, each such read ends the pass first (exec.c resolve_feedback): ~55 G-buffer passes a frame on
+    // the Odin 2 Portal (docs/logs/2026-11-24-amaral14-odin.md). With VK_EXT_attachment_feedback_loop_layout and
+    // _dynamic_state the draw announces the loop instead (vkCmdSetAttachmentFeedbackLoopEnableEXT, color) and stays in
+    // its pass: Turnip renders just those passes in system memory (tu_cmd_buffer.cc: "Disabling gmem due to
+    // VK_EXT_attachment_feedback_loop_layout"), the other passes keep tile memory (with the state dynamic, a pipeline
+    // alone forces nothing). Peanuts Native's way on the AYN Thor (Adreno 740, Turnip 27.0.0-R2): GPU 13.9 / 14.0 ms,
+    // the same picture in a shrine. On the Adreno 7xx (has_coherent_ubwc_flag_caches) Turnip adds no flush between
+    // primitives for it, and the pass break's barrier was what made the earlier draws' writes visible to the decals:
+    // dark ground or 16-pixel blocks (Peanuts' Batman roads) would be that. Off by default until the Odin's A/B and a
+    // look at the Great Plateau's ground (docs/logs/2026-12-13-plano-peanuts-upstream.md); it needs the in-place reads
+    // (Automatic on the Adreno 7xx).
+    VkPhysicalDeviceAttachmentFeedbackLoopLayoutFeaturesEXT fbl = {
+        .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ATTACHMENT_FEEDBACK_LOOP_LAYOUT_FEATURES_EXT, .attachmentFeedbackLoopLayout = VK_TRUE};
+    VkPhysicalDeviceAttachmentFeedbackLoopDynamicStateFeaturesEXT fbd = {
+        .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ATTACHMENT_FEEDBACK_LOOP_DYNAMIC_STATE_FEATURES_EXT,
+        .attachmentFeedbackLoopDynamicState = VK_TRUE};
+    {
+        const char *cmp = getenv("LARECOMP_COMPARE");  // (Measure and compare: on and off in 10 s blocks, exec.c fbl_active)
+        const char *ab = getenv("LARECOMP_AB");  // (<frames>:fbloop - the odd stretches)
+        bool want = env_on("LARECOMP_FB_LOOP") || (cmp && !strcmp(cmp, "fbloop")) || (ab && strstr(ab, ":fbloop"));
+        bool have = has_ext(ep, ne, VK_EXT_ATTACHMENT_FEEDBACK_LOOP_LAYOUT_EXTENSION_NAME) &&
+                    has_ext(ep, ne, VK_EXT_ATTACHMENT_FEEDBACK_LOOP_DYNAMIC_STATE_EXTENSION_NAME) &&
+                    fbl_have.attachmentFeedbackLoopLayout && fbd_have.attachmentFeedbackLoopDynamicState;
+        g_vk.fb_loop = want && have;
+        LOG("[vk-cap] attachment feedback loop: %s (%s)\n", g_vk.fb_loop ? "on" : "off",
+            !want ? "LARECOMP_FB_LOOP not set" : !have ? "the driver lacks it" : env_on("LARECOMP_FB_LOOP") ? "LARECOMP_FB_LOOP"
+            : "LARECOMP_COMPARE / LARECOMP_AB: in the ON blocks only");
+        if (g_vk.fb_loop) {
+            ext[n_ext++] = VK_EXT_ATTACHMENT_FEEDBACK_LOOP_LAYOUT_EXTENSION_NAME;
+            ext[n_ext++] = VK_EXT_ATTACHMENT_FEEDBACK_LOOP_DYNAMIC_STATE_EXTENSION_NAME;
+            fbl.pNext = f.pNext, f.pNext = &fbl;
+            fbd.pNext = f.pNext, f.pNext = &fbd;
+        }
+    }
     // Enable Vulkan 1.3 pipelineCreationCacheControl on verified Mali r49+ drivers so warm cache hits resolve inline
     // without skipping frames (LARECOMP_VK_CACHE_CTRL=1/0 overrides, LARECOMP_VK_NO_CACHE_CTRL=1: off).
     const char *pcc_env = getenv("LARECOMP_VK_CACHE_CTRL");
@@ -1149,6 +1190,10 @@ static void create_device(void) {
     volkLoadDevice(g_vk.dev);
     compat_aliases();
     fp_wrap_compiles();
+    if (g_vk.fb_loop && !vkCmdSetAttachmentFeedbackLoopEnableEXT) {
+        g_vk.fb_loop = false;
+        LOG("[vk-cap] attachment feedback loop off: vkCmdSetAttachmentFeedbackLoopEnableEXT missing from driver\n");
+    }
     if (g_vk.dyn_vi && !vkCmdSetVertexInputEXT) {
         g_vk.dyn_vi = false;
         LOG("[vk-cap] dynamic vertex input disabled: vkCmdSetVertexInputEXT missing from driver\n");
