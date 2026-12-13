@@ -64,6 +64,8 @@ typedef struct {
     bool fb_loop;                 // (LARECOMP_FB_LOOP=1, a test) VK_EXT_attachment_feedback_loop_layout + _dynamic_state:
                                   // a draw sampling a target its pass wrote announces the loop and stays in the pass
                                   // (exec.c resolve_feedback, fbl_*)
+    bool fb_loop_barrier;         // ... with a barrier inside the pass before it (VK_KHR_dynamic_rendering_local_read);
+                                  // false only with LARECOMP_FB_LOOP=2, a measurement of the ceiling (stale reads)
     bool vb_compact;              // (not dyn_vi) vertex bindings numbered without gaps (exec.c vb_slot): Huawei Maleoon
 #ifdef __ANDROID__
     bool pipe_cache_ctrl;         // Vulkan 1.3 pipelineCreationCacheControl enabled for inline warm pipeline hits

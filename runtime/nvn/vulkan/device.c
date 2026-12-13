@@ -610,6 +610,8 @@ static void create_device(void) {
         .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ATTACHMENT_FEEDBACK_LOOP_LAYOUT_FEATURES_EXT};
     VkPhysicalDeviceAttachmentFeedbackLoopDynamicStateFeaturesEXT fbd_have = {
         .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ATTACHMENT_FEEDBACK_LOOP_DYNAMIC_STATE_FEATURES_EXT};
+    VkPhysicalDeviceDynamicRenderingLocalReadFeaturesKHR lr_have = {
+        .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DYNAMIC_RENDERING_LOCAL_READ_FEATURES_KHR};
     VkPhysicalDeviceFeatures2 optional = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2};
 #define QUERY_OPTIONAL(name, feature) do { if (has_ext(ep, ne, name)) { \
         feature.pNext = optional.pNext; optional.pNext = &feature; } } while (0)
@@ -621,6 +623,7 @@ static void create_device(void) {
     QUERY_OPTIONAL(VK_EXT_VERTEX_INPUT_DYNAMIC_STATE_EXTENSION_NAME, vids_have);
     QUERY_OPTIONAL(VK_EXT_ATTACHMENT_FEEDBACK_LOOP_LAYOUT_EXTENSION_NAME, fbl_have);
     QUERY_OPTIONAL(VK_EXT_ATTACHMENT_FEEDBACK_LOOP_DYNAMIC_STATE_EXTENSION_NAME, fbd_have);
+    QUERY_OPTIONAL(VK_KHR_DYNAMIC_RENDERING_LOCAL_READ_EXTENSION_NAME, lr_have);
 #undef QUERY_OPTIONAL
     vkGetPhysicalDeviceFeatures2(g_vk.phys, &optional);
 #endif
@@ -1086,15 +1089,21 @@ static void create_device(void) {
     // VK_EXT_attachment_feedback_loop_layout"), the other passes keep tile memory (with the state dynamic, a pipeline
     // alone forces nothing). Peanuts Native's way on the AYN Thor (Adreno 740, Turnip 27.0.0-R2): GPU 13.9 / 14.0 ms,
     // the same picture in a shrine. On the Adreno 7xx (has_coherent_ubwc_flag_caches) Turnip adds no flush between
-    // primitives for it, and the pass break's barrier was what made the earlier draws' writes visible to the decals:
-    // dark ground or 16-pixel blocks (Peanuts' Batman roads) would be that. Off by default until the Odin's A/B and a
-    // look at the Great Plateau's ground (docs/logs/2026-12-13-plano-peanuts-upstream.md); it needs the in-place reads
-    // (Automatic on the Adreno 7xx).
+    // primitives for it, and the pass break's barrier was what made the earlier draws' writes visible to the decals.
+    // So (the Turnip agent, PR #3 comment 7665307566, checked in v5.9.19.1) a barrier inside the pass goes before the
+    // draw instead: VK_KHR_dynamic_rendering_local_read, by region, color attachment writes -> fragment shader sampled
+    // reads - Turnip emits CCU_CLEAN_COLOR, a whole UCHE invalidate and SUBPASS_SLICE_FENCE (no WFI, no sysmem of its
+    // own); only INPUT_ATTACHMENT_READ would be CACHE_INVALIDATE_GMEM, not enough for textures in sysmem. Checked with
+    // the validation layer 1.4.363 on lavapipe (tools/test_fb_loop_vk). LARECOMP_FB_LOOP=2: no barrier - stale reads,
+    // only to measure the ceiling. Off by default until the Odin's A/B and a look at the Great Plateau's ground
+    // (docs/logs/2026-12-13-plano-peanuts-upstream.md); it needs the in-place reads (Automatic on the Adreno 7xx).
     VkPhysicalDeviceAttachmentFeedbackLoopLayoutFeaturesEXT fbl = {
         .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ATTACHMENT_FEEDBACK_LOOP_LAYOUT_FEATURES_EXT, .attachmentFeedbackLoopLayout = VK_TRUE};
     VkPhysicalDeviceAttachmentFeedbackLoopDynamicStateFeaturesEXT fbd = {
         .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ATTACHMENT_FEEDBACK_LOOP_DYNAMIC_STATE_FEATURES_EXT,
         .attachmentFeedbackLoopDynamicState = VK_TRUE};
+    VkPhysicalDeviceDynamicRenderingLocalReadFeaturesKHR lr = {
+        .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DYNAMIC_RENDERING_LOCAL_READ_FEATURES_KHR, .dynamicRenderingLocalRead = VK_TRUE};
     {
         const char *cmp = getenv("LARECOMP_COMPARE");  // (Measure and compare: on and off in 10 s blocks, exec.c fbl_active)
         const char *ab = getenv("LARECOMP_AB");  // (<frames>:fbloop - the odd stretches)
@@ -1102,15 +1111,26 @@ static void create_device(void) {
         bool have = has_ext(ep, ne, VK_EXT_ATTACHMENT_FEEDBACK_LOOP_LAYOUT_EXTENSION_NAME) &&
                     has_ext(ep, ne, VK_EXT_ATTACHMENT_FEEDBACK_LOOP_DYNAMIC_STATE_EXTENSION_NAME) &&
                     fbl_have.attachmentFeedbackLoopLayout && fbd_have.attachmentFeedbackLoopDynamicState;
-        g_vk.fb_loop = want && have;
-        LOG("[vk-cap] attachment feedback loop: %s (%s)\n", g_vk.fb_loop ? "on" : "off",
-            !want ? "LARECOMP_FB_LOOP not set" : !have ? "the driver lacks it" : env_on("LARECOMP_FB_LOOP") ? "LARECOMP_FB_LOOP"
-            : "LARECOMP_COMPARE / LARECOMP_AB: in the ON blocks only");
+        const char *fe = getenv("LARECOMP_FB_LOOP");
+        bool no_barrier = fe && atoi(fe) == 2;
+        bool have_lr = has_ext(ep, ne, VK_KHR_DYNAMIC_RENDERING_LOCAL_READ_EXTENSION_NAME) && lr_have.dynamicRenderingLocalRead;
+        g_vk.fb_loop = want && have && (have_lr || no_barrier);
+        g_vk.fb_loop_barrier = g_vk.fb_loop && !no_barrier;
+        LOG("[vk-cap] attachment feedback loop: %s (%s)%s\n", g_vk.fb_loop ? "on" : "off",
+            !want ? "LARECOMP_FB_LOOP not set" : !have ? "the driver lacks it"
+            : !g_vk.fb_loop ? "no dynamicRenderingLocalRead for the barrier inside the pass"
+            : env_on("LARECOMP_FB_LOOP") ? "LARECOMP_FB_LOOP" : "LARECOMP_COMPARE / LARECOMP_AB: in the ON blocks only",
+            !g_vk.fb_loop ? "" : g_vk.fb_loop_barrier ? ", a barrier inside the pass before each read"
+            : ", NO barrier (LARECOMP_FB_LOOP=2: stale reads, a measurement only)");
         if (g_vk.fb_loop) {
             ext[n_ext++] = VK_EXT_ATTACHMENT_FEEDBACK_LOOP_LAYOUT_EXTENSION_NAME;
             ext[n_ext++] = VK_EXT_ATTACHMENT_FEEDBACK_LOOP_DYNAMIC_STATE_EXTENSION_NAME;
             fbl.pNext = f.pNext, f.pNext = &fbl;
             fbd.pNext = f.pNext, f.pNext = &fbd;
+        }
+        if (g_vk.fb_loop_barrier) {
+            ext[n_ext++] = VK_KHR_DYNAMIC_RENDERING_LOCAL_READ_EXTENSION_NAME;
+            lr.pNext = f.pNext, f.pNext = &lr;
         }
     }
     // Enable Vulkan 1.3 pipelineCreationCacheControl on verified Mali r49+ drivers so warm cache hits resolve inline

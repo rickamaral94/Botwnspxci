@@ -7,8 +7,13 @@
 //               with the state static (exec.c's clear) bound between, and the state set again after it (ss_forget)
 //   loop_usage  the same with VK_IMAGE_USAGE_ATTACHMENT_FEEDBACK_LOOP_BIT_EXT on the image (exec.c leaves it out,
 //               like Peanuts Native: no effect on Turnip's compression)
-//   none        one pass, nothing announced (undefined in Vulkan; lavapipe and this layer version accept it)
-// NOSET=1 leaves out the first set: the layer must report VUID-vkCmdDraw-None-08877 (the check is live).
+//   loop_barrier the loop and, before the draw that samples, a barrier inside the pass (VK_KHR_dynamic_rendering_local_read:
+//               by region, COLOR_ATTACHMENT_OUTPUT / COLOR_ATTACHMENT_WRITE -> FRAGMENT_SHADER / SHADER_SAMPLED_READ - what the
+//               Turnip agent named, PR #3 7665307566: Turnip emits CCU_CLEAN_COLOR and a UCHE invalidate for it), the state
+//               set back to 0 right after the draw (Turnip marks the pass for system memory only on a change of value)
+//   none        one pass, nothing announced (undefined in Vulkan)
+// NOSET=1 leaves out the first set: the layer must report VUID-vkCmdDraw-None-08877 (the check is live); NOLR=1 with
+// loop_barrier leaves dynamicRenderingLocalRead off: the barrier inside the pass must be reported.
 // Lavapipe draws in order with no tile memory, so the pixels check the commands, not Turnip's behaviour.
 #include <vulkan/vulkan.h>
 #include <stdio.h>
@@ -36,6 +41,10 @@ static uint32_t memtype(VkPhysicalDevice pd, uint32_t bits, VkMemoryPropertyFlag
 int main(int argc, char **argv) {
     const char *mode = argc > 1 ? argv[1] : "loop", *dir = argc > 2 ? argv[2] : ".";
     int split = !strcmp(mode, "split"), none = !strcmp(mode, "none"), loop = !split && !none;
+    int barrier = !strcmp(mode, "loop_barrier");
+#ifndef VK_KHR_dynamic_rendering_local_read
+    if (barrier) { printf("skip: loop_barrier needs Vulkan headers with VK_KHR_dynamic_rendering_local_read\n"); return 0; }
+#endif
     int usage_bit = !strcmp(mode, "loop_usage") || !strcmp(mode, "loop_layout"), fl_layout = !strcmp(mode, "loop_layout");
     const char *layers[] = {"VK_LAYER_KHRONOS_validation"};
     const char *iext[] = {VK_EXT_DEBUG_UTILS_EXTENSION_NAME};
@@ -49,14 +58,23 @@ int main(int argc, char **argv) {
     VkDebugUtilsMessengerEXT msg;
     ((PFN_vkCreateDebugUtilsMessengerEXT)vkGetInstanceProcAddr(in, "vkCreateDebugUtilsMessengerEXT"))(in, &mci, NULL, &msg);
     uint32_t n = 1; VkPhysicalDevice pd; vkEnumeratePhysicalDevices(in, &n, &pd);
-    VkPhysicalDeviceAttachmentFeedbackLoopDynamicStateFeaturesEXT fds = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ATTACHMENT_FEEDBACK_LOOP_DYNAMIC_STATE_FEATURES_EXT, .attachmentFeedbackLoopDynamicState = VK_TRUE};
+#ifdef VK_KHR_dynamic_rendering_local_read
+    VkPhysicalDeviceDynamicRenderingLocalReadFeaturesKHR lrf = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DYNAMIC_RENDERING_LOCAL_READ_FEATURES_KHR, .dynamicRenderingLocalRead = VK_TRUE};
+    void *lr_next = barrier && !getenv("NOLR") ? &lrf : NULL;
+#define LR_EXT VK_KHR_DYNAMIC_RENDERING_LOCAL_READ_EXTENSION_NAME
+#else
+    void *lr_next = NULL;
+#define LR_EXT ""
+#endif
+    VkPhysicalDeviceAttachmentFeedbackLoopDynamicStateFeaturesEXT fds = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ATTACHMENT_FEEDBACK_LOOP_DYNAMIC_STATE_FEATURES_EXT, .pNext = lr_next, .attachmentFeedbackLoopDynamicState = VK_TRUE};
     VkPhysicalDeviceAttachmentFeedbackLoopLayoutFeaturesEXT fll = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ATTACHMENT_FEEDBACK_LOOP_LAYOUT_FEATURES_EXT, .pNext = &fds, .attachmentFeedbackLoopLayout = VK_TRUE};
     VkPhysicalDeviceVulkan13Features f13 = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES, .pNext = loop ? &fll : NULL, .dynamicRendering = VK_TRUE, .synchronization2 = VK_TRUE};
-    const char *dext[] = {VK_EXT_ATTACHMENT_FEEDBACK_LOOP_LAYOUT_EXTENSION_NAME, VK_EXT_ATTACHMENT_FEEDBACK_LOOP_DYNAMIC_STATE_EXTENSION_NAME};
+    const char *dext[] = {VK_EXT_ATTACHMENT_FEEDBACK_LOOP_LAYOUT_EXTENSION_NAME, VK_EXT_ATTACHMENT_FEEDBACK_LOOP_DYNAMIC_STATE_EXTENSION_NAME,
+                          LR_EXT};
     float prio = 1;
     VkDeviceQueueCreateInfo qci = {VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO, .queueCount = 1, .pQueuePriorities = &prio};
     VkDeviceCreateInfo dci = {VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO, .pNext = &f13, .queueCreateInfoCount = 1, .pQueueCreateInfos = &qci,
-                              .enabledExtensionCount = loop ? 2 : 0, .ppEnabledExtensionNames = dext};
+                              .enabledExtensionCount = loop ? (barrier && !getenv("NOLR") ? 3 : 2) : 0, .ppEnabledExtensionNames = dext};
     VkDevice d; CK(vkCreateDevice(pd, &dci, NULL, &d));
     VkQueue q; vkGetDeviceQueue(d, 0, 0, &q);
     PFN_vkCmdSetAttachmentFeedbackLoopEnableEXT setfl = (PFN_vkCmdSetAttachmentFeedbackLoopEnableEXT)vkGetDeviceProcAddr(d, "vkCmdSetAttachmentFeedbackLoopEnableEXT");
@@ -161,9 +179,18 @@ int main(int argc, char **argv) {
         if (loop) setfl(c, VK_IMAGE_ASPECT_COLOR_BIT);
         vkCmdBindPipeline(c, VK_PIPELINE_BIND_POINT_GRAPHICS, pipe[1]);
     }
+    if (barrier) {  // (exec.c fbl_barrier: the earlier draws' writes made visible to the texture reads, inside the pass)
+        VkMemoryBarrier2 mb = {VK_STRUCTURE_TYPE_MEMORY_BARRIER_2, .srcStageMask = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
+            .srcAccessMask = VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT, .dstStageMask = VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT,
+            .dstAccessMask = VK_ACCESS_2_SHADER_SAMPLED_READ_BIT};
+        VkDependencyInfo d2 = {VK_STRUCTURE_TYPE_DEPENDENCY_INFO, .dependencyFlags = VK_DEPENDENCY_BY_REGION_BIT,
+                               .memoryBarrierCount = 1, .pMemoryBarriers = &mb};
+        vkCmdPipelineBarrier2(c, &d2);
+    }
     vkCmdBindDescriptorSets(c, VK_PIPELINE_BIND_POINT_GRAPHICS, pl, 0, 1, &ds, 0, NULL);
     vkCmdSetScissor(c, 0, 1, &all);
     vkCmdDraw(c, 3, 1, 0, 0);
+    if (barrier) setfl(c, 0);  // (back to 0 right after: the next pass's decal is a change again)
     vkCmdEndRendering(c);
     VkMemoryBarrier2 mb = {VK_STRUCTURE_TYPE_MEMORY_BARRIER_2, .srcStageMask = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
         .srcAccessMask = VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT, .dstStageMask = VK_PIPELINE_STAGE_2_COPY_BIT, .dstAccessMask = VK_ACCESS_2_TRANSFER_READ_BIT};

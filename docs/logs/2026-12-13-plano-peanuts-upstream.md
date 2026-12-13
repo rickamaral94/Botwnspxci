@@ -77,6 +77,33 @@ Merge `009b1af`. Oito arquivos tiveram conflito, e a resolução está na mensag
   - no relatório do "Medir e comparar", `inplace_breaks` por quadro vai a ~0 no lado ON.
 - **Também nesta build:** `LARECOMP_COMPARE=firstpart` alterna o envio da primeira parte do quadro após 150 draws (`LARECOMP_VK_FIRST_PART`).
 
+## Resposta do agente do Turnip e barreira dentro do passe (13/12, após a primeira versão do protótipo)
+
+Perguntei antes de compilar. A resposta está no [PR #3, comentário 7665307566](https://github.com/rickamaral94/Botwnspxci/pull/3#issuecomment-7665307566), verificada na v5.9.19.1 (série sobre o main de 18/11/2026, sem mudanças nesses trechos):
+
+1. **Sem barreira, o decalque pode ler dados velhos.** O estado dinâmico só marca `disable_gmem` (e `LATE_Z` para depth). Não emite flush nem invalidate. A spec também exige barreira.
+   - O valor só marca sujo quando muda. Se `COLOR` sobra de um passe para o seguinte, esse passe não sai do GMEM.
+   - Por isso é preciso chamar `(COLOR)` antes do decalque e `(0)` logo depois.
+2. **A barreira que funciona:**
+   - `VK_KHR_dynamic_rendering_local_read`, que a v5.9.19.1 expõe;
+   - por região, `COLOR_ATTACHMENT_OUTPUT/COLOR_ATTACHMENT_WRITE → FRAGMENT_SHADER/SHADER_SAMPLED_READ`;
+   - o Turnip emite `CCU_CLEAN_COLOR`, `CACHE_INVALIDATE` do UCHE inteiro e `SUBPASS_SLICE_FENCE`, sem WFI e sem `disable_gmem`;
+   - só `INPUT_ATTACHMENT_READ` não basta: vira `CACHE_INVALIDATE_GMEM`.
+3. **Custo de cada quebra em sysmem:**
+   - o LOAD é grátis; o custo está no WFI da barreira cheia, no CCU clean, no invalidate, no setup do passe e no enchimento do pipeline;
+   - teto estimado de **1–3 ms por quadro**, sem medição;
+   - com o loop e a barreira, o clean e o invalidate continuam, e somem o WFI e o setup.
+4. **Medição sugerida sem build nova:**
+   - somar, no trace da Amaral.14, os intervalos de GPU entre o fim de um passe e o início do seguinte;
+   - abaixo de ~0,5 ms por quadro, o compute vem primeiro; acima de ~1,5 ms, o loop vem primeiro;
+   - o trace está com Amaral, fora do Git.
+
+**Mudança no protótipo:**
+- `LARECOMP_FB_LOOP=1` (e o `fbloop` do comparar) agora põe essa barreira antes de cada leitura que antes quebrava o passe. São os mesmos pontos, pela contabilidade dos snapshots. O estado volta a 0 logo após o draw.
+- `LARECOMP_FB_LOOP=2` fica sem barreira, marcado no log como medição do teto (leituras velhas).
+- Sem `dynamicRenderingLocalRead` no driver, o modo 1 não liga e o log diz por quê.
+- Isso **substitui** o risco visual descrito acima para o modo 1. O risco segue valendo só para o modo 2.
+
 ## Testes feitos no host
 
 | Teste | Resultado |
@@ -85,6 +112,9 @@ Merge `009b1af`. Oito arquivos tiveram conflito, e a resolução está na mensag
 | `tools/run_host_tests.sh` com o protótipo | **17 passaram** (16 + `fb_loop_vk`) |
 | Novo `tools/test_fb_loop_vk`: lavapipe (Mesa 25.2.8, llvmpipe) + validation layer 1.3.275 | Passou: (1) quebra, (2) loop com layout GENERAL igual ao nosso, (3) loop com o bit de uso, (4) loop com um pipeline de estado estático no meio e o estado definido de novo. Imagem certa e zero mensagens de validação nos quatro. Sem o set antes do draw, a camada reporta `VUID-vkCmdDraw-None-08877`, então a checagem está ativa. Limite: o lavapipe desenha em ordem e sem tiles, então o teste confere os comandos, não o comportamento do Turnip. |
 | Checagem diferencial de sintaxe do código Android (clang `-fsyntax-only -D__ANDROID__` com stubs), base contra merge contra protótipo | Só aparecem erros novos do ambiente de stubs: ponteiros do volk como protótipos e `pthread_setname_np`, da mesma classe de antes. Nenhum erro no código novo. |
+| `test_fb_loop_vk` com o modo `loop_barrier`: headers Vulkan 1.4.371 e validation layer 1.4.363 (SDK da LunarG, só no host) | Passou: barreira dentro do passe com `SHADER_SAMPLED_READ` e local_read, com e sem pipeline estático no meio. Imagem certa e zero mensagens. Controle: sem o recurso local_read ligado, a mesma barreira é reportada (`VUID-vkCmdPipelineBarrier2-None-09553` e `-09586`), então a camada checa isso. |
+| `tools/run_host_tests.sh` com a barreira | 17 passaram |
+| Checagem diferencial de sintaxe com os headers 1.4.371, contra `33335a5` | Nenhum erro novo |
 | Compilação do APK | Pendente: só o CI compila o APK. |
 
 ## Plano no Odin (uma build, os testes pelas variáveis)
@@ -97,8 +127,9 @@ muda de nome nesta build (`-fp0`), então a primeira sessão compila tudo de nov
 | --- | --- | --- | --- | --- |
 | 0 | (nenhuma) | Medir desempenho (60 s) | A 0.7.0 manteve o desempenho da .25/.18? (referência: 29,76 quadros reais/s, GPU 24,1 ms) | Diferença de até ±1 ms de GPU e ±1 FPS real: segue |
 | 1 | `LARECOMP_VK_PROF=1` | Medir desempenho (60 s) | Por que os passes terminam. Na linha `pass ends:`, `3434` são as quebras de alvo e as leituras no lugar, `9451` o compute e `6059` as cópias de feedback. | Se `9451` passar de ~10 por quadro, o compute antes do passe vira o próximo protótipo |
-| 2 | `LARECOMP_COMPARE=fbloop` | Medir e comparar (120 s) | A GPU por quadro cai quando os decalques ficam no passe? | ON pelo menos 1,5 ms mais rápido que OFF, com `inplace_breaks` ~0 no ON: segue para o 2b |
-| 2b | `LARECOMP_FB_LOOP=1` | (jogar 2 min) | A imagem fica certa? Olhar o chão com decalques do Grande Platô (caminhos, marcas de terreno), perto e de longe, de dia. Tirar print. | Sem chão escuro nem blocos: vira Automático na Adreno 7xx na próxima build. Com artefato: o próximo passo é uma barreira dentro do passe (`VK_KHR_dynamic_rendering_local_read`), consultando antes o agente do Turnip. |
+| 2 | `LARECOMP_COMPARE=fbloop` | Medir e comparar (120 s) | A GPU por quadro cai quando os decalques ficam no passe, com a barreira? Conferir no log `attachment feedback loop: on (...), a barrier inside the pass`. | ON pelo menos 1 ms mais rápido que OFF, com `inplace_breaks` ~0 no ON: segue para o 2b |
+| 2b | `LARECOMP_FB_LOOP=1` | (jogar 2 min) | A imagem fica certa? Olhar o chão com decalques do Grande Platô (caminhos, marcas de terreno), perto e de longe, de dia. Tirar print. | Sem chão escuro nem blocos: vira Automático na Adreno 7xx na próxima build. Com artefato: levar print e log ao agente do Turnip. |
+| 2c (opcional) | `LARECOMP_COMPARE=fbloop` + `LARECOMP_FB_LOOP=2` | Medir e comparar (120 s) | O teto sem barreira (imagem possivelmente errada, só medição) | Se 2c ganhar muito mais que 2, a barreira é o custo que sobra |
 | 3 | `LARECOMP_COMPARE=firstpart` | Medir e comparar (120 s) | Começar a GPU mais cedo no quadro ajuda no Odin? | ON +1 FPS real ou mais, sem p95 pior: vira o padrão no Turnip |
 | 4 | (menu do jogo, Tela > Clock mínimo da GPU: Auto) | Medir desempenho (60 s), comparar com o teste 0 | O piso de clock tira as quedas? | p95 melhor sem perder FPS médio nem esquentar mais |
 
@@ -117,6 +148,7 @@ Se houver tempo para só um teste, faça o **2 e o 2b**: eles respondem a maior 
   - se os decalques ficam certos sem a barreira: teste 2b;
   - quanto o compute divide os passes: teste 1.
 - **Próximo passo:** CI compila a `v0.7.0-amaral.26`. A release só sai com a aprovação de Amaral. Depois vêm os testes 0–4 no Odin, nesta ordem.
+- **Atualização (13/12, depois da resposta do agente):** o modo 1 agora tem a barreira dentro do passe, então o risco visual principal deixa de ser esperado. O teste 2b continua como confirmação. Se o trace da Amaral.14 mostrar menos de ~0,5 ms por quadro entre passes, o teste 1 (compute) passa na frente.
 
 ## Evidência para o Turnip, quando aplicável
 
@@ -136,3 +168,4 @@ anunciado na Adreno 740, antes de propor mudança no Amaral Adreno Tools. Ver [T
   - o código do Turnip no Mesa main (`tu_cmd_buffer.cc` 5670–5705 e 8885–8925, `tu_pipeline.cc` 3826–3870 e 4700–4712, `freedreno_devices.py` `a7xx_base`);
   - os registros Amaral.6, Amaral.14 no Odin e Amaral.22.
 - **Parecer:** vale gastar uma build com os testes 0–4. Nenhuma mudança fica ligada por padrão antes do A/B no Odin.
+- 13/12, Claude, revisão. Conferi a resposta do agente do Turnip (PR #3, `7665307566`) e implementei a barreira e o retorno a 0. Validei com a layer 1.4.363 (com o controle negativo) e repeti os testes do host. **Parecer mantido**, agora com o modo 1 correto pela spec.

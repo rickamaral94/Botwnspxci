@@ -186,7 +186,9 @@ static void ss_forget(void);
 // (g_vk.fb_loop, LARECOMP_FB_LOOP=1) the attachment feedback loop aspects: the draw's (resolve_feedback) and the ones
 // recorded in the command buffer (~0u: not known - a new command buffer, pass or another pipeline: ss_forget)
 static VkImageAspectFlags fbl_want, fbl_cur = ~0u;
-static uint32_t stat_fbl_kept, stat_fbl_draws, stat_fbl_sets;  // (per stats interval: breaks avoided, draws announced, sets)
+static bool fbl_barrier_need;  // (the draw reads what its pass wrote since the last barrier: one inside the pass first)
+static uint32_t stat_fbl_kept, stat_fbl_draws, stat_fbl_sets, stat_fbl_barriers;  // (per stats interval: breaks avoided,
+                                                                                  // draws announced, sets, barriers)
 static uint64_t submit_seq;  // last submitted
 #ifdef __ANDROID__
 // The last submission with the game's commands in it (backend_execute's), and whether some are not submitted yet.
@@ -2612,10 +2614,10 @@ const char *renderer_stats(void) {
              (unsigned long long)stat_pipe_binds, (unsigned long long)stat_set_binds, (unsigned long long)stat_set_binds_offs);
     if (g_vk.fb_loop) {  // (LARECOMP_FB_LOOP=1: the in-place breaks it kept in their pass, the draws that announced it)
         size_t n = strlen(stats_text);
-        snprintf(stats_text + n, sizeof stats_text - n, ", feedback loop %u kept (%u draws, %u sets)", stat_fbl_kept, stat_fbl_draws,
-                 stat_fbl_sets);
+        snprintf(stats_text + n, sizeof stats_text - n, ", feedback loop %u kept (%u draws, %u sets, %u barriers%s)", stat_fbl_kept,
+                 stat_fbl_draws, stat_fbl_sets, stat_fbl_barriers, g_vk.fb_loop_barrier ? "" : ", NONE: LARECOMP_FB_LOOP=2");
     }
-    stat_fbl_kept = stat_fbl_draws = stat_fbl_sets = 0;
+    stat_fbl_kept = stat_fbl_draws = stat_fbl_sets = stat_fbl_barriers = 0;
     LOG("[guest-copy-diag] mode=%d copied=%.2fMB reused=%.2fMB grow_saved=%.2fMB tail_appends=%llu; vertex binds direct=%llu "
         "copied=%llu; same renderer interval\n",
         gcopy_range_mode > 0, gcopy_copied / 1048576.0, gcopy_reused / 1048576.0,
@@ -5912,6 +5914,7 @@ static uint32_t draw_writes(const Prog *pr) {
 // LARECOMP_COMPARE=fbloop in its ON blocks (diag.c, 4); LARECOMP_AB=<frames>:fbloop in the odd stretches
 static bool fbl_active(void) {
     if (!g_vk.fb_loop) return false;
+    // (LARECOMP_FB_LOOP=1 or 2 always on: 2 only picks no barrier, device.c)
 #ifdef __ANDROID__
     extern volatile int g_diag_ab;
     extern int g_diag_ab_what;
@@ -5928,6 +5931,7 @@ static void resolve_feedback(Prog *pr, uint32_t draw_written) {
     nfeedback = 0;
     ninplace = 0;
     fbl_want = 0;
+    fbl_barrier_need = false;
     static int off = -1;
     if (off < 0) off = getenv("LARECOMP_NO_FEEDBACK") != NULL;
     if (off) return;
@@ -6009,7 +6013,7 @@ static void resolve_feedback(Prog *pr, uint32_t draw_written) {
                     if (fbl) fbl_want |= VK_IMAGE_ASPECT_COLOR_BIT;
                     if (si < 0 || !snap_ok[si]) {
                         if (in_pass && !st.rt_dirty && (pass_written & bit)) {
-                            if (fbl) stat_fbl_kept++;
+                            if (fbl) stat_fbl_kept++, fbl_barrier_need = g_vk.fb_loop_barrier;
                             else st.rt_dirty = true, stat_inplace_breaks++, cum_breaks++, prof_dirty[0]++;
                         }
                         if (si < 0) { static int rr; si = rr++ & 7; snap_tex[si] = t; }
@@ -11035,13 +11039,28 @@ static void draw_(CmdRec *r, bool indexed) {
 
     if (prof) prof_vtx += SDL_GetTicksNS() - prof_t2_;
     // ---- draw
-    if (g_vk.fb_loop) {  // (LARECOMP_FB_LOOP=1: set in every command buffer and pass before its first draw - the
-                         // pipelines have it dynamic - and again where it changes)
+    if (g_vk.fb_loop) {  // (LARECOMP_FB_LOOP: the pipelines have the state dynamic - set before the first draw of each
+                         // command buffer and pass, and where it changes)
+        if (fbl_want && fbl_barrier_need) {
+            // the writes of the pass's earlier draws visible to this draw's texture reads, inside the pass
+            // (VK_KHR_dynamic_rendering_local_read; on Turnip CCU_CLEAN_COLOR + UCHE invalidate - device.c)
+            VkMemoryBarrier2 mb = {.sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER_2, .srcStageMask = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
+                                   .srcAccessMask = VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT, .dstStageMask = VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT,
+                                   .dstAccessMask = VK_ACCESS_2_SHADER_SAMPLED_READ_BIT};
+            VkDependencyInfo di = {.sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO, .dependencyFlags = VK_DEPENDENCY_BY_REGION_BIT,
+                                   .memoryBarrierCount = 1, .pMemoryBarriers = &mb};
+            vkCmdPipelineBarrier2(cb, &di);
+            stat_fbl_barriers++;
+        }
         if (fbl_want) stat_fbl_draws++;
         if (fbl_cur != fbl_want) vkCmdSetAttachmentFeedbackLoopEnableEXT(cb, fbl_want), fbl_cur = fbl_want, stat_fbl_sets++;
     }
     if (!use_index) vkCmdDraw(cb, count, inst, first, base_inst);
     else vkCmdDrawIndexed(cb, icount, inst, 0, base_vertex, base_inst);
+    // (back to 0 right after the draw: Turnip takes a pass out of tile memory only where the value changes - a COLOR
+    // left over from the pass before would not, and a pass the autotune puts in GMEM would read stale data; the Turnip
+    // agent, PR #3 comment 7665307566)
+    if (g_vk.fb_loop && fbl_want) vkCmdSetAttachmentFeedbackLoopEnableEXT(cb, 0), fbl_cur = 0, stat_fbl_sets++;
 #ifdef __ANDROID__
     if (mali_tile_split && draw_inplace_feedback) mali_pass_feedback = true;
 #endif
