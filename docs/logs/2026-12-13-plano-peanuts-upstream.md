@@ -115,7 +115,7 @@ Perguntei antes de compilar. A resposta está no [PR #3, comentário 7665307566]
 | `test_fb_loop_vk` com o modo `loop_barrier`: headers Vulkan 1.4.371 e validation layer 1.4.363 (SDK da LunarG, só no host) | Passou: barreira dentro do passe com `SHADER_SAMPLED_READ` e local_read, com e sem pipeline estático no meio. Imagem certa e zero mensagens. Controle: sem o recurso local_read ligado, a mesma barreira é reportada (`VUID-vkCmdPipelineBarrier2-None-09553` e `-09586`), então a camada checa isso. |
 | `tools/run_host_tests.sh` com a barreira | 17 passaram |
 | Checagem diferencial de sintaxe com os headers 1.4.371, contra `33335a5` | Nenhum erro novo |
-| Compilação do APK | Pendente: só o CI compila o APK. |
+| Compilação do APK | Release `v0.7.0-amaral.26` (run 49085109973, commit `6e4d41d`; normal, não pre-release). O CI compilou e assinou. APK sha256 `c56789c832c50f0487810b41f25e1b95136e4f31b438170aaf764cfa4a33c91c`, símbolos `9fe94851630e79ea54f83b6fdb5f57ca9e1469cf768c7d804cf6f39bdfe3b257`. |
 
 ## Plano no Odin (uma build, os testes pelas variáveis)
 
