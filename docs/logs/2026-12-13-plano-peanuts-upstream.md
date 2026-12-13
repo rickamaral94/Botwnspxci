@@ -1,0 +1,138 @@
+# 2026-12-13 — Peanuts Native e upstream 0.7.0: mapa, protótipo e plano de testes no Odin
+
+## O que foi avaliado
+
+- **Responsável:** Claude, a pedido de Amaral. Avaliação no host; nenhum teste no aparelho nesta rodada.
+- **Aparelho alvo:** AYN Odin 2 Portal (QCS8550, Adreno 740), Android da AYN.
+- **Jogo:** BOTW 1.8.2, modo Recompilado, controle.
+- **Driver de referência:** turnip_amaral v5.9.19.1 (ELF sha256 `409218094d6c680d9d4ee706bac21ac77d0b2911a7657e4cf2ee5636dd25c6d7`, build-id `bf956f6e9604a40d46bfa8762e3ead1a6aea6550`).
+- **Configuração de referência:** 1× (1600x900), geração de quadros 2x, limite de 30.
+- **Base:** `v0.6.4-amaral.25` (`1b5a894`). **Esta rodada:** merge do upstream 0.7.0-beta (`009b1af`, versionCode 64, `0.7.0-amaral.26`) e protótipo `LARECOMP_FB_LOOP` (`bea6622`).
+- **Fontes comparadas:**
+  - `igawa6/peanuts-native`, clone raso, `dm/gfx/vk_android/` e `peanuts-docs/reference/rendering.md`. Licença na raiz MIT, com partes GPL (`dm/third_party/ryujinx`, `lsfg`). Usamos só ideias e nenhum código.
+  - Código do Turnip no Mesa main: `tu_cmd_buffer.cc`, `tu_pipeline.cc`, `tu_shader.cc`, `freedreno_devices.py`, `vk_graphics_state.c`, `vk_pipeline.c`. O Mesa main não é a base exata da v5.9.19.1; as conclusões abaixo valem para o comportamento do main.
+
+## Comparação de partida
+
+| | Peanuts Native (AYN Thor) | Nós (Odin 2 Portal) |
+| --- | --- | --- |
+| GPU | Adreno 740, Turnip 27.0.0-R2 | Adreno 740, turnip_amaral v5.9.19.1 |
+| Jogo e modo | BOTW 1.9.0, código reescrito (parecido com o nosso modo Nativo) | BOTW 1.8.2, Recompilado |
+| Resolução | 1280x720 (modo portátil) | 1600x900 (modo dock) |
+| Draws por quadro | ~3.850 (área aberta) | ~3.000–5.000 |
+| GPU por quadro | **14,2 ms** (mediana, área aberta, limite de 60) | **24–31 ms** por quadro real (Amaral.15 e Amaral.18) |
+| Passes do G-buffer | um passe; os decalques ficam no passe | **~55 por quadro**, quebrados pelas leituras no lugar dos decalques (Amaral.14 no Odin) |
+
+As cenas, as versões do jogo, a resolução e o método de medição são diferentes, então a diferença de ~10 ms é só uma pista.
+A Amaral.22 mostrou que 28% menos pixels pouparam só 2 ms. Então a resolução não explica a diferença. As quebras do
+G-buffer são a diferença estrutural mais visível entre os dois.
+
+## Mapa: técnicas do Peanuts contra o nosso código
+
+| Técnica do Peanuts | O que mediram | Situação no nosso código | Parecer |
+| --- | --- | --- | --- |
+| Decalques que leem o próprio alvo ficam no passe, com o feedback loop anunciado (`VK_EXT_attachment_feedback_loop_layout` + `_dynamic_state`) | Thor, Santuário da Ressurreição: GPU 13,9 ms sem o anúncio e 14,0 ms com ele, mesma imagem. Os decalques nunca quebravam o passe deles. | Cada leitura no lugar de um alvo que o passe já escreveu encerra o passe (`resolve_feedback`, `prof_dirty[0]`), ~55 vezes por quadro. Na Amaral.6, com o agente do Turnip, decidimos não usar a extensão ("provavelmente mais lento que as cópias"). Naquela época ainda fazíamos cópias e não quebras. | **Protótipo nesta rodada** (`LARECOMP_FB_LOOP`), A/B no Odin |
+| Envio do quadro em partes (a primeira após 150 draws) | Thor, campo: 47,6 → 52,7 FPS | Já veio do upstream (`LARECOMP_VK_FIRST_PART`, desligado) | **A/B no Odin**, já está na build |
+| Compute antes do passe (as partículas não dividem o passe) | Mac: 28 → 8 encoders de compute, GPU 7,69 → 6,70 ms | `dispatch_compute` encerra o passe (`exec.c:9451` nesta build). Quantas vezes isso acontece por quadro no Odin ainda não foi medido. | **Medir primeiro**: teste 1 |
+| Filtro do cube map como passe em camadas, a cada 10 quadros | Mac: 284 → 173 passes, pico de p95 removido | Nada parecido | Depende do teste 1 (passes por quadro); depois |
+| `robustBufferAccess` desligado | — | Ligado (`device.c`, "guest shaders index cbufs freely") | **Descartado.** No Turnip, o v1 não entra na chave do shader (`tu_shader.cc` só olha `ROBUST_BUFFER_ACCESS_2`), então o shader compilado é o mesmo. O risco de leituras fora do limite fica sem ganho em troca. |
+| Push descriptors | Driver da Qualcomm no Thor: sem eles, +45% de CPU no replay | Não temos | Depois: só economiza CPU, e o Odin está limitado pela GPU (CPU de render 10–15 ms contra GPU 24 ms) |
+| Checagem de attachments, invalidação de descritores na liberação de textura | CPU 12,01 → 11,77 ms e 11,83 → 11,33 ms | — | Depois (CPU) |
+| Clock da GPU que acompanha a taxa de quadros | — | O upstream trouxe o clock mínimo da GPU (`gpu_floor`, desligado) | **A/B no Odin** (opção Automático), já está na build |
+| Clears dobrados no loadOp | — | Já fazemos | — |
+| Pipelines de compute preparados antes | — | Já vieram do upstream | — |
+
+## Upstream 0.7.0-beta (55 commits): o que vale para o Odin
+
+Merge `009b1af`. Oito arquivos tiveram conflito, e a resolução está na mensagem do commit.
+
+| Commit | Mudança | Efeito no Odin |
+| --- | --- | --- |
+| `bc2b9ec` | Shaders e pipelines compilados com o FPCR do host, não com o flush-to-zero do jogo | Correção. O cache de pipelines muda de nome (`-fp0`), então **a primeira sessão compila tudo de novo**. |
+| `a667465` | Um arquivo de cache de pipelines por driver | Trocar entre o Turnip e o driver do sistema deixa de apagar o cache do outro |
+| `0f2faf1` | O intervalo de quadros não muda no meio de um evento (#678) | Ritmo das cenas |
+| `87f0e21` | 32 janelas de memória aprendidas, não 16 | Já usávamos 48, mantido |
+| `3710c19`, `6c04772`, `c72433a` | 120 FPS em telas de 120 Hz | Sem efeito prático: a GPU do Odin não segura nem 30 reais |
+| `4d9065b` | Drivers 891.x da Qualcomm no Android 15 | — |
+| `68dd1c8`, `956905e`, `ba77403`, mods, Mali/PanVK | Overlay, teclado, provedor de documentos, mods | Uso. Mali sem efeito. |
+
+## O protótipo `LARECOMP_FB_LOOP` (`bea6622`)
+
+- **O que faz:**
+  - liga as duas extensões e deixa o estado do feedback loop dinâmico nos pipelines do jogo;
+  - no ponto em que hoje o passe se encerra para a leitura no lugar, o draw anuncia o loop de cor (`vkCmdSetAttachmentFeedbackLoopEnableEXT`) e continua no passe;
+  - os mesmos draws leem os mesmos alvos que antes, só que sem as quebras.
+- **Comportamento do Turnip, lido no código do Mesa main:**
+  - com o estado dinâmico, o pipeline sozinho não força nada (`feedback_loop_not_input_only` só vem dos flags do pipeline);
+  - só o passe em que um draw liga o loop sai da memória de tile;
+  - na Adreno 7xx (`has_coherent_ubwc_flag_caches`) o Turnip **não** acrescenta flush entre primitivas.
+- **Risco visual:** é a barreira da quebra que hoje deixa as escritas dos draws anteriores visíveis para os decalques. O sintoma esperado é chão escuro ou blocos de 16 px (os do Peanuts nas estradas do Batman). Por isso o teste inclui olhar o chão.
+- **Como ligar (campo "Variáveis do driver"):**
+  - `LARECOMP_FB_LOOP=1`: ligado o tempo todo;
+  - `LARECOMP_COMPARE=fbloop` + "Medir e comparar (120 s)": ligado e desligado em blocos de 10 s;
+  - `LARECOMP_AB=<quadros>:fbloop`: alterna a cada N quadros.
+- **Contadores:**
+  - o log mostra `[vk-cap] attachment feedback loop: on/off (motivo)`;
+  - a linha de estatística ganha `feedback loop N kept (N draws, N sets)`;
+  - no relatório do "Medir e comparar", `inplace_breaks` por quadro vai a ~0 no lado ON.
+- **Também nesta build:** `LARECOMP_COMPARE=firstpart` alterna o envio da primeira parte do quadro após 150 draws (`LARECOMP_VK_FIRST_PART`).
+
+## Testes feitos no host
+
+| Teste | Resultado |
+| --- | --- |
+| `tools/run_host_tests.sh` após o merge 0.7.0 | 16 passaram |
+| `tools/run_host_tests.sh` com o protótipo | **17 passaram** (16 + `fb_loop_vk`) |
+| Novo `tools/test_fb_loop_vk`: lavapipe (Mesa 25.2.8, llvmpipe) + validation layer 1.3.275 | Passou: (1) quebra, (2) loop com layout GENERAL igual ao nosso, (3) loop com o bit de uso, (4) loop com um pipeline de estado estático no meio e o estado definido de novo. Imagem certa e zero mensagens de validação nos quatro. Sem o set antes do draw, a camada reporta `VUID-vkCmdDraw-None-08877`, então a checagem está ativa. Limite: o lavapipe desenha em ordem e sem tiles, então o teste confere os comandos, não o comportamento do Turnip. |
+| Checagem diferencial de sintaxe do código Android (clang `-fsyntax-only -D__ANDROID__` com stubs), base contra merge contra protótipo | Só aparecem erros novos do ambiente de stubs: ponteiros do volk como protótipos e `pthread_setname_np`, da mesma classe de antes. Nenhum erro no código novo. |
+| Compilação do APK | Pendente: só o CI compila o APK. |
+
+## Plano no Odin (uma build, os testes pelas variáveis)
+
+Em todos: mesmo save no Grande Platô, mesma rota, 1×, geração de quadros como de costume (anote se estava ligada), modo de
+energia padrão e o Odin frio no início. **Antes de medir, jogue uma sessão inteira para aquecer**: o cache de pipelines
+muda de nome nesta build (`-fp0`), então a primeira sessão compila tudo de novo.
+
+| # | Variáveis do driver | Botão | Pergunta que responde | Critério |
+| --- | --- | --- | --- | --- |
+| 0 | (nenhuma) | Medir desempenho (60 s) | A 0.7.0 manteve o desempenho da .25/.18? (referência: 29,76 quadros reais/s, GPU 24,1 ms) | Diferença de até ±1 ms de GPU e ±1 FPS real: segue |
+| 1 | `LARECOMP_VK_PROF=1` | Medir desempenho (60 s) | Por que os passes terminam. Na linha `pass ends:`, `3434` são as quebras de alvo e as leituras no lugar, `9451` o compute e `6059` as cópias de feedback. | Se `9451` passar de ~10 por quadro, o compute antes do passe vira o próximo protótipo |
+| 2 | `LARECOMP_COMPARE=fbloop` | Medir e comparar (120 s) | A GPU por quadro cai quando os decalques ficam no passe? | ON pelo menos 1,5 ms mais rápido que OFF, com `inplace_breaks` ~0 no ON: segue para o 2b |
+| 2b | `LARECOMP_FB_LOOP=1` | (jogar 2 min) | A imagem fica certa? Olhar o chão com decalques do Grande Platô (caminhos, marcas de terreno), perto e de longe, de dia. Tirar print. | Sem chão escuro nem blocos: vira Automático na Adreno 7xx na próxima build. Com artefato: o próximo passo é uma barreira dentro do passe (`VK_KHR_dynamic_rendering_local_read`), consultando antes o agente do Turnip. |
+| 3 | `LARECOMP_COMPARE=firstpart` | Medir e comparar (120 s) | Começar a GPU mais cedo no quadro ajuda no Odin? | ON +1 FPS real ou mais, sem p95 pior: vira o padrão no Turnip |
+| 4 | (menu do jogo, Tela > Clock mínimo da GPU: Auto) | Medir desempenho (60 s), comparar com o teste 0 | O piso de clock tira as quedas? | p95 melhor sem perder FPS médio nem esquentar mais |
+
+Se houver tempo para só um teste, faça o **2 e o 2b**: eles respondem a maior diferença em relação ao Peanuts.
+
+## Conclusão e próximo passo
+
+- **Conclusão desta rodada (host):**
+  - a maior diferença estrutural para o Peanuts é a quebra do G-buffer pelos decalques;
+  - o protótipo que a remove está pronto, isolado atrás de variáveis e medível com o próprio "Medir e comparar";
+  - o envio em partes e o piso de clock já estão na build e só faltam ser medidos no Odin;
+  - `robustBufferAccess` não muda nada no Turnip e fica descartado;
+  - push descriptors e as outras otimizações de CPU ficam para depois, porque o Odin está limitado pela GPU.
+- **Hipóteses em aberto:**
+  - se as quebras custam GPU de verdade no Odin: teste 2;
+  - se os decalques ficam certos sem a barreira: teste 2b;
+  - quanto o compute divide os passes: teste 1.
+- **Próximo passo:** CI compila a `v0.7.0-amaral.26`. A release só sai com a aprovação de Amaral. Depois vêm os testes 0–4 no Odin, nesta ordem.
+
+## Evidência para o Turnip, quando aplicável
+
+Ainda não há coleta no aparelho. Se o teste 2b mostrar artefatos, registre aqui:
+
+- o ELF carregado (a linha `[vk] driver file ...`);
+- a variante;
+- o print.
+
+Depois disso, consulte o agente do Turnip sobre a coerência entre CCU e cache de textura em sysmem com o feedback loop
+anunciado na Adreno 740, antes de propor mudança no Amaral Adreno Tools. Ver [TURNIP.md](TURNIP.md).
+
+## Revisão
+
+- 13/12, Claude. Conferi:
+  - o código do Peanuts (`vka_dev.c`, `vka_draw.c`, `rendering.md`);
+  - o código do Turnip no Mesa main (`tu_cmd_buffer.cc` 5670–5705 e 8885–8925, `tu_pipeline.cc` 3826–3870 e 4700–4712, `freedreno_devices.py` `a7xx_base`);
+  - os registros Amaral.6, Amaral.14 no Odin e Amaral.22.
+- **Parecer:** vale gastar uma build com os testes 0–4. Nenhuma mudança fica ligada por padrão antes do A/B no Odin.
