@@ -1,6 +1,7 @@
 // Vulkan device, window, swapchain and presentation (counterpart of the window/present half of metal.m).
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_vulkan.h>
+#include <ctype.h>
 #include <math.h>
 #include <stdatomic.h>
 #include <stdlib.h>
@@ -38,6 +39,26 @@ VkG g_vk;
 static char g_vk_driver_desc[400] = "?";  // (vk_diag_context: the driver package and its own name / version)
 size_t g_vk_pcache_start;  // (the pipeline cache read at the start, bytes: 0 = cold - vk_diag_details)
 static uint32_t g_vk_driver_id, g_vk_api;
+#ifdef __ANDROID__
+// (2026-12-11, from LASRecompAndroid 94a33fe8 / Swap2-Native) The pipeline cache, one file per driver:
+// cache/vk_pipelines-<driverVersion>-<cache UUID>.bin. One file for all threw the whole cache away each time the player
+// switched between a driver of their own (Settings > Video > Driver) and the system's: the other driver's file was
+// read, refused, then overwritten. "-fp0": compiled with the host's FPCR (vk_fp_host below); the old single file may hold
+// pipelines compiled with the game's flush-to-zero, so it is not read, only removed after this driver's first save.
+static char pcache_path[96];
+static const char *pcache_file(void) {
+    if (!pcache_path[0]) {
+        const uint8_t *u = g_vk.props.pipelineCacheUUID;
+        snprintf(pcache_path, sizeof pcache_path, "cache/vk_pipelines-%08x-%02x%02x%02x%02x%02x%02x%02x%02x-fp0.bin",
+                 g_vk.props.driverVersion, u[0], u[1], u[2], u[3], u[12], u[13], u[14], u[15]);
+    }
+    return pcache_path;
+}
+const char *vk_pipeline_cache_file(void) { return pcache_file(); }
+#define PCACHE_FILE pcache_file()
+#else
+#define PCACHE_FILE "cache/vk_pipelines.bin"
+#endif
 static SDL_Window *window;
 static atomic_bool ui_ready;
 static VkDebugUtilsMessengerEXT messenger;
@@ -299,6 +320,69 @@ static VKAPI_ATTR void VKAPI_CALL eds_stencil_op(VkCommandBuffer cb, VkStencilFa
                                                  VkStencilOp c, VkCompareOp d) {
     (void)cb, (void)f, (void)a, (void)b, (void)c, (void)d;
 }
+
+#ifdef __ANDROID__
+// ================================================================== the host's FPCR on Vulkan's side
+// (2026-12-11, from LASRecompAndroid 2d4996cf / Swap2-Native) The game's code sets FPCR itself (MSR FPCR is lifted to
+// rt_set_fpcr: its SDK's threads run with flush-to-zero), it stays set through the NVN calls the game makes on its
+// threads, and Linux copies it to a thread created there. So the driver's shader compiler (in this process) ran with the
+// game's flush-to-zero: on Qualcomm's driver (891.11) pipelines compiled so give other results than the same SPIR-V
+// compiled with FPCR 0 (a lit scene ~2^12 too bright at a bloom pass, Swap2-Native). Here every pipeline and shader
+// module creation (wrapped in volk's table), vkCreateDevice, shaderc and the host threads that compile or translate run
+// with FPCR 0 and put the caller's back. LARECOMP_VK_GUEST_FPCR=1 (diagnostic): the inherited FPCR kept.
+static inline uint64_t fp_get(void) { uint64_t v; __asm__ volatile("mrs %0, fpcr" : "=r"(v)); return v; }
+static inline void fp_set(uint64_t v) { __asm__ volatile("msr fpcr, %0" :: "r"(v)); }
+static bool fp_guest_kept(void) {
+    static int kept = -1;
+    if (kept < 0) { const char *e = getenv("LARECOMP_VK_GUEST_FPCR"); kept = e && atoi(e) != 0; }
+    return kept;
+}
+uint64_t vk_fp_host(const char *where) {
+    uint64_t v = fp_get();
+    if (!v) return 0;
+    static atomic_int logged;
+    if (!atomic_exchange(&logged, 1))
+        LOG("[vk] %s: started with the game's FPCR 0x%llx, %s\n", where, (unsigned long long)v,
+            fp_guest_kept() ? "kept (LARECOMP_VK_GUEST_FPCR)" : "the host's (0) set");
+    if (fp_guest_kept()) return 0;
+    fp_set(0);
+    return v;
+}
+void vk_fp_put(uint64_t v) { if (v) fp_set(v); }
+void vk_fp_thread(const char *name) { (void)vk_fp_host(name); }
+
+static PFN_vkCreateGraphicsPipelines real_create_graphics;
+static PFN_vkCreateComputePipelines real_create_compute;
+static PFN_vkCreateShaderModule real_create_module;
+static VKAPI_ATTR VkResult VKAPI_CALL fp_create_graphics(VkDevice d, VkPipelineCache c, uint32_t n,
+                                                          const VkGraphicsPipelineCreateInfo *ci,
+                                                          const VkAllocationCallbacks *a, VkPipeline *p) {
+    uint64_t f = vk_fp_host("a pipeline");
+    VkResult r = real_create_graphics(d, c, n, ci, a, p);
+    vk_fp_put(f);
+    return r;
+}
+static VKAPI_ATTR VkResult VKAPI_CALL fp_create_compute(VkDevice d, VkPipelineCache c, uint32_t n,
+                                                         const VkComputePipelineCreateInfo *ci,
+                                                         const VkAllocationCallbacks *a, VkPipeline *p) {
+    uint64_t f = vk_fp_host("a pipeline");
+    VkResult r = real_create_compute(d, c, n, ci, a, p);
+    vk_fp_put(f);
+    return r;
+}
+static VKAPI_ATTR VkResult VKAPI_CALL fp_create_module(VkDevice d, const VkShaderModuleCreateInfo *ci,
+                                                        const VkAllocationCallbacks *a, VkShaderModule *m) {
+    uint64_t f = vk_fp_host("a shader module");
+    VkResult r = real_create_module(d, ci, a, m);
+    vk_fp_put(f);
+    return r;
+}
+static void fp_wrap_compiles(void) {  // (after volkLoadDevice: every caller goes through volk's pointers)
+    real_create_graphics = vkCreateGraphicsPipelines, vkCreateGraphicsPipelines = fp_create_graphics;
+    real_create_compute = vkCreateComputePipelines, vkCreateComputePipelines = fp_create_compute;
+    real_create_module = vkCreateShaderModule, vkCreateShaderModule = fp_create_module;
+}
+#endif
 
 static void compat_aliases(void) {  // (after volkLoadDevice)
     if (g_vk.api < VK_API_VERSION_1_3) {
@@ -974,6 +1058,12 @@ static void create_device(void) {
         : g_vk.props.limits.maxVertexInputBindings <= 16 ? "maxVertexInputBindings <= 16"
         : (dvi && *dvi) ? "LARECOMP_DYN_VI" : "driver default";
     LOG("[vk-cap] dynamic vertex input: %s (%s)\n", g_vk.dyn_vi ? "on" : "off", dvi_why);
+    // Huawei's Maleoon 910 fails the pipelines whose vertex binding numbers have gaps ("Vertex buffer binding is not
+    // continuous", VK_ERROR_OUT_OF_HOST_MEMORY), and the characters' parts drawn with them were missing (#636).
+    // LARECOMP_VB_COMPACT=1/0 overrides.
+    const char *vbc = getenv("LARECOMP_VB_COMPACT");
+    g_vk.vb_compact = !g_vk.dyn_vi && (vbc && *vbc ? atoi(vbc) != 0 : g_vk.props.vendorID == 0x19e5);
+    if (g_vk.vb_compact) LOG("[vk-cap] vertex bindings without gaps (%s)\n", vbc && *vbc ? "LARECOMP_VB_COMPACT" : "Maleoon");
     VkPhysicalDeviceVertexInputDynamicStateFeaturesEXT vids = {
         .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VERTEX_INPUT_DYNAMIC_STATE_FEATURES_EXT,
         .vertexInputDynamicState = VK_TRUE};
@@ -1049,11 +1139,16 @@ static void create_device(void) {
     extern void vk_gpu_floor_before(bool turnip), vk_gpu_floor_after(void);  // (gpu_floor.c: Turnip's kernel contexts)
     vk_gpu_floor_before(driver.driverID == VK_DRIVER_ID_MESA_TURNIP);
 #endif
+#ifdef __ANDROID__
+    uint64_t fpcr = vk_fp_host("vkCreateDevice");  // (the driver's threads made here inherit the FPCR)
+#endif
     VK_CHECK(vkCreateDevice(g_vk.phys, &di, NULL, &g_vk.dev));
 #ifdef __ANDROID__
+    vk_fp_put(fpcr);
     vk_gpu_floor_after();
     volkLoadDevice(g_vk.dev);
     compat_aliases();
+    fp_wrap_compiles();
     if (g_vk.dyn_vi && !vkCmdSetVertexInputEXT) {
         g_vk.dyn_vi = false;
         LOG("[vk-cap] dynamic vertex input disabled: vkCmdSetVertexInputEXT missing from driver\n");
@@ -1091,10 +1186,10 @@ static void create_device(void) {
         LOG("[vk-cache] disabled: no in-memory or disk pipeline cache\n");
         return;
     }
-    // pipeline cache: cache/vk_pipelines.bin (written by vk_pipeline_cache_save)
+    // pipeline cache: cache/vk_pipelines.bin (written by vk_pipeline_cache_save); Android: one file per driver
     size_t sz = 0;
     void *data = NULL;
-    FILE *fp = getenv("LARECOMP_VK_NO_PIPELINE_CACHE") ? NULL : fopen("cache/vk_pipelines.bin", "rb");
+    FILE *fp = getenv("LARECOMP_VK_NO_PIPELINE_CACHE") ? NULL : fopen(PCACHE_FILE, "rb");
     extern size_t g_vk_pcache_start;
     if (fp) {
 #ifdef __ANDROID__  // (a size cap and the public header checked: a file from another driver or a cut-off write)
@@ -1128,6 +1223,9 @@ static void create_device(void) {
         VK_CHECK(vkCreatePipelineCache(g_vk.dev, &pc, NULL, &g_vk.pcache));
     }
     g_pcache_loaded_bytes = sz;
+#ifdef __ANDROID__
+    LOG("[vk-cache] %s: %zu KB\n", PCACHE_FILE, sz >> 10);
+#endif
     free(data);
 }
 
@@ -1148,11 +1246,19 @@ void vk_pipeline_cache_save(void) {
     }
     if (vkGetPipelineCacheData(g_vk.dev, g_vk.pcache, &sz, data) == VK_SUCCESS) {
         mkdir("cache", 0755);
-        FILE *f = fopen("cache/vk_pipelines.bin.tmp", "wb");
+        char tmp[128];
+        snprintf(tmp, sizeof tmp, "%s.tmp", PCACHE_FILE);
+        FILE *f = fopen(tmp, "wb");
         if (f) {
             bool ok = fwrite(data, 1, sz, f) == sz;
             fclose(f);
-            if (ok) { remove("cache/vk_pipelines.bin"); rename("cache/vk_pipelines.bin.tmp", "cache/vk_pipelines.bin"); }
+            if (ok) {
+                remove(PCACHE_FILE);
+                rename(tmp, PCACHE_FILE);
+#ifdef __ANDROID__
+                remove("cache/vk_pipelines.bin");  // (the old single file: this driver's own is written now)
+#endif
+            }
         }
     }
     free(data);
@@ -1160,6 +1266,10 @@ void vk_pipeline_cache_save(void) {
 
 // ================================================================== swapchain
 static bool swapchain_readback = true;  // (Android: false where the surface can't be a transfer source)
+#ifdef __ANDROID__
+static bool g_sc_fifo120;  // (the swapchain was made FIFO for Frame rate 120: made again when that changes)
+static bool want_fifo120(void) { return !getenv("LARECOMP_VK_PRESENT") && g_settings.present_fifo < 0 && fps_mode_now() == 5; }
+#endif
 static VkPresentModeKHR present_mode(void) {
     // MAILBOX by default: the game paces itself (vi.c's emulated 60 Hz vsync), and with FIFO every submission
     // queued behind the one waiting for a window image, so the game's fence waits followed the presentation engine:
@@ -1179,6 +1289,10 @@ static VkPresentModeKHR present_mode(void) {
         extern bool vk_adreno_7xx(const char *name);
         fifo = g_settings.present_fifo < 0 ? vk_adreno_7xx(g_vk.props.deviceName) : g_settings.present_fifo != 0;
     }
+    // (Frame rate 120, Automatic: FIFO - its queue holds the frame the pacer runs ahead, nvn/objects.c; with MAILBOX a
+    // frame queued is replaced by the next and a late one shows late)
+    g_sc_fifo120 = !e && g_settings.present_fifo < 0 && fps_mode_now() == 5;
+    if (g_sc_fifo120) fifo = true;
 #endif
     VkPresentModeKHR want = fifo ? VK_PRESENT_MODE_FIFO_KHR
                           : !e || !strcmp(e, "mailbox") ? VK_PRESENT_MODE_MAILBOX_KHR
@@ -1389,6 +1503,9 @@ static void android_frame_rate(struct ANativeWindow *aw) {
     static struct ANativeWindow *asked_aw;
     static float asked = -1;
     float want = fps_mode_now() == 4 && vk_between_target() != 30 ? (float)vk_between_target() : 0.0f;
+    // (Frame rate 120: the screen's 120 Hz - HyperOS keeps a game at 60 Hz until it asks, and FIFO then held the frames
+    // to 60; hle/framepace.c framepace_120_ok offers 120 only where the screen has it)
+    if (fps_mode_now() == 5) want = 120.0f;
     bool fg = false;
     {   // Frame generation on: room on the screen for the frames it makes - the chosen frame rate times its multiplier
         // (60 fps x 2: 120 Hz). Android leaves a game at 60 Hz unless asked, and then a 40-50 fps game left no refresh
@@ -1402,8 +1519,7 @@ static void android_frame_rate(struct ANativeWindow *aw) {
 #endif
         if (fg_rate_asked > 0) want = fg_rate_asked, fg = true;  // (Amaral: our frame generation's, vk_set_frame_rate)
         else if (st > 0) {
-            int m = fps_mode_now();
-            int base = m == 1 ? 30 : m == 3 ? 20 : m == 4 ? vk_between_fps() : 60;
+            int base = fps_mode_fps();  // (120 x 2 fits no phone screen: none generated, the menu says so)
             int mult = g_settings.lsfg_mult < 2 ? 2 : g_settings.lsfg_mult > 4 ? 4 : g_settings.lsfg_mult;
             want = (float)(base * mult), fg = true;
         }
@@ -1432,6 +1548,11 @@ static bool android_surface_ready(void) {  // false: no window to draw into now
     struct ANativeWindow *aw = android_window();
     if (!aw) { surface_lost = true; return false; }
     android_frame_rate(aw);
+    if (aw == surface_aw && !surface_lost && g_vk.swapchain && want_fifo120() != g_sc_fifo120) {
+        LOG("[vk] Frame rate 120 %s: the swapchain made again (%s)\n", want_fifo120() ? "on" : "off",
+            want_fifo120() ? "FIFO" : "the usual present mode");
+        recreate_swapchain();
+    }
     if (aw == surface_aw && !surface_lost) return true;
     WdMark wd_mark = vk_wd_enter(WD_R_SWAPCHAIN, 1);  // (freeze watchdog)
     { extern void vk_qt_drain(void); vk_qt_drain(); }  // (exec.c: the queue thread's work done first)
@@ -2727,6 +2848,48 @@ const char *vk_gpu_desc(void) {
     return s;
 }
 
+// For the performance overlay: a driver the user chose (files/drivers), not the system's, as its badge says it
+// ("TURNIP", "PANVK", "RADV"...; "" with the system driver), and *full as the detailed view's line says it ("Turnip
+// (Mesa)"). A Qualcomm or Arm build loaded the same way reads ADRENO / MALI; another, its driverName's first word.
+const char *vk_driver_badge(const char **full) {
+    static char b[16], f[48];
+    static bool done;
+    if (!done && g_vk.phys) {
+        done = true;
+        if (vk_driver_custom()) {
+            VkPhysicalDeviceDriverProperties d = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DRIVER_PROPERTIES};
+            VkPhysicalDeviceProperties2 p = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2, .pNext = &d};
+            vkGetPhysicalDeviceProperties2(g_vk.phys, &p);
+            static const struct { VkDriverId id; const char *badge, *full; } known[] = {
+                {VK_DRIVER_ID_MESA_TURNIP, "TURNIP", "Turnip (Mesa)"},
+                {VK_DRIVER_ID_MESA_PANVK, "PANVK", "PanVK (Mesa)"},
+                {VK_DRIVER_ID_MESA_RADV, "RADV", "RADV (Mesa)"},
+                {VK_DRIVER_ID_MESA_NVK, "NVK", "NVK (Mesa)"},
+                {VK_DRIVER_ID_MESA_V3DV, "V3DV", "V3DV (Mesa)"},
+                {VK_DRIVER_ID_MESA_VENUS, "VENUS", "Venus (Mesa)"},
+                {VK_DRIVER_ID_MESA_LLVMPIPE, "LAVAPIPE", "Lavapipe (Mesa)"},
+                {VK_DRIVER_ID_QUALCOMM_PROPRIETARY, "ADRENO", "Qualcomm (custom)"},
+                {VK_DRIVER_ID_ARM_PROPRIETARY, "MALI", "Arm (custom)"},
+            };
+            for (size_t i = 0; i < sizeof known / sizeof *known && !b[0]; i++)
+                if (d.driverID == known[i].id) {
+                    snprintf(b, sizeof b, "%s", known[i].badge);
+                    snprintf(f, sizeof f, "%s", known[i].full);
+                }
+            if (!b[0]) {  // (another: its name's first word, "panfrost..." -> PANFROST)
+                int n = 0;
+                for (const char *c = d.driverName; *c && *c != ' ' && n < 10; c++)
+                    if (isalnum((unsigned char)*c)) b[n++] = (char)toupper((unsigned char)*c);
+                b[n] = 0;
+                if (!n) strcpy(b, "CUSTOM");
+                snprintf(f, sizeof f, "%.40s (custom)", d.driverName[0] ? d.driverName : "driver");
+            }
+        }
+    }
+    if (full) *full = f;
+    return b;
+}
+
 // The driver as it names itself, for the start screen's Vulkan driver section ("turnip Mesa driver - Mesa 26.3.0-devel
 // (git-a995eaeda4)"; Qualcomm's: its build and date): which build runs, whatever its package was called
 const char *vk_driver_desc(void) {
@@ -2761,6 +2924,18 @@ bool vk_driver_is_turnip(void) {
         VkPhysicalDeviceProperties2 p = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2, .pNext = &d};
         vkGetPhysicalDeviceProperties2(g_vk.phys, &p);
         t = d.driverID == VK_DRIVER_ID_MESA_TURNIP;
+    }
+    return t > 0;
+}
+
+// Mesa's PanVK (a user's driver on a Mali): textures.c decodes BC on the CPU under it
+bool vk_driver_is_panvk(void) {
+    static int t = -1;
+    if (t < 0 && g_vk.phys) {
+        VkPhysicalDeviceDriverProperties d = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DRIVER_PROPERTIES};
+        VkPhysicalDeviceProperties2 p = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2, .pNext = &d};
+        vkGetPhysicalDeviceProperties2(g_vk.phys, &p);
+        t = d.driverID == VK_DRIVER_ID_MESA_PANVK;
     }
     return t > 0;
 }

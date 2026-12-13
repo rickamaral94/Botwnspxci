@@ -90,6 +90,10 @@ static void driver_identity(const char *path) {
         g_drv_bid[0] ? g_drv_bid : "?", n);
 }
 
+// A driver the user chose runs (not the system's): the performance overlay names it in a badge (device.c vk_driver_badge)
+static bool g_custom;
+bool vk_driver_custom(void) { return g_custom; }
+
 void vk_android_load(void) {
     void *lib = NULL;
     const char *drv = getenv("LARECOMP_VK_DRIVER"), *hooks = getenv("LARECOMP_NATIVE_LIB_DIR");
@@ -107,6 +111,7 @@ void vk_android_load(void) {
             g_drv_sha[0] = g_drv_bid[0] = 0;
             lib = NULL;  // (left loaded: a driver doesn't always unload cleanly)
         }
+        g_custom = lib != NULL;
         if (!lib) {  // (the package's name: its folder, files/drivers/<name>/<library>)
             const char *name = drv;
             if (slash) {
