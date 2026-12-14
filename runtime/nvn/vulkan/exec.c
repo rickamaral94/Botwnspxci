@@ -1191,7 +1191,9 @@ void vk_gp_note(VkCommandBuffer cb, const char *what) { gp_mark(cb, "%s", what);
 // profile, which found the HDR pass that blew up)
 #define PP_KINDS 96
 #define PP_WIN 96
-typedef struct { uint64_t h; char label[80]; double ms; } PpKind;
+// (draws and rows: how many draws and marks of that kind in the window's sampled frames; fs: the first fragment shader
+// of its costliest row, the program to look up when one kind stands out - the Odin's 1920x1080 RGB10A2 pass, 13/12)
+typedef struct { uint64_t h; char label[80]; double ms; double draws; int rows; uint64_t fs; double fs_ms; } PpKind;
 typedef struct { uint64_t t0; int frames; double ms; int nk; PpKind k[PP_KINDS]; } PpWin;
 static PpWin *pp_win;
 static int pp_nwin;
@@ -1225,6 +1227,7 @@ void vk_passprof_collect(void) {
         char kind[80];  // (the pass by its targets: without the ", first fs <hash>" of LARECOMP_GPUPROF_AT's rows)
         snprintf(kind, sizeof kind, "%s", gp_label[i]);
         char *fs = strstr(kind, ", first fs ");
+        uint64_t fsh = fs ? strtoull(fs + 11, NULL, 16) : 0;
         if (fs) *fs = 0;
         uint64_t h = pp_label_hash(kind);
         int k = 0;
@@ -1235,6 +1238,9 @@ void vk_passprof_collect(void) {
             w->k[k].h = h;
         }
         w->k[k].ms += ms;
+        w->k[k].draws += gp_draws[i];
+        w->k[k].rows++;
+        if (fsh && ms > w->k[k].fs_ms) w->k[k].fs = fsh, w->k[k].fs_ms = ms;
     }
 }
 void vk_passprof_reset(void) { pp_nwin = 0; }
@@ -1283,6 +1289,14 @@ void vk_passprof_report(void (*emit)(const char *line)) {
         snprintf(line, sizeof line, "  %7.3f ms (heaviest %7.3f, lightest %7.3f)  %s", k[i].ms / pp_win[md].frames,
                  heavy / pp_win[hi].frames, light / pp_win[lo].frames, k[i].label);
         emit(line);
+        if (k[i].draws > 0 || k[i].rows > pp_win[md].frames) {  // (a pass: how many a frame, their draws, its shader)
+            int l = snprintf(line, sizeof line, "             %.1f a frame, %.0f draws a frame", (double)k[i].rows / pp_win[md].frames,
+                             k[i].draws / pp_win[md].frames);
+            if (k[i].fs && l > 0 && l < (int)sizeof line)
+                snprintf(line + l, sizeof line - (size_t)l, ", the costliest one's first fs %016llx (%.3f ms)",
+                         (unsigned long long)k[i].fs, k[i].fs_ms);
+            emit(line);
+        }
     }
 }
 void renderer_flush(void);
