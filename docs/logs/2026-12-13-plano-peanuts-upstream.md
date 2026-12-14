@@ -271,7 +271,7 @@ Se houver tempo para só um teste, faça o **2 e o 2b**: eles respondem a maior 
   - GPU 23,53 ms por quadro real;
   - CPU de render 20,12 ms. O perfil por draw custa CPU, então esse número não vale como referência.
 - **Por que os passes terminam:** `pass ends`, a cada 2 s em jogo estável, de t+42 a t+114 s:
-  - o linha `3436` (`begin_pass`: troca de alvo e leitura no lugar) fica com 7.800–11.250, ~97%;
+  - a linha `3436` (`begin_pass`: troca de alvo e leitura no lugar) fica com 7.800–11.250, ~97%;
   - o fim do quadro (`0`) fica com 160–275;
   - o compute (`9451`) tem **0** em todas as linhas.
   - Os ~1.300–3.000 dispatches a cada 2 s caem entre passes que já terminaram.
