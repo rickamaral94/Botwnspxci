@@ -301,6 +301,35 @@ Se houver tempo para só um teste, faça o **2 e o 2b**: eles respondem a maior 
   - os testes 3 (`LARECOMP_COMPARE=firstpart`) e 4 (Clock mínimo da GPU em Auto), que já estão na build e não pedem build nova;
   - em paralelo, preparar no app a linha de draws e de programas desse passe.
 
+### Teste 3 no Odin (13/12, 21:57; log `fddf4be6`)
+
+- **Driver:** o padrão v5.9.19.1 (`409218094d6c680d9d4ee706bac21ac77d0b2911a7657e4cf2ee5636dd25c6d7` / `bf956f6e9604a40d46bfa8762e3ead1a6aea6550`).
+- **Configuração:** só `LARECOMP_COMPARE=firstpart`, "Medir e comparar (120 s)". Mesma build, 1×, LSFG 2x, taxa 60, SoC a 49–61 °C.
+- **O modo atuou:** o log registra `first part: submitted after 279 draws (LARECOMP_VK_FIRST_PART=150)`.
+- **Sessão toda:**
+  - quadros reais: 29,96/s, p95 33,57 e p99 35,25 ms;
+  - apresentados: ~60/s, com tela p50 / p95 / p99 de 16,72 / 16,73 / 16,73 ms;
+  - GPU 24,18 ms por quadro real.
+- **A/B (os primeiros 10 s fora):**
+
+| | ON (primeiro envio após 150 draws) | OFF |
+| --- | --- | --- |
+| Quadros reais/s | 30,00 | 29,98 |
+| GPU por intervalo, média / p95 | 12,31 / 23,61 ms | 12,47 / 24,01 ms |
+| Intervalo na tela p95 / máx. | 16,73 / 16,84 ms | 16,73 / 100,32 ms |
+| CPU render / principal por intervalo | 7,65 / 7,17 ms | 7,83 / 7,15 ms |
+
+### Parecer do teste 3
+
+- **O critério (+1 quadro real/s) não foi atingido, e nesta rota não podia ser.** O jogo fica no teto de 30 reais (taxa 60 com geração 2x), com a GPU em ~24 de 33 ms.
+- O ON poupa 0,16 ms de GPU por intervalo, uma diferença dentro do ruído entre blocos. O pico único de 100 ms no OFF não basta para atribuir estabilidade ao ON.
+- **Sem efeito medível.** O envio em partes fica como está, sem virar padrão novo.
+- **Limite do método:** nesta rota, os quatro A/B só podem mostrar folga de GPU, não FPS. Um ganho de FPS só aparece na área densa, onde os reais caem para 28,6–29,6/s (Amaral.21, `ab6c5f7d`).
+- **Próximo passo:**
+  - o teste 4 (Clock mínimo da GPU em Auto, sem variáveis, 60 s);
+  - depois, repetir o que for candidato numa área densa, e não no Grande Platô;
+  - a pista do passe de 1920x1080 RGB10A2 (teste 1) continua aberta.
+
 ## Evidência para o Turnip, quando aplicável
 
 Ainda não há coleta no aparelho. Se o teste 2b mostrar artefatos, registre aqui:
@@ -332,3 +361,5 @@ anunciado na Adreno 740, antes de propor mudança no Amaral Adreno Tools. Ver [T
   - **Parecer:** o ON não ganha (GPU +0,25 ms por intervalo, 29,75 contra 29,95 quadros reais/s). A hipótese das quebras como gargalo fica encerrada, e o loop fica desligado. O próximo é o teste 1.
 - 14/12, Claude, teste 1 (log `817b1b11`, driver padrão). Conferi o ELF, as linhas de 2 s (`pass ends`, `restarts`) e o relatório de 60 s.
   - **Parecer:** o compute não divide passes (0 na linha 9451), e o protótipo do compute fica descartado. Os passes vêm das trocas de alvo do jogo. A próxima pista de GPU é o passe de 1920x1080 RGB10A2 (3,45 ms).
+- 14/12, Claude, teste 3 (log `fddf4be6`, driver padrão). Conferi o ELF, a linha `first part` e o A/B de 120 s.
+  - **Parecer:** sem efeito (30,00 contra 29,98 quadros reais/s, GPU −0,16 ms por intervalo). A rota fica no teto de 30, então os próximos A/B de FPS precisam de uma área densa.
