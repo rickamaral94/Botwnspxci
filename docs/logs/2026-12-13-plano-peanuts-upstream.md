@@ -261,6 +261,46 @@ Se houver tempo para só um teste, faça o **2 e o 2b**: eles respondem a maior 
   - depois os testes 3 (`firstpart`) e 4 (piso do clock).
   - Começar com o Odin frio, porque esta coleta começou a 76 °C.
 
+### Teste 1 no Odin (13/12, 21:47; log `817b1b11`)
+
+- **Driver:** o padrão v5.9.19.1 (`409218094d6c680d9d4ee706bac21ac77d0b2911a7657e4cf2ee5636dd25c6d7` / `bf956f6e9604a40d46bfa8762e3ead1a6aea6550`).
+- **Configuração:** só `LARECOMP_VK_PROF=1`, "Medir desempenho (60 s)", com o loop desligado (`LARECOMP_FB_LOOP not set`). Mesma build, 1×, LSFG 2x, taxa 60, SoC a 53–60 °C.
+- **Resumo:**
+  - quadros reais: 29,78/s, p95 37,17 e p99 42,45 ms;
+  - apresentados: ~60/s; tela p50 / p95 / p99 de 16,71 / 16,72 / 33,43 ms;
+  - GPU 23,53 ms por quadro real;
+  - CPU de render 20,12 ms. O perfil por draw custa CPU, então esse número não vale como referência.
+- **Por que os passes terminam:** `pass ends`, a cada 2 s em jogo estável, de t+42 a t+114 s:
+  - o linha `3436` (`begin_pass`: troca de alvo e leitura no lugar) fica com 7.800–11.250, ~97%;
+  - o fim do quadro (`0`) fica com 160–275;
+  - o compute (`9451`) tem **0** em todas as linhas.
+  - Os ~1.300–3.000 dispatches a cada 2 s caem entre passes que já terminaram.
+- **Origem dos reinícios:** `restarts`, a cada 2 s.
+  - `targets` (o jogo troca de alvo) fica em 7.700–9.500, ~150 por quadro;
+  - `in-place` (leitura no lugar) fica em 59–2.562, de 1 a 43 por quadro conforme a cena;
+  - `feedback` e `unbound` ficam em 0.
+- **GPU por tipo de passe** (quadro típico amostrado, 32,2 ms com a geração de quadros):
+  - G-buffer de 6 cores 1600x900: 7,61 ms;
+  - **1 cor 1920x1080 fmt 0x3d (RGB10A2), sem profundidade: 3,45 ms**;
+  - só profundidade (sombras): 3,33 ms;
+  - 8 cores 1600x900: 2,54 ms;
+  - LSFG: 2,10 ms;
+  - 1 cor 1920x1080 fmt 0x25: 1,99 ms;
+  - 1 cor 1600x900 fmt 0x3f: 1,90 ms;
+  - o SGSR da cena: 0,61 ms.
+
+### Parecer do teste 1
+
+- **O critério não foi atingido.** O compute não termina passe nenhum, então o protótipo "compute antes do passe" fica descartado.
+- Dos ~190 passes por quadro, ~150 vêm de o jogo trocar de alvo. O tradutor não pode juntá-los sem mudar o que o jogo desenha.
+- Com o teste 2, as quebras por leitura no lugar também ficam fora. **A contagem de passes deixa de ser a pista principal.**
+- **Pista nova:** o passe de 1 cor 1920x1080 RGB10A2 custa 3,45 ms. É estável nas três janelas (3,38–3,46 ms) e é o maior depois do G-buffer.
+  - É um alvo na resolução de saída, e não na de 1×. Parece ser a composição final do jogo.
+  - **Hipótese em aberto:** o custo vem do tamanho de saída ou do shader (pós-processo). Para separar, falta saber quantos draws ele tem e qual shader usa. Um trace de GPU de um quadro (como na Amaral.14) responde, ou uma linha nova no log com os draws desse passe.
+- **Próximo passo:**
+  - os testes 3 (`LARECOMP_COMPARE=firstpart`) e 4 (Clock mínimo da GPU em Auto), que já estão na build e não pedem build nova;
+  - em paralelo, preparar no app a linha de draws e de programas desse passe.
+
 ## Evidência para o Turnip, quando aplicável
 
 Ainda não há coleta no aparelho. Se o teste 2b mostrar artefatos, registre aqui:
@@ -290,3 +330,5 @@ anunciado na Adreno 740, antes de propor mudança no Amaral Adreno Tools. Ver [T
   - **Parecer:** o modo 1 é correto, mas não vira Automático. Sem ganho medido e com o relato contra ele, fica desligado até o teste 2.
 - 14/12, Claude, teste 2 (log `6b39bc3d`, driver padrão `40921809…`). Conferi a identidade do ELF, o modo, o A/B de 120 s e as linhas de 2 s.
   - **Parecer:** o ON não ganha (GPU +0,25 ms por intervalo, 29,75 contra 29,95 quadros reais/s). A hipótese das quebras como gargalo fica encerrada, e o loop fica desligado. O próximo é o teste 1.
+- 14/12, Claude, teste 1 (log `817b1b11`, driver padrão). Conferi o ELF, as linhas de 2 s (`pass ends`, `restarts`) e o relatório de 60 s.
+  - **Parecer:** o compute não divide passes (0 na linha 9451), e o protótipo do compute fica descartado. Os passes vêm das trocas de alvo do jogo. A próxima pista de GPU é o passe de 1920x1080 RGB10A2 (3,45 ms).
