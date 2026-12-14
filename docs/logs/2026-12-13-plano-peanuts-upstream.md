@@ -330,6 +330,41 @@ Se houver tempo para só um teste, faça o **2 e o 2b**: eles respondem a maior 
   - depois, repetir o que for candidato numa área densa, e não no Grande Platô;
   - a pista do passe de 1920x1080 RGB10A2 (teste 1) continua aberta.
 
+### Teste 4 no Odin (14/12, 13:42; log `9365a5cd`)
+
+- **Driver:** o padrão v5.9.19.1 (`409218094d6c680d9d4ee706bac21ac77d0b2911a7657e4cf2ee5636dd25c6d7` / `bf956f6e9604a40d46bfa8762e3ead1a6aea6550`).
+- **Configuração:** Clock mínimo da GPU em Auto, "Medir desempenho (60 s)", com o Odin frio (SoC a 46–55 °C).
+  - `LARECOMP_COMPARE=firstpart` ficou nas variáveis, mas fora do "Medir e comparar" ele não alterna nada (`g_diag_ab` = −1, comportamento padrão).
+- **O piso não ligou nenhuma vez:**
+  - `[gpufloor] mode auto, floor off` no início, e depois `floor 0` em todas as linhas de 10 s, com 0 beats;
+  - o Auto só liga com 6 de 20 quadros atrasados (`gpu_floor.c`), e a sessão teve 14 atrasos em 60 s;
+  - o clock ficou entre 615 e 680 MHz (média 656), e 680 MHz é o teto da A740 (Amaral.12).
+- **Resumo:**
+  - quadros reais: 29,95/s, p95 33,63 e p99 35,87 ms;
+  - apresentados: ~60/s; tela p50 / p95 / p99 de 16,74 / 16,74 / 33,47 ms;
+  - GPU 23,55 ms por quadro real;
+  - CPU de render 14,84 ms e principal 13,69 ms;
+  - ~3.875 draws e ~174 passes por quadro.
+
+### Parecer do teste 4
+
+- **Inconclusivo para o piso, porque ele não atuou.** Na rota de teste o jogo está no teto de 30 reais. Os atrasos são raros, e o clock já fica entre os dois degraus mais altos. O ganho máximo possível é 656 → 680 MHz (~3,6% da GPU, ~0,8 ms), e só onde o FPS cai.
+- **Vale como o teste 0, com ressalva:** a 0.7.0 manteve o desempenho da .18.
+  - 29,95 contra 29,76 quadros reais/s;
+  - GPU 23,55 contra 23,77–24,12 ms;
+  - dentro de ±1 FPS e ±1 ms.
+  - A ressalva é o modo Auto, que aqui não atuou.
+
+### Fechamento do plano (testes 1–4)
+
+- **Nenhuma das quatro alavancas mudou o desempenho na rota de teste:** o feedback loop, o compute antes do passe, o envio antecipado e o piso de clock.
+- A rota fica no teto de 30 quadros reais, com a GPU em ~24 dos 33 ms.
+- O que resta para fps e fluidez:
+  1. Medir numa área densa, onde os reais caem (Amaral.21: 28,6–29,6/s). É lá que uma folga de GPU vira FPS.
+  2. O passe de 1 cor 1920x1080 RGB10A2 (3,45 ms, teste 1). Falta saber quantos draws ele tem e que programa usa.
+  3. O "1% Low" do upstream (`83b27e7`), para ver na tela as travadas que a média esconde, como a impressão de fluidez do teste 2.
+- **Próximo passo:** uma build que junte o upstream `main` (0.7.1 + 1% Low) com uma linha no log com os draws e programas do passe de 1920x1080. Depois, uma coleta numa área densa.
+
 ## Evidência para o Turnip, quando aplicável
 
 Ainda não há coleta no aparelho. Se o teste 2b mostrar artefatos, registre aqui:
@@ -363,3 +398,6 @@ anunciado na Adreno 740, antes de propor mudança no Amaral Adreno Tools. Ver [T
   - **Parecer:** o compute não divide passes (0 na linha 9451), e o protótipo do compute fica descartado. Os passes vêm das trocas de alvo do jogo. A próxima pista de GPU é o passe de 1920x1080 RGB10A2 (3,45 ms).
 - 14/12, Claude, teste 3 (log `fddf4be6`, driver padrão). Conferi o ELF, a linha `first part` e o A/B de 120 s.
   - **Parecer:** sem efeito (30,00 contra 29,98 quadros reais/s, GPU −0,16 ms por intervalo). A rota fica no teto de 30, então os próximos A/B de FPS precisam de uma área densa.
+- 14/12, Claude, teste 4 (log `9365a5cd`, driver padrão). Conferi o ELF, as linhas `[gpufloor]`, a política do Auto (`gpu_floor.c`) e o relatório de 60 s.
+  - **Parecer:** o piso não ligou (14 atrasos em 60 s, abaixo do gatilho de 6 em 20). A sessão vale como referência da 0.7.0 (29,95 quadros reais/s, GPU 23,55 ms).
+  - O plano dos testes 1–4 fecha sem alavanca de ganho na rota de teste. A próxima busca é numa área densa e no passe de 1920x1080.
