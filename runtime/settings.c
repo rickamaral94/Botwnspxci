@@ -79,9 +79,10 @@ Settings g_settings = {
     .dyn_render = -1,
     .depth16 = -1,
     .event_fps_unlock = false,  // (some events count frames: hle/framepace.c in_event)
-    .framegen = false,
-    .fg_flow = 2,
-    .fg_performance = false,
+    .framegen = true,         // (Amaral.27: the Odin 2 Portal's measured setup - 30 real, 60 shown, GPU ~24 of 33 ms a real
+                              // frame - the default; without Lossless.dll it stops and the game keeps 30 fps, fps_mode 1)
+    .fg_flow = 2,             // (50%: framegen GPU ~2.1 ms a frame on the Adreno 740)
+    .fg_performance = true,   // (LSFG 3.1P, the mode measured on the Odin, docs/logs/2026-12-13-plano-peanuts-upstream.md)
     .fg_hud = true,
     .fg_headroom = true,
     .fg_mult = 0,
