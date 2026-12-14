@@ -204,6 +204,16 @@ Se houver tempo para só um teste, faça o **2 e o 2b**: eles respondem a maior 
   - Se ON ≈ OFF (menos de 1 ms), o loop fica desligado e o próximo alvo passa a ser o teste 1 (compute e as outras razões de fim de passe).
   - O print do chão do 2b ainda decide se o modo é seguro.
 
+### Relato de Amaral (14/12)
+
+- **Imagem (2b):** com `LARECOMP_FB_LOOP=1`, o chão ficou normal. Não houve chão escuro nem blocos. A barreira dentro do passe basta no Turnip da Adreno 740, pelo menos nesse driver (lab `842ffc56…`). Não houve print.
+- **Fluidez:** "sem variável senti o jogo mais fluido". É uma impressão, e a sessão sem variável não tem log nesta rodada. Os números da sessão com o loop não mostram travadas:
+  - quadro real p95 / p99 de 33,63 / 35,73 ms;
+  - na tela, p99 de 16,73 ms.
+- Mesmo assim, o relato vai no sentido oposto ao esperado e não pode ser descartado.
+- **Hipótese em aberto:** o loop com as barreiras piora o ritmo dos quadros. Seria um custo nas cenas com mais leituras no passe, até ~85 por quadro. O teste 2 a verifica: o relatório separa por lado o quadro real (p95/p99) e o intervalo na tela.
+- **Decisão:** o critério do 2b ("vira Automático na Adreno 7xx") fica suspenso. O loop continua desligado por padrão até o teste 2 mostrar ganho de GPU sem p95 pior.
+
 ## Evidência para o Turnip, quando aplicável
 
 Ainda não há coleta no aparelho. Se o teste 2b mostrar artefatos, registre aqui:
@@ -229,3 +239,5 @@ anunciado na Adreno 740, antes de propor mudança no Amaral Adreno Tools. Ver [T
   - o relatório de 120 s (resumo, por quadro, A/B, passes por tipo);
   - as linhas de estatística a cada 2 s.
 - **Parecer:** o modo 1 roda limpo e remove as quebras, mas o ganho de GPU não aparece (24,31 ms contra 23,8–24,1 ms nas referências). O teste 2 ficou sem dados, porque a sessão parou no launcher, e o A/B do relatório mediu a thread de fila. Até o teste 2 rodar, a estimativa de 1–3 ms por quadro fica sem confirmação.
+- 14/12, Claude, relato de Amaral. Chão normal com o modo 1 (2b passou na imagem). A impressão é de mais fluidez sem a variável.
+  - **Parecer:** o modo 1 é correto, mas não vira Automático. Sem ganho medido e com o relato contra ele, fica desligado até o teste 2.
