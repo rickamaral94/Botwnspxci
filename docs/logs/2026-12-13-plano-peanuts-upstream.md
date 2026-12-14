@@ -214,6 +214,53 @@ Se houver tempo para só um teste, faça o **2 e o 2b**: eles respondem a maior 
 - **Hipótese em aberto:** o loop com as barreiras piora o ritmo dos quadros. Seria um custo nas cenas com mais leituras no passe, até ~85 por quadro. O teste 2 a verifica: o relatório separa por lado o quadro real (p95/p99) e o intervalo na tela.
 - **Decisão:** o critério do 2b ("vira Automático na Adreno 7xx") fica suspenso. O loop continua desligado por padrão até o teste 2 mostrar ganho de GPU sem p95 pior.
 
+### Teste 2 no Odin (13/12, 21:42; log `6b39bc3d`)
+
+- **Driver:** o **padrão** v5.9.19.1, ELF sha256 `409218094d6c680d9d4ee706bac21ac77d0b2911a7657e4cf2ee5636dd25c6d7`, build-id `bf956f6e9604a40d46bfa8762e3ead1a6aea6550`.
+- **Configuração:** só `LARECOMP_COMPARE=fbloop`, "Medir e comparar (120 s)". O log confirma `attachment feedback loop: on (LARECOMP_COMPARE / LARECOMP_AB: in the ON blocks only), a barrier inside the pass`. Mesma build, 1×, LSFG 2x, taxa 60.
+- **Durante a coleta:**
+  - SoC a 74–76 °C nos primeiros segundos e depois 53–62 °C;
+  - 14 s em menu (t+32–44 s), fora do A/B;
+  - 116 pipelines novos e 344 draws pulados, mais que na sessão anterior.
+- **A/B (os primeiros 10 s fora; quadros em jogo):**
+
+| | ON (loop + barreira) | OFF (quebras) |
+| --- | --- | --- |
+| Quadros reais/s | 29,75 | **29,95** |
+| GPU por intervalo, média / p95 | 13,28 / 26,73 ms | **13,03 / 25,68 ms** |
+| Intervalo na tela p50 / p95 / p99 | 16,72 / 33,45 / 33,45 ms | 16,72 / 33,46 / 33,47 ms |
+| Intervalo de apresentação p95 / p99 | 29,81 / 30,41 ms | 29,81 / 30,29 ms |
+| CPU render / principal por intervalo | 8,06 / 7,25 ms | 8,10 / 7,15 ms |
+
+- **Quebras e mantidos:**
+  - no ON, `fbcopy ... breaks 0` e de 300 a 1.960 mantidos a cada 2 s;
+  - no OFF, de 70 a 1.903 quebras a cada 2 s;
+  - na sessão toda, `inplace_breaks` teve média de 10,26 por quadro, então ~20 por quadro no lado OFF;
+  - nenhum erro Vulkan.
+- **Sessão toda:**
+  - quadros reais: 29,77/s, p95 35,28 e p99 40,35 ms;
+  - GPU 24,91 ms por quadro real;
+  - na tela, p95 de 33,45 ms nos dois lados.
+  - Essas travadas não vêm do loop. A sessão anterior, com o lab e o loop sempre ligado, teve p95 de 16,72 ms na tela, mas com outro driver, outra cena e outro aquecimento.
+
+### Parecer do teste 2
+
+- **O critério não foi atingido.** O ON não é 1 ms mais rápido; é ~0,25 ms por intervalo mais lento (~0,5 ms por quadro real), com p95 de GPU 1 ms pior e 0,2 quadro real/s a menos.
+  - A diferença é pequena e está perto da variação de cena entre blocos.
+  - Vai no mesmo sentido da impressão de Amaral ("sem variável mais fluido").
+- **Hipótese encerrada:**
+  - As quebras do G-buffer custam pouco no Odin: ~20 por quadro aqui, não as ~55 estimadas.
+  - Mantê-las no passe com a barreira não poupa GPU.
+  - A diferença de ~10 ms para o Peanuts não vem daí.
+- **Decisão:**
+  - o feedback loop fica desligado, sem Automático;
+  - o código fica atrás das variáveis, sem custo quando desligado;
+  - não há pedido ao agente do Turnip, porque a imagem está certa e o custo é do próprio modo.
+- **Próximo passo:**
+  - **teste 1** (`LARECOMP_VK_PROF=1`, "Medir desempenho (60 s)"), para ver por que os ~190 passes por quadro terminam;
+  - depois os testes 3 (`firstpart`) e 4 (piso do clock).
+  - Começar com o Odin frio, porque esta coleta começou a 76 °C.
+
 ## Evidência para o Turnip, quando aplicável
 
 Ainda não há coleta no aparelho. Se o teste 2b mostrar artefatos, registre aqui:
@@ -241,3 +288,5 @@ anunciado na Adreno 740, antes de propor mudança no Amaral Adreno Tools. Ver [T
 - **Parecer:** o modo 1 roda limpo e remove as quebras, mas o ganho de GPU não aparece (24,31 ms contra 23,8–24,1 ms nas referências). O teste 2 ficou sem dados, porque a sessão parou no launcher, e o A/B do relatório mediu a thread de fila. Até o teste 2 rodar, a estimativa de 1–3 ms por quadro fica sem confirmação.
 - 14/12, Claude, relato de Amaral. Chão normal com o modo 1 (2b passou na imagem). A impressão é de mais fluidez sem a variável.
   - **Parecer:** o modo 1 é correto, mas não vira Automático. Sem ganho medido e com o relato contra ele, fica desligado até o teste 2.
+- 14/12, Claude, teste 2 (log `6b39bc3d`, driver padrão `40921809…`). Conferi a identidade do ELF, o modo, o A/B de 120 s e as linhas de 2 s.
+  - **Parecer:** o ON não ganha (GPU +0,25 ms por intervalo, 29,75 contra 29,95 quadros reais/s). A hipótese das quebras como gargalo fica encerrada, e o loop fica desligado. O próximo é o teste 1.
