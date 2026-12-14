@@ -150,6 +150,60 @@ Se houver tempo para só um teste, faça o **2 e o 2b**: eles respondem a maior 
 - **Próximo passo:** CI compila a `v0.7.0-amaral.26`. A release só sai com a aprovação de Amaral. Depois vêm os testes 0–4 no Odin, nesta ordem.
 - **Atualização (13/12, depois da resposta do agente):** o modo 1 agora tem a barreira dentro do passe, então o risco visual principal deixa de ser esperado. O teste 2b continua como confirmação. Se o trace da Amaral.14 mostrar menos de ~0,5 ms por quadro entre passes, o teste 1 (compute) passa na frente.
 
+## Primeira rodada no Odin (13/12, 21:25–21:28; logs `eaa8b37e` e `4ce833e3`)
+
+- **Build:** `0.7.0-amaral.26` (versionCode 64), modo Recompilado, controle, 1×, LSFG 3.1P 2x (fluxo 0,50), taxa 60, tela a 120 Hz.
+- **Driver carregado:** o **lab** `turnip_amaral_27.0.0-devel_v5.9.19.1_lab-lrzslots`, e não o padrão:
+  - ELF sha256 `842ffc56faa977908fbd90689bb4f5a463988d1d38a7f9c7a9f5b102efe97570`;
+  - build-id `d44e0d296a5bcd1f0f05510e36e5ef1adf59a15d`;
+  - Mesa 27.0.0-devel (git-8e0f6be875), API 1.4.368.
+  - É o mesmo lab da .19–.21, arquivado pelo agente na .22. O LRZ dele não muda nada no G-buffer (registro da .22).
+- **Cache de pipelines:** `vk_pipelines-...-fp0.bin` com 20.679 KB, já aquecido. Em jogo: 94 pipelines novos e 253 draws pulados.
+
+### `eaa8b37e` (anterior): `LARECOMP_COMPARE=fbloop`, sem dados
+
+- O log confirma o modo: `attachment feedback loop: on (LARECOMP_COMPARE / LARECOMP_AB: in the ON blocks only), a barrier inside the pass`.
+- A sessão termina no launcher (21:25:42), antes do jogo. A sessão seguinte começa com `the last run ended: exit self`. Não houve medição; o teste 2 continua pendente.
+
+### `4ce833e3`: `LARECOMP_FB_LOOP=1` (teste 2b) com "Medir e comparar (120 s)"
+
+- **Modo:** `attachment feedback loop: on (LARECOMP_FB_LOOP), a barrier inside the pass before each read`. O loop ficou ligado a sessão toda.
+- **O A/B do relatório não mede o loop.** Sem `LARECOMP_COMPARE`, o comparar alternou o padrão, a thread de fila. Com a geração de quadros ligada, ela não roda (`ran in 0 of the ON side's 1500 real frames`). Então os dois lados têm a mesma configuração e servem como **piso de ruído**:
+  - quadros reais/s: 30,00 contra 30,02;
+  - GPU por intervalo: 12,43 contra 12,41 ms.
+  - O método separa diferenças bem menores que o critério de 1 ms do teste 2.
+- **FPS real e apresentado (120 s, 7.097 apresentações em jogo):**
+  - reais: **29,99/s**; quadro real p50 33,33, p95 33,63, p99 35,73 ms;
+  - apresentados: ~60/s; intervalo na tela p50 / p95 / p99 16,72 / 16,72 / 16,73 ms;
+  - o máximo de 553 ms em quadro real e de 50 ms na tela vem de um pico só.
+- **GPU e CPU por quadro real:**
+  - GPU 24,31 ms (p50 24,65);
+  - thread de render 15,63 ms;
+  - thread principal 13,86 ms;
+  - GPU a 615–680 MHz, SoC a 52–60 °C, status térmico 0.
+- **As quebras sumiram:** `inplace_breaks` 0,00 por quadro, `fbcopy ... breaks 0` em todas as linhas, 0 draws pulados por erro e nenhum device lost.
+  - `feedback loop N kept`: de 120 a 5.118 a cada 2 s (~2 a ~85 por quadro, conforme a cena); as barreiras são ~metade disso.
+  - Na média, os mantidos ficam na ordem das ~1.134 quebras/s da Amaral.14. Os decalques estão de fato no passe.
+- **Mas a GPU não caiu:**
+  - aqui: 24,31 ms;
+  - referência: 23,77 ms com o driver padrão (Amaral.17) e 24,12 ms com o lab (Amaral.18);
+  - passes: ~182 por quadro aqui, contra ~170 na Amaral.22.
+  - As builds, as rotas e o driver diferem, então isso não é A/B. Mas não aparece o ganho de 1–3 ms estimado pelo agente do Turnip.
+- **Passes por tipo:** a tabela por tipo de passe atribui 27 ms a um só passe de 1920x1080 na janela típica e 0 na mais pesada. Com o loop, a atribuição por passe não é confiável e fica fora da conclusão.
+- **Imagem:** sem relato ainda sobre o chão com decalques (o objetivo do 2b).
+
+### Parecer da rodada
+
+- O modo 1 funciona no Odin: sem quebras, sem erro e com o desempenho de sempre.
+- **Não há evidência de ganho.** A comparação válida (teste 2) não rodou. O que existe aponta para as quebras custando pouco no Odin.
+- **Hipótese em aberto:** as ~40 quebras por quadro custam menos de 1 ms. O teste 2 a verifica.
+- **Próximo passo:**
+  1. driver padrão v5.9.19.1;
+  2. só `LARECOMP_COMPARE=fbloop`;
+  3. "Medir e comparar (120 s)" até o relatório sair.
+  - Se ON ≈ OFF (menos de 1 ms), o loop fica desligado e o próximo alvo passa a ser o teste 1 (compute e as outras razões de fim de passe).
+  - O print do chão do 2b ainda decide se o modo é seguro.
+
 ## Evidência para o Turnip, quando aplicável
 
 Ainda não há coleta no aparelho. Se o teste 2b mostrar artefatos, registre aqui:
@@ -169,3 +223,9 @@ anunciado na Adreno 740, antes de propor mudança no Amaral Adreno Tools. Ver [T
   - os registros Amaral.6, Amaral.14 no Odin e Amaral.22.
 - **Parecer:** vale gastar uma build com os testes 0–4. Nenhuma mudança fica ligada por padrão antes do A/B no Odin.
 - 13/12, Claude, revisão. Conferi a resposta do agente do Turnip (PR #3, `7665307566`) e implementei a barreira e o retorno a 0. Validei com a layer 1.4.363 (com o controle negativo) e repeti os testes do host. **Parecer mantido**, agora com o modo 1 correto pela spec.
+- 14/12, Claude, primeira rodada no Odin (logs `eaa8b37e` e `4ce833e3`). Conferi:
+  - a identidade do ELF (lab `842ffc56…`, não o padrão);
+  - o modo do loop em cada sessão;
+  - o relatório de 120 s (resumo, por quadro, A/B, passes por tipo);
+  - as linhas de estatística a cada 2 s.
+- **Parecer:** o modo 1 roda limpo e remove as quebras, mas o ganho de GPU não aparece (24,31 ms contra 23,8–24,1 ms nas referências). O teste 2 ficou sem dados, porque a sessão parou no launcher, e o A/B do relatório mediu a thread de fila. Até o teste 2 rodar, a estimativa de 1–3 ms por quadro fica sem confirmação.
