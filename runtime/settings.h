@@ -1,8 +1,9 @@
 // User settings (botwrecompandroid.ini next to the executable's working directory), edited from the in-game menu.
 #pragma once
-// the performance overlay's items (Settings.overlay_items, ui/perf_overlay.mm)
+// the performance overlay's items (Settings.overlay_items, ui/perf_overlay.mm). OVERLAY_LOW1 (the 1% low) is off by
+// default: outside OVERLAY_ALL, so a saved overlay_items = 63 keeps it off too
 enum { OVERLAY_FPS = 1, OVERLAY_THROTTLE = 2, OVERLAY_GPU = 4, OVERLAY_CPU = 8, OVERLAY_BATTERY = 16, OVERLAY_MEMORY = 32,
-       OVERLAY_ALL = 63 };
+       OVERLAY_ALL = 63, OVERLAY_LOW1 = 64 };
 #include <stdbool.h>
 
 enum { ASPECT_UNLOCKED = 0, ASPECT_ORIGINAL = 1 };
@@ -155,6 +156,7 @@ typedef struct {
     bool coop_enabled;
     bool coop_pc;  // PC compatibility mode: play with a PC running Savage Wind Co-op 0.6 (coop_net_set_pc_mode)
     bool coop_map_off;  // Options > Co-op "Players on the map" turned off (stored inverted: on by default; coop_map.inc)
+    int coop_enemyhp;   // (ENEMYHP, coop_enemies.inc) host: shared enemies' life percent added per extra player (0 off, max 400)
     int coop_tint, coop_port;
     char coop_name[24];
     char coop_room[24];
