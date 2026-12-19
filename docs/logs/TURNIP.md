@@ -50,3 +50,8 @@ Use este tópico para relacionar cada atualização do Turnip aos resultados no 
   - o 0015 não se aplica sem `layout(depth_*)`. Mesmo com ele, só valeria para dois passes de 800x450.
   - Na rota de teste o jogo fica no teto de 30 reais, com a GPU em ~24 de 33 ms. O A/B 5.9.19.1 × 5.9.19.2 deve olhar a CPU da thread de render, não o FPS.
 - **Próximo passo:** se Amaral rodar a candidata, fazer duas sessões de "Medir desempenho (60 s)" na mesma cena, uma com cada driver, registrando o ELF de cada uma.
+- **Leitura do agente do Turnip (19/12, PR #3):** no BOTW, a 5.9.19.2 deve ficar dentro do ruído.
+  - 0011: provavelmente não se aplica. Abaixo de 4 MiB por stream o Turnip já guardava o último BO, e a estimativa é de ~1–2 MiB por quadro, espalhados por 10–12 buffers.
+  - 0013/0014: menos de ~0,2 ms dos ~15 ms de CPU, abaixo do que o A/B separa.
+  - 0012 e 0015: não se aplicam.
+  - **Próximo passo (substitui o anterior):** sem A/B de desempenho. Se Amaral instalar a 5.9.19.2, basta uma volta curta na rota de sempre para checar regressão (imagem, travamento, device lost), registrando o sha256 e o build-id do ELF.
