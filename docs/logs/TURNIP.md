@@ -22,3 +22,31 @@ Use este tópico para relacionar cada atualização do Turnip aos resultados no 
 | Rodada | APK / aparelho / cena | Drivers e hashes | Métricas e estabilidade | Conclusão e link no Amaral Adreno Tools |
 | --- | --- | --- | --- | --- |
 | Próxima candidata | Odin 2 Portal Pro / Adreno 740 / Grande Platô | Referência v5.8.17.1; candidata a identificar | Pendente de coleta | Pendente de comparação |
+
+## Candidata 5.9.19.2: dados do port pedidos pelo agente do Turnip (19/12)
+
+- **Pedido:** PR #3, comentário `7877012993`. A candidata usa o mesmo Mesa da 5.9.19.1 (`8e0f6be`) com os patches 0011–0015 do Turnip do ARMSX2. Ainda não foi publicada; Amaral tem o ZIP local.
+- **Fontes:** código em `0.7.1-amaral.27` (`db8241f`) e logs do Odin com o driver padrão (`409218094d…`): `817b1b11`, `fddf4be6`, `9365a5cd`.
+- **Command buffers:**
+  - anel de 16 submissões (`exec.c`, `SUBS`); cada uma tem um pool próprio, com um buffer principal e um de upload alocados uma vez;
+  - quando a submissão volta, o pool é resetado inteiro (`vkResetCommandPool`, flags 0, sem RELEASE) e os buffers são gravados de novo, com `ONE_TIME_SUBMIT`;
+  - ~10–12 submissões por quadro real;
+  - o quadro tem ~3.500–4.000 draws, ~2.860–3.360 binds de descriptor set (~2.070–2.580 só com offsets novos) e ~26–30 dispatches;
+  - não medimos os draws nem os bytes do maior buffer. O teto é o quadro inteiro, e o envio em partes (`LARECOMP_VK_FIRST_PART`) vem desligado.
+- **`vkCmdBindPipeline` de gráficos:** ~435–460 por quadro real (`pipe_binds`), mais alguns da apresentação, do upscale e da geração de quadros.
+- **`gl_FragDepth`:**
+  - o tradutor escreve `gl_FragDepth` sem `layout(depth_*)`, então o SPIR-V só tem `DepthReplacing`, sem DepthGreater/Less/Unchanged;
+  - só dois FS aparecem nos logs: `c93c917911a2356d` e `2be2b4c654bc45c0`. São triângulos de tela cheia em passes de 800x450 com teste de profundidade, de ~1 a 3 por quadro real;
+  - o G-buffer e os decalques não escrevem: o LRZ continua válido em 125.407 dos 125.489 draws com escrita de profundidade do G-buffer;
+  - o modo sysmem desses passes neste APK não foi medido. No trace da Amaral.14, o G-buffer era sysmem.
+- **Orçamento de memória:**
+  - o VMA é criado sem `VMA_ALLOCATOR_CREATE_EXT_MEMORY_BUDGET_BIT`, e `VK_EXT_memory_budget` não é habilitado;
+  - `vmaGetHeapBudgets` roda uma vez a cada 2 s, na linha de estatística;
+  - não há `vmaSetCurrentFrameIndex`.
+- **Parecer:**
+  - o 0011 se aplica ao padrão de reset e regravação, mas não sabemos se algum buffer passa de 4 MiB;
+  - o 0013/0014 pode poupar CPU do driver nas ~450 trocas por quadro;
+  - o 0012 não tem efeito;
+  - o 0015 não se aplica sem `layout(depth_*)`. Mesmo com ele, só valeria para dois passes de 800x450.
+  - Na rota de teste o jogo fica no teto de 30 reais, com a GPU em ~24 de 33 ms. O A/B 5.9.19.1 × 5.9.19.2 deve olhar a CPU da thread de render, não o FPS.
+- **Próximo passo:** se Amaral rodar a candidata, fazer duas sessões de "Medir desempenho (60 s)" na mesma cena, uma com cada driver, registrando o ELF de cada uma.
