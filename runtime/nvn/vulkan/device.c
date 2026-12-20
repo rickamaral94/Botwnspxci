@@ -1567,7 +1567,13 @@ static float fg_rate_asked;  // (vulkan/framegen.c through vk_set_frame_rate: th
 static void android_frame_rate(struct ANativeWindow *aw) {
     static struct ANativeWindow *asked_aw;
     static float asked = -1;
-    float want = fps_mode_now() == 4 && vk_between_target() != 30 ? (float)vk_between_target() : 0.0f;
+    float want = 0.0f;
+    bool atleast = false;  // (a screen rate asked, not a content rate: the compatibility DEFAULT, as for generated frames)
+    if (fps_mode_now() == 4 && vk_between_target() != 30) {
+        // The screen's rate where 40 / 45 is even (120 / 90 Hz), not the 40 fps content: the AYN Odin 2 Portal's system
+        // kept 60 Hz for 40 fps content, so 30 ran (2026-12-20); asked for 120 Hz (frame generation's) it switched.
+        want = vk_between_target() == 40 ? 120.0f : 90.0f, atleast = true;
+    }
     // (Frame rate 120: the screen's 120 Hz - HyperOS keeps a game at 60 Hz until it asks, and FIFO then held the frames
     // to 60; hle/framepace.c framepace_120_ok offers 120 only where the screen has it)
     if (fps_mode_now() == 5) want = 120.0f;
@@ -1601,7 +1607,7 @@ static void android_frame_rate(struct ANativeWindow *aw) {
         set_rate = lib ? (int (*)(struct ANativeWindow *, float, int8_t))dlsym(lib, "ANativeWindow_setFrameRate") : NULL;
         set_rate2 = lib ? (int (*)(struct ANativeWindow *, float, int8_t, int8_t))dlsym(lib, "ANativeWindow_setFrameRateWithChangeStrategy") : NULL;
     }
-    int8_t compat = want > 0 && !fg ? ANATIVEWINDOW_FRAME_RATE_COMPATIBILITY_FIXED_SOURCE  // (generated: at least that rate)
+    int8_t compat = want > 0 && !fg && !atleast ? ANATIVEWINDOW_FRAME_RATE_COMPATIBILITY_FIXED_SOURCE  // (generated: at least that rate)
                                     : ANATIVEWINDOW_FRAME_RATE_COMPATIBILITY_DEFAULT;
     int r = set_rate2 ? set_rate2(aw, want, compat, 1 /* ANATIVEWINDOW_CHANGE_FRAME_RATE_ALWAYS */)
           : set_rate ? set_rate(aw, want, compat) : -1;
