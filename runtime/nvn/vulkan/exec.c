@@ -1143,6 +1143,8 @@ void vk_full_barrier(VkCommandBuffer cb) {
 // keep the full barrier). LARECOMP_NARROW_BARRIER=1, or LARECOMP_AB=<n>:narrowbar; off by default until the A/B.
 static uint64_t stat_narrow_barriers;
 static uint64_t stat_tile_defer, stat_tile_mrt_splits;  // (fase2 item 4, split_long_pass)
+static uint64_t stat_store_dc, stat_store_dc_cand;  // (fase2 item 5: store DONT_CARE applied / candidates seen)
+static bool pass_store_dontcare;  // (the open pass stores DONT_CARE somewhere: no split inside it, split_long_pass)
 static void vk_pass_barrier(VkCommandBuffer cb) {
     static int env = -2;
     if (env == -2) { const char *e = getenv("LARECOMP_NARROW_BARRIER"); env = e ? atoi(e) != 0 : -1; }
@@ -2828,7 +2830,7 @@ const char *renderer_stats(void) {
         gcopy_grow_saved / 1048576.0, (unsigned long long)gcopy_grow_appends, (unsigned long long)gcopy_vtx_direct,
         (unsigned long long)gcopy_vtx_copied);
     LOG("[fase1-diag] binds layout=%llu sets=%llu offs_v=%llu offs_f=%llu offs_both=%llu ndyn=%llu first=%llu; "
-        "bind_partial=%llu narrow_barriers=%llu gcopy collisions=%llu (%.2fMB recopied) active_full=%llu probe_hits=%llu; attachments color=%llu depth=%llu load=%llu clear=%llu store=%llu; rt_mutable_nolist=%llu rt_view_fallbacks=%llu tile_defer=%llu tile_mrt_splits=%llu\n",
+        "bind_partial=%llu narrow_barriers=%llu gcopy collisions=%llu (%.2fMB recopied) active_full=%llu probe_hits=%llu; attachments color=%llu depth=%llu load=%llu clear=%llu store=%llu; rt_mutable_nolist=%llu rt_view_fallbacks=%llu tile_defer=%llu tile_mrt_splits=%llu store_dc=%llu/%llu\n",
         (unsigned long long)stat_bind_reason[BIND_R_LAYOUT], (unsigned long long)stat_bind_reason[BIND_R_SETS],
         (unsigned long long)stat_bind_reason[BIND_R_OFFS_V], (unsigned long long)stat_bind_reason[BIND_R_OFFS_F],
         (unsigned long long)stat_bind_reason[BIND_R_OFFS_BOTH], (unsigned long long)stat_bind_reason[BIND_R_NDYN],
@@ -2839,13 +2841,15 @@ const char *renderer_stats(void) {
         (unsigned long long)stat_att_color, (unsigned long long)stat_att_depth, (unsigned long long)stat_att_load,
         (unsigned long long)stat_att_clear, (unsigned long long)stat_att_store,
         (unsigned long long)vk_rt_mutable_nolist(), (unsigned long long)vk_rt_view_fallbacks(),
-        (unsigned long long)stat_tile_defer, (unsigned long long)stat_tile_mrt_splits);
+        (unsigned long long)stat_tile_defer, (unsigned long long)stat_tile_mrt_splits,
+        (unsigned long long)stat_store_dc, (unsigned long long)stat_store_dc_cand);
     memset(stat_bind_reason, 0, sizeof stat_bind_reason);
     stat_bind_partial = 0;
     stat_narrow_barriers = 0;
     gcopy_collisions = gcopy_collision_bytes = gcopy_active_full = gcopy_probe_hits = 0;
     stat_att_load = stat_att_clear = stat_att_store = stat_att_color = stat_att_depth = 0;
     stat_tile_defer = stat_tile_mrt_splits = 0;
+    stat_store_dc = stat_store_dc_cand = 0;
     LOG("[pipeline-wait-diag] waits=%llu wait_ms=%.3f\n",  // (upstream's wait: a condition and job stealing, no spin)
         (unsigned long long)stat_build_wait_count, (double)stat_build_wait_ns / 1e6);
     stat_build_wait_count = 0;
@@ -3687,6 +3691,68 @@ static bool no_chunks_now(void) {
     extern bool framepace_in_menu(void);
     return !keep && framepace_in_menu();
 }
+// (fase2-odin-60 item 5: store DONT_CARE with an intra-list proof. Scanning this command list from the record that
+// opened the pass: the attachment is unbound, nothing that could read it runs (no draw, dispatch, copy, downsample or
+// resolve - only state, clears and sync), it is bound again and fully cleared before anything draws. Then what this
+// pass stores is never read, and a tiler may discard the tiles instead of writing them out. Anything else - a jump, a
+// call, the end of the list, a read - is no proof. The clear's scissor is not tracked: a partial-scissor clear would
+// make this wrong, which is why it is off by default (LARECOMP_STORE_DONTCARE=1, or LARECOMP_AB=<n>:storedc) and the
+// A/B looks at the picture. Write-back, presented, multisampled and level/layer-view attachments are excluded by the
+// caller; a split inside the pass is suppressed (pass_store_dontcare), since the reopened pass would load the
+// discarded tiles.)
+static bool store_dontcare_proof(const NvnTexture *t, bool depth) {
+    const CmdRec *q = g_cur_rec;
+    if (!q || !t) return false;
+    int phase = 0;  // 0 in this pass, 1 unbound, 2 rebound waiting for its clear
+    int slot = -1;
+    for (int n = 0; n < 30000 && q->size; n++) {
+        uint32_t op = q->op;
+        if (op == CMD_END || op == CMD_JUMP || op == CMD_CALL) return false;
+        if (op == CMD_SET_RENDER_TARGETS) {
+            const struct { uint64_t tex[8]; NvnTextureView views[8]; uint8_t has_view[8]; uint64_t depth;
+                           NvnTextureView dview; uint8_t has_dview; } *rt = (const void *)q->extra;
+            int found = -1;
+            if (depth) { if (rt->depth == (uint64_t)(uintptr_t)t) found = 8; }
+            else for (int i = 0; i < 8 && i < (int)q->x[0]; i++)
+                if (rt->tex[i] == (uint64_t)(uintptr_t)t) { found = i; break; }
+            if (phase == 0 && found < 0) phase = 1;
+            else if (phase == 1 && found >= 0) { phase = 2; slot = found; }
+            else if (phase == 2 && found < 0) phase = 1;
+            q = (const CmdRec *)((const uint8_t *)q + q->size);
+            continue;
+        }
+        if (phase == 2) {
+            if (!depth && op == CMD_CLEAR_COLOR && (int)q->x[0] == slot && (q->x[2] & 0xF) == 0xF) return true;
+            if (depth && op == CMD_CLEAR_DEPTH_STENCIL && q->x[0] != 0) return true;
+        }
+        if (phase >= 1) {
+            switch (op) {
+            case CMD_DRAW_ARRAYS: case CMD_DRAW_ELEMENTS: case CMD_DRAW_ARRAYS_INDIRECT: case CMD_DRAW_ELEMENTS_INDIRECT:
+            case CMD_DISPATCH: case CMD_DISPATCH_INDIRECT: case CMD_COPY_BUFFER_TO_TEXTURE: case CMD_COPY_TEXTURE_TO_BUFFER:
+            case CMD_COPY_TEXTURE_TO_TEXTURE: case CMD_DOWNSAMPLE: case CMD_DRAW_TEXTURE: case CMD_RESOLVE_DEPTH:
+            case CMD_CLEAR_TEXTURE:
+                return false;  // something that could read it
+            default:
+                break;  // state, clears of other slots, sync: cannot read it
+            }
+        }
+        q = (const CmdRec *)((const uint8_t *)q + q->size);
+    }
+    return false;
+}
+static bool store_dontcare_on(void) {
+    static int env = -2;
+    if (env == -2) { const char *e = getenv("LARECOMP_STORE_DONTCARE"); env = e ? atoi(e) != 0 : -1; }
+    int ab = AB("storedc");
+    bool want = ab >= 0 ? ab == 1 : env == 1;
+#ifdef __ANDROID__
+    extern bool vk_adreno_7xx(const char *name);
+    want = want && g_vk.is_turnip && vk_adreno_7xx(g_vk.props.deviceName);
+#else
+    want = false;
+#endif
+    return want;
+}
 static void begin_pass(void) {
     if (in_pass && !st.rt_dirty) return;
     last_op("begin a pass");
@@ -3956,6 +4022,31 @@ static void begin_pass(void) {
                 bool armed_inplace = false;
                 for (int k = 0; k < ninplace; k++) armed_inplace |= inplace_tex[k] == st.rt.color[i];
                 if (!armed_inplace) snapshots_invalidate_for(st.rt.color[i], "cpu-upload");
+            }
+        }
+    }
+    pass_store_dontcare = false;
+    if (store_dontcare_on() && !naliases) {  // (fase2 item 5, above)
+        for (uint32_t i = 0; i < pass_ncolor && i < 8; i++) {
+            NvnTexture *t = st.rt.color[i];
+            if (!t || !ca[i].imageView || pass_samples > 1) continue;
+            if (st.rt.has_cview[i] && (st.rt.cview[i].setmask & 3)) continue;  // a level/layer view
+            bool wb = false;
+            for (int k = 0; k < wb_npass; k++) wb |= wb_pass[k] == t;
+            if (wb || renderer_texture_presented(t)) continue;
+            stat_store_dc_cand++;
+            if (store_dontcare_proof(t, false)) {
+                ca[i].storeOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
+                pass_store_dontcare = true;
+                stat_store_dc++;
+            }
+        }
+        if (has_d && st.rt.depth && pass_samples <= 1 && !(st.rt.has_dview && (st.rt.dview.setmask & 3))) {
+            stat_store_dc_cand++;
+            if (store_dontcare_proof(st.rt.depth, true)) {
+                da.storeOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
+                pass_store_dontcare = true;
+                stat_store_dc++;
             }
         }
     }
@@ -13204,7 +13295,7 @@ static void split_long_pass(void) {
     }
     extern bool vk_async_on(void);
     static unsigned n;  // (the clock every 32 draws: a clock read per draw showed up in the profile)
-    if (split <= 0 || !in_pass || (++n & 31) || AB("split") == 1 || !vk_async_on() || !last_submit_ns)
+    if (split <= 0 || !in_pass || pass_store_dontcare || (++n & 31) || AB("split") == 1 || !vk_async_on() || !last_submit_ns)
         return;
     const uint64_t elapsed = SDL_GetTicksNS() - last_submit_ns;
     const uint64_t split_ns = (uint64_t)split * 1000;
