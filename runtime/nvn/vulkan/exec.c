@@ -96,6 +96,7 @@ static uint64_t stat_pipe_binds, stat_set_binds, stat_set_binds_offs;  // (graph
 // store/load DONT_CARE could ever take. Counters only, no behaviour; [fase1-diag] in renderer_stats)
 enum { BIND_R_LAYOUT, BIND_R_SETS, BIND_R_OFFS_V, BIND_R_OFFS_F, BIND_R_OFFS_BOTH, BIND_R_NDYN, BIND_R_FIRST, BIND_R_N };
 static uint64_t stat_bind_reason[BIND_R_N];
+static uint64_t stat_bind_partial;  // (fase1 item 2: binds of one set only, LARECOMP_BIND_ONE / AB bind1)
 static uint64_t stat_att_load, stat_att_clear, stat_att_store, stat_att_color, stat_att_depth;
 // LARECOMP_VK_PROF=1: render-thread time per category in the fps log (exec = whole command lists, draw = draw(),
 // sets = descriptor sets incl. cbuf copies, vtx = index scan + vertex copies, submit = vkQueueSubmit2)
@@ -1988,12 +1989,19 @@ static VkSpan gmap_copy(void) {
 #endif
 
 static VkSpan copy_dedupe(int slot, const void *data, uint64_t size, uint64_t align) {
-    static struct { uint64_t seq, size; uint8_t data[0x800]; VkSpan span; } last[DEDUPE_SLOTS];
+    // (fase1-odin-60 item 2) The last 8 per slot, as gmap_copy keeps: alternating tables (two materials, two
+    // scales) evicted each other with one entry and recopied - and a new copy makes a new descriptor set too.
+    static struct { uint64_t seq, size; uint8_t data[0x800]; VkSpan span; } last[DEDUPE_SLOTS][8];
+    static uint8_t next[DEDUPE_SLOTS];
     uint64_t seq = vk_pending_seq();
-    if (size > sizeof last[0].data) return vk_transient_copy(data, size, align);
-    if (last[slot].seq == seq && last[slot].size == size && !memcmp(last[slot].data, data, size)) return last[slot].span;
+    if (size > sizeof last[0][0].data) return vk_transient_copy(data, size, align);
+    for (int i = 0; i < 8; i++)
+        if (last[slot][i].seq == seq && last[slot][i].size == size && !memcmp(last[slot][i].data, data, size))
+            return last[slot][i].span;
     VkSpan s = vk_transient_copy(data, size, align);
-    last[slot].seq = seq; last[slot].size = size; memcpy(last[slot].data, data, size); last[slot].span = s;
+    int i = next[slot];
+    next[slot] = (uint8_t)((i + 1) & 7);
+    last[slot][i].seq = seq; last[slot][i].size = size; memcpy(last[slot][i].data, data, size); last[slot][i].span = s;
     return s;
 }
 
@@ -2780,15 +2788,17 @@ const char *renderer_stats(void) {
         gcopy_grow_saved / 1048576.0, (unsigned long long)gcopy_grow_appends, (unsigned long long)gcopy_vtx_direct,
         (unsigned long long)gcopy_vtx_copied);
     LOG("[fase1-diag] binds layout=%llu sets=%llu offs_v=%llu offs_f=%llu offs_both=%llu ndyn=%llu first=%llu; "
-        "gcopy collisions=%llu (%.2fMB recopied) active_full=%llu probe_hits=%llu; attachments color=%llu depth=%llu load=%llu clear=%llu store=%llu\n",
+        "bind_partial=%llu gcopy collisions=%llu (%.2fMB recopied) active_full=%llu probe_hits=%llu; attachments color=%llu depth=%llu load=%llu clear=%llu store=%llu\n",
         (unsigned long long)stat_bind_reason[BIND_R_LAYOUT], (unsigned long long)stat_bind_reason[BIND_R_SETS],
         (unsigned long long)stat_bind_reason[BIND_R_OFFS_V], (unsigned long long)stat_bind_reason[BIND_R_OFFS_F],
         (unsigned long long)stat_bind_reason[BIND_R_OFFS_BOTH], (unsigned long long)stat_bind_reason[BIND_R_NDYN],
-        (unsigned long long)stat_bind_reason[BIND_R_FIRST], (unsigned long long)gcopy_collisions,
+        (unsigned long long)stat_bind_reason[BIND_R_FIRST], (unsigned long long)stat_bind_partial,
+        (unsigned long long)gcopy_collisions,
         gcopy_collision_bytes / 1048576.0, (unsigned long long)gcopy_active_full, (unsigned long long)gcopy_probe_hits,
         (unsigned long long)stat_att_color, (unsigned long long)stat_att_depth, (unsigned long long)stat_att_load,
         (unsigned long long)stat_att_clear, (unsigned long long)stat_att_store);
     memset(stat_bind_reason, 0, sizeof stat_bind_reason);
+    stat_bind_partial = 0;
     gcopy_collisions = gcopy_collision_bytes = gcopy_active_full = gcopy_probe_hits = 0;
     stat_att_load = stat_att_clear = stat_att_store = stat_att_color = stat_att_depth = 0;
     LOG("[pipeline-wait-diag] waits=%llu wait_ms=%.3f\n",  // (upstream's wait: a condition and job stealing, no spin)
@@ -11707,16 +11717,17 @@ static void draw_(CmdRec *r, bool indexed) {
     VkDescriptorSet sets[2] = {vset, fset};
     // (the same sets and offsets as the previous draw - the set cache, stage_set: not bound again)
     uint32_t nd = ndv + ndf;
+    bool sets_known = ss_on && (ss.known & SS_SETS);  // (before ss_need marks it: the bind reason and bind1 below)
     if (ss_need(SS_SETS, ss.layout == pr->layout && ss.sets[0] == vset && ss.sets[1] == fset && ss.ndyn == nd &&
                        !memcmp(ss.dyn, dyn, nd * sizeof dyn[0]))) {
         // (Amaral.14, for the Turnip agent: a bind of the same sets with other dynamic offsets - the draw's constants at
         // another place in the transient ring - costs Turnip as much as new sets: a reserved set copied, every bindless
         // base written again and all 8 sets' descriptor cache dropped. How many of the binds are those)
-        if (ss_on && (ss.known & SS_SETS) && ss.layout == pr->layout && ss.sets[0] == vset && ss.sets[1] == fset)
+        if (sets_known && ss.layout == pr->layout && ss.sets[0] == vset && ss.sets[1] == fset)
             stat_set_binds_offs++, cum_set_offs++;
         {   // (fase1 item 0: the bind's reason, for the [fase1-diag] line)
             int r = BIND_R_FIRST;
-            if (ss_on && (ss.known & SS_SETS)) {
+            if (sets_known) {
                 if (ss.layout != pr->layout) r = BIND_R_LAYOUT;
                 else if (ss.sets[0] != vset || ss.sets[1] != fset) r = BIND_R_SETS;
                 else if (ss.ndyn != nd || ss.ndv != ndv) r = BIND_R_NDYN;
@@ -11728,10 +11739,29 @@ static void draw_(CmdRec *r, bool indexed) {
             }
             stat_bind_reason[r]++;
         }
+        {   // (fase1 item 2) One set only when the other is already bound as it stands - same layout, same set and
+            // same dynamic offsets on that side. Turnip pays a bind like new sets (above), so half the binds of a
+            // draw that only moved one stage's constants may cost half. LARECOMP_BIND_ONE=1, or AB bind1; off
+            // by default until the Odin A/B says it pays. Same layout only: another layout's sets are not these.
+            static int bind_one_env = -2;
+            if (bind_one_env == -2) { const char *e = getenv("LARECOMP_BIND_ONE"); bind_one_env = e ? atoi(e) != 0 : -1; }
+            int ab = AB("bind1");
+            bool one = (ab >= 0 ? ab == 1 : bind_one_env == 1) && sets_known &&
+                       ss.layout == pr->layout && ss.ndyn == nd && ss.ndv == ndv;
+            bool v_same = one && ss.sets[0] == vset && (!ndv || !memcmp(ss.dyn, dyn, ndv * sizeof dyn[0]));
+            bool f_same = one && ss.sets[1] == fset && (!ndf || !memcmp(ss.dyn + ndv, dyn + ndv, ndf * sizeof dyn[0]));
+            if (v_same && !f_same) {
+                vkCmdBindDescriptorSets(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, pr->layout, 1, 1, &sets[1], ndf, dyn + ndv);
+                stat_bind_partial++;
+            } else if (f_same && !v_same) {
+                vkCmdBindDescriptorSets(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, pr->layout, 0, 1, &sets[0], ndv, dyn);
+                stat_bind_partial++;
+            } else
+                vkCmdBindDescriptorSets(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, pr->layout, 0, 2, sets, nd, dyn);
+        }
         ss.layout = pr->layout, ss.sets[0] = vset, ss.sets[1] = fset;
         ss.ndyn = nd, ss.ndv = ndv;
         memcpy(ss.dyn, dyn, nd * sizeof dyn[0]);
-        vkCmdBindDescriptorSets(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, pr->layout, 0, 2, sets, nd, dyn);
         stat_set_binds++, cum_set_binds++;
     }
     if (pr->vi->uses_gmem_store) vc_mark_sbufs(0), note_gmem_store(0);
