@@ -1,0 +1,42 @@
+21:25:39.860 BOTWRecompAndroid 0.7.0-amaral.26 (versionCode 64), AYN Odin2 Portal, Android 13 (API 33)
+21:25:39.860 [android] guest window 0x100000000-0x420000000
+21:25:39.860 [android] the last run ended: user requested (reason 10, status 0) at 2026-12-13 21:25:28, pss 3140 MB, rss 3237 MB: stop com.botwrecomp.android due to from pid 11986
+21:25:39.860 [android] boot count 144, previous session 144, uptime 170593 s; same system boot
+21:25:39.860 [android] ro.boot.bootreason: reboot,userrequested
+21:25:39.860 [android] sys.boot.reason: reboot,userrequested
+21:25:40.404 [paths] data: /storage/emulated/0/Android/data/com.botwrecomp.android/files/v182 (game version 182)
+21:25:40.404 [settings] center_world_map = '0' read
+21:25:40.404 [settings] center_world_map 0 after loading (aspect 1)
+21:25:41.650 [settings] loaded botwrecompandroid.ini
+21:25:41.650 [launcher] banner: thank-you-1-4k-stars.png 1120x630, link https://github.com/mamcjr/BOTWRecompAndroid
+21:25:41.650 [launcher] update available: v0.7.1-beta (this build alpha_0)
+21:25:41.650 [vk] driver setting from the settings: LARECOMP_COMPARE=fbloop
+21:25:41.650 [vk] Turnip LRZ on (settings)
+21:25:41.719 [vk] driver /data/user/0/com.botwrecomp.android/files/drivers/turnip_amaral_27.0.0-devel_v5.9.19.1_lab-lrzslots/libvulkan_freedreno.so: loaded through adrenotools
+21:25:41.757 [vk] driver file /data/user/0/com.botwrecomp.android/files/drivers/turnip_amaral_27.0.0-devel_v5.9.19.1_lab-lrzslots/libvulkan_freedreno.so: sha256 842ffc56faa977908fbd90689bb4f5a463988d1d38a7f9c7a9f5b102efe97570 build-id d44e0d296a5bcd1f0f05510e36e5ef1adf59a15d (8639688 bytes)
+21:25:41.761 [vk] gpu 0: Turnip Adreno (TM) 740 (api 1.4.368)
+21:25:41.761 [vk] using Turnip Adreno (TM) 740 (Vulkan 1.3)
+21:25:41.761 [vk-cap] memory export: fd yes, dma-buf yes, Android hardware buffer yes, placed maps yes, host import no
+21:25:41.761 [vk-cap] gpu Turnip Adreno (TM) 740 vendor 0x5143 device 0x43050a01 api 1.4.368 driver-id 18 name turnip Mesa driver info Mesa 27.0.0-devel (git-8e0f6be875)
+21:25:41.761 [vk-cap] storage16 1 timeline 1 mirror-clamp 1 scalar 1 dynamic-rendering 1 sync2 1 demote 1 terminate 1 maintenance4 1 int64 1 int8 1 storage8 1 uniform-storage8 1 BC 1 ASTC 1 timestamps 1
+21:25:41.761 [vk-cap] storage range 128 MB, storage offset alignment 4, memory types 0:0x7 1:0xf 2:0xb 3:0x11
+21:25:41.761 [vk-cap] maintenance5 on
+21:25:41.761 [vk-cap] dynamic vertex input: on (driver default)
+21:25:41.761 [vk-cap] attachment feedback loop: on (LARECOMP_COMPARE / LARECOMP_AB: in the ON blocks only), a barrier inside the pass before each read
+21:25:41.761 [vk-cap] pipeline cache control: off (off by default)
+21:25:41.768 [fg] presentation times (VK_GOOGLE_display_timing): yes
+21:25:41.768 [fg] frame generation: the device has its features (shaders: ImageQuery Shader StorageImageWriteWithoutFormat VulkanMemoryModel)
+21:25:41.774 [gpufloor] KGSL: Turnip's kernel context 19 (2 descriptors; host DCVS: highest clock only, applied through the beat)
+21:25:41.774 [vk] Vulkan 1.3 device, 14 extensions
+21:25:41.775 [vk] RAM saving off (11265 MB; automatic)
+21:25:41.796 [vk-cache] cache/vk_pipelines-06863063-ab0e4a535e9b39eb-fp0.bin: 20679 KB
+21:25:41.796 [vk] swapchain: surface 1920x1080 transform 0x2, window 1920x1080, present mode 2, images 3-64
+21:25:41.798 [vk] no heap import: shader global memory through CPU copies
+21:25:41.816 [codemods] 0 mods in mods/: 0 patches for main, 0 modules
+21:25:41.817 [launcher] loose game files trimmed to what the runtime opens by path
+21:25:41.859 [vk] GPU progress: a thread of its own waits on a fence per submission
+21:25:41.859 [vk] async: command lists translated on a render thread (1 frame ahead)
+21:25:41.875 [vk] transient ring: memory type 0 (device-local host-visible )
+21:25:41.877 [vk] the window asks for 0 fps content (0)
+21:25:41.952 [pace] display vsync 8.362 ms
+21:25:42.700 [framepace] the screen offers up to 120 Hz: 120 fps offered

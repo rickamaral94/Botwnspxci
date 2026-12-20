@@ -1,0 +1,1367 @@
+21:57:19.806 BOTWRecompAndroid 0.7.0-amaral.26 (versionCode 64), AYN Odin2 Portal, Android 13 (API 33)
+21:57:19.806 [android] guest window 0x100000000-0x420000000
+21:57:19.806 [android] the last run ended: exit self (reason 1, status 0) at 2026-12-13 21:57:19, pss 9 MB, rss 84 MB: null
+21:57:19.806 [android] boot count 144, previous session 144, uptime 172493 s; same system boot
+21:57:19.806 [android] ro.boot.bootreason: reboot,userrequested
+21:57:19.806 [android] sys.boot.reason: reboot,userrequested
+21:57:20.338 [paths] data: /storage/emulated/0/Android/data/com.botwrecomp.android/files/v182 (game version 182)
+21:57:20.338 [settings] center_world_map = '0' read
+21:57:20.338 [settings] center_world_map 0 after loading (aspect 1)
+21:57:20.441 [settings] loaded botwrecompandroid.ini
+21:57:20.441 [launcher] banner: thank-you-1-4k-stars.png 1120x630, link https://github.com/mamcjr/BOTWRecompAndroid
+21:57:20.441 [launcher] update available: v0.7.1-beta (this build alpha_0)
+21:57:20.441 [vk] driver setting from the settings: LARECOMP_COMPARE=firstpart
+21:57:20.441 [vk] Turnip LRZ on (settings)
+21:57:20.500 [vk] driver /data/user/0/com.botwrecomp.android/files/drivers/turnip_amaral_27.0.0-devel_v5.9.19.1/libvulkan_freedreno.so: loaded through adrenotools
+21:57:20.535 [vk] driver file /data/user/0/com.botwrecomp.android/files/drivers/turnip_amaral_27.0.0-devel_v5.9.19.1/libvulkan_freedreno.so: sha256 409218094d6c680d9d4ee706bac21ac77d0b2911a7657e4cf2ee5636dd25c6d7 build-id bf956f6e9604a40d46bfa8762e3ead1a6aea6550 (8639224 bytes)
+21:57:20.539 [vk] gpu 0: Turnip Adreno (TM) 740 (api 1.4.368)
+21:57:20.539 [vk] using Turnip Adreno (TM) 740 (Vulkan 1.3)
+21:57:20.539 [vk-cap] memory export: fd yes, dma-buf yes, Android hardware buffer yes, placed maps yes, host import no
+21:57:20.539 [vk-cap] gpu Turnip Adreno (TM) 740 vendor 0x5143 device 0x43050a01 api 1.4.368 driver-id 18 name turnip Mesa driver info Mesa 27.0.0-devel (git-8e0f6be875)
+21:57:20.539 [vk-cap] storage16 1 timeline 1 mirror-clamp 1 scalar 1 dynamic-rendering 1 sync2 1 demote 1 terminate 1 maintenance4 1 int64 1 int8 1 storage8 1 uniform-storage8 1 BC 1 ASTC 1 timestamps 1
+21:57:20.539 [vk-cap] storage range 128 MB, storage offset alignment 4, memory types 0:0x7 1:0xf 2:0xb 3:0x11
+21:57:20.539 [vk-cap] maintenance5 on
+21:57:20.539 [vk-cap] dynamic vertex input: on (driver default)
+21:57:20.539 [vk-cap] attachment feedback loop: off (LARECOMP_FB_LOOP not set)
+21:57:20.539 [vk-cap] pipeline cache control: off (off by default)
+21:57:20.539 [fg] presentation times (VK_GOOGLE_display_timing): yes
+21:57:20.539 [fg] frame generation: the device has its features (shaders: ImageQuery Shader StorageImageWriteWithoutFormat VulkanMemoryModel)
+21:57:20.545 [gpufloor] KGSL: Turnip's kernel context 25 (2 descriptors; host DCVS: highest clock only, applied through the beat)
+21:57:20.545 [vk] Vulkan 1.3 device, 11 extensions
+21:57:20.545 [vk] RAM saving off (11265 MB; automatic)
+21:57:20.565 [vk-cache] cache/vk_pipelines-06863063-ddaa9ba1196fe565-fp0.bin: 20578 KB
+21:57:20.565 [vk] swapchain: surface 1920x1080 transform 0x2, window 1920x1080, present mode 2, images 3-64
+21:57:20.567 [vk] no heap import: shader global memory through CPU copies
+21:57:20.583 [codemods] 0 mods in mods/: 0 patches for main, 0 modules
+21:57:20.584 [launcher] loose game files trimmed to what the runtime opens by path
+21:57:20.626 [vk] GPU progress: a thread of its own waits on a fence per submission
+21:57:20.626 [vk] async: command lists translated on a render thread (1 frame ahead)
+21:57:20.641 [vk] transient ring: memory type 0 (device-local host-visible )
+21:57:20.643 [vk] the window asks for 0 fps content (0)
+21:57:20.701 [pace] display vsync 8.333 ms
+21:57:26.046 [framepace] the screen offers up to 120 Hz: 120 fps offered
+21:57:32.522 [android] memory pressure level 20: available 2548 MB / 11265 MB, low threshold 216 MB, low 0, process PSS 309 MB
+21:57:35.500 [vk] window surface made again (the app came back from the background)
+21:57:35.500 [vk] swapchain: surface 1920x1080 transform 0x2, window 1920x1080, present mode 2, images 3-64
+21:57:35.529 [gpu-ts] submission 1403 starts 21822.0 ms before the last end: that end left behind
+21:57:40.455 [diag] measurement of 120 s requested: it starts after 5 s of gameplay
+21:57:43.209 [gamelib] /data/data/com.botwrecomp.android/files/v182/botwgame.so (122961 + 40461 functions)
+21:57:43.260 [loader] main build de0b6ac4...: game version 182
+21:57:43.293 loaded main  at 100000000 size 1d38000 syms 488
+21:57:43.308 loaded sdk   at 104000000 size c54000 syms 23039
+21:57:43.415 relocated main  (222402 packed relative, 48 imports bound to host stubs)
+21:57:43.416 relocated sdk   (15007 packed relative, 0 imports bound to host stubs)
+21:57:43.418 main thread: prio 44, stack 0x100000
+21:57:43.418 nn::init::Start at 104110dd0 (init, init, fini)
+21:57:43.419 [kernel] GetInfo used memory -> 0x4000000 (heap 0)
+21:57:43.419 [kernel] GetInfo total memory -> 0xcd500000
+21:57:43.419 init sdk (DT_INIT 104000400, 83 init_array entries)
+21:57:43.419 [sm] GetService lm
+21:57:43.419 [ipc] control 3 on lm (handle 103)
+21:57:43.419 [ipc] control 0 on lm (handle 103)
+21:57:43.419 [sm] GetService apm
+21:57:43.419 [sm] GetService appletOE
+21:57:43.419 [ipc] control 3 on appletOE (handle 105)
+21:57:43.419 [ipc] control 0 on appletOE (handle 105)
+21:57:43.419 [am] ICommonStateGetter cmd 900 (unhandled, ok)
+21:57:43.419 [am] ISelfController cmd 91 (unhandled, ok)
+21:57:43.419 [kernel] CreateThread entry=104148360 arg=104b8e000 stack=30bb53fe0 prio=28 core=3 -> 10a (by 101)
+21:57:43.419 [am] IWindowController cmd 10 (unhandled, ok)
+21:57:43.419 [am] ISelfController cmd 13 (unhandled, ok)
+21:57:43.419 [am] ISelfController cmd 16 (unhandled, ok)
+21:57:43.419 [sm] GetService aoc:u
+21:57:43.419 [sm] GetService ectx:aw
+21:57:43.419 [ipc] no HLE implementation for service 'ectx:aw', using logging stub
+21:57:43.419 [ipc] control 3 on ectx:aw (handle 10c)
+21:57:43.419 [ipc] control 0 on ectx:aw (handle 10c)
+21:57:43.420 [sm] GetService pctl
+21:57:43.420 [ipc] control 3 on pctl (handle 10d)
+21:57:43.420 [ipc] control 0 on pctl (handle 10d)
+21:57:43.420 [sm] GetService pctl:s
+21:57:43.420 [ipc] control 3 on pctl:s (handle 10e)
+21:57:43.420 [ipc] control 0 on pctl:s (handle 10e)
+21:57:43.420 [ipc] close session pctl:s (handle 10e)
+21:57:43.420 [sm] GetService pctl:a
+21:57:43.420 [ipc] control 3 on pctl:a (handle 10e)
+21:57:43.420 [ipc] control 0 on pctl:a (handle 10e)
+21:57:43.420 [ipc] close session pctl:a (handle 10e)
+21:57:43.420 [sm] GetService pctl:r
+21:57:43.420 [ipc] control 3 on pctl:r (handle 10e)
+21:57:43.420 [ipc] control 0 on pctl:r (handle 10e)
+21:57:43.420 [ipc] close session pctl:r (handle 10e)
+21:57:43.420 [pctl] IParentalControlService cmd 1 (ok)
+21:57:43.420 [sm] GetService time:u
+21:57:43.420 [ipc] control 3 on time:u (handle 10e)
+21:57:43.420 [ipc] control 0 on time:u (handle 10e)
+21:57:43.420 [time] shared memory mapped at 1a23fa000
+21:57:43.420 [kernel] SetHeapSize 3120 MB
+21:57:43.423 [motion] accelerometer: icm426xx Accelerometer Non-wakeup
+21:57:43.429 [motion] gyroscope: icm426xx Gyroscope Non-wakeup
+21:57:43.434 [input] gamepad 2: Xbox Wireless Controller (type 1, 1 open)
+21:57:43.434 [input] gamepad 2: 2020:0112, 19 buttons, 8 axes, 0 hats; mapping 0500ea552020000012010000ffff3f00,*,a:b0,b:b1,x:b2,y:b3,back:b4,guide:b5,start:b6,leftstick:b7,rightstick:b8,leftshoulder:b9,rightshoulder:b10,dpup:b11,dpdown:b12,dpleft:b13,dpright:b14,leftx:a0,lefty:a1,rightx:a2,righty:a3,lefttrigger:a4,righttrigger:a5,crc:55ea,platform:Android,
+21:57:43.434 [motion] the screen is turned 90 degrees from its natural orientation
+21:57:43.845 [vk] guest heap 3120 MB is GPU memory (placed at 340000000, memory type 1, flags 0xf, storage range 128 MB); draws reach global memory through windows
+21:57:43.846 init main (DT_INIT 10000e730, 1040 init_array entries)
+21:57:43.849 [lm] cmd 0, in_buf b=0x6d143314d8 addr=104be05f8 size=188 (nx=1, na=1)
+21:57:43.849 [lm] D:/home/Cafe/U-King/trunk/Game/Lib/sead/engine/library/modules/src/basis/nin/seadRawPrintNin.cpp | PrintStringImpl |  | MainThread | 0000002e
+21:57:43.849 
+21:57:43.849 [am] ICommonStateGetter cmd 66 (unhandled, ok)
+21:57:43.849 [am] ISelfController cmd 14 (unhandled, ok)
+21:57:43.849 [am] ISelfController cmd 11 (unhandled, ok)
+21:57:43.849 [am] ISelfController cmd 12 (unhandled, ok)
+21:57:43.849 [am] ISelfController cmd 13 (unhandled, ok)
+21:57:43.849 [am] ISelfController cmd 16 (unhandled, ok)
+21:57:43.849 [sm] GetService fsp-srv
+21:57:43.849 [ipc] control 3 on fsp-srv (handle 111)
+21:57:43.849 [ipc] control 0 on fsp-srv (handle 111)
+21:57:43.849 [ipc] control 2 on fsp-srv (handle 111)
+21:57:43.849 [ipc] control 2 on fsp-srv (handle 112)
+21:57:43.863 [fs] romfs index: 41056 files
+21:57:43.864 [fs] romfs reads: 1 (0 KB)
+21:57:43.864 [fs] romfs reads: 2 (0 KB)
+21:57:43.865 [fs] romfs reads: 4 (36 KB)
+21:57:43.868 [vk] Turnip Adreno (TM) 740, swapchain 1920x1080, 7 images
+21:57:43.868 [nvn] device initialized
+21:57:43.869 [nvn] window origin mode 1
+21:57:43.869 [nvn] sampler pool 0xb400006df4906360: memory 34328b000, 4096 entries of 72 bytes (lr 0)
+21:57:43.869 [nvn] texture pool 0xb400006df4906120: memory 3432ab000, 33068 entries of 32 bytes (lr 0)
+21:57:43.869 [nvn] window with 2 textures
+21:57:43.870 [kernel] CreateThread entry=104148360 arg=3446ca020 stack=33eb94fe0 prio=30 core=-2 -> 118 (by 101)
+21:57:43.870 [kernel] CreateThread entry=104148360 arg=3446dc020 stack=323741fe0 prio=48 core=-2 -> 119 (by 101)
+21:57:43.870 [kernel] CreateThread entry=104148360 arg=3446e9020 stack=304a2dfe0 prio=43 core=-2 -> 11a (by 119)
+21:57:43.870 [sm] GetService hid
+21:57:43.870 [ipc] control 3 on hid (handle 11b)
+21:57:43.880 [input] GetNpadStyleSet id 0
+21:57:43.880 [input] GetNpadState id 0 lr 100d9e4ac
+21:57:43.880 [motion] sensor handles: player 0 style 0x1 -> 1
+21:57:43.880 [motion] sensor 0x3 started
+21:57:43.880 [input] GetNpadStyleSet id 0x1
+21:57:43.880 [input] GetNpadStyleSet id 0x2
+21:57:43.880 [input] GetNpadStyleSet id 0x3
+21:57:43.880 [kernel] CreateThread entry=104148360 arg=3446ec020 stack=31f73cfe0 prio=44 core=-2 -> 11e (by 101)
+21:57:43.880 [pace] the game sets its present interval to 2 (lr 101012a34, x19 342282ee8 [+0x240] 8589934594)
+21:57:43.880 [am] GetDesiredLanguage -> pt-BR
+21:57:43.880 [am] GetDesiredLanguage -> pt-BR
+21:57:43.881 [sm] GetService acc:u0
+21:57:43.881 [ipc] control 3 on acc:u0 (handle 11e)
+21:57:43.881 [ipc] control 0 on acc:u0 (handle 11e)
+21:57:43.881 [acc] acc:u0 cmd 160 (ok)
+21:57:43.882 [kernel] CreateThread entry=104148360 arg=347c2f020 stack=300b20fe0 prio=44 core=-2 -> 11f (by 101)
+21:57:43.882 [kernel] CreateThread entry=104148360 arg=347d30020 stack=3114a6fe0 prio=44 core=-2 -> 120 (by 101)
+21:57:43.883 [kernel] CreateThread entry=104148360 arg=347e31020 stack=332db4fe0 prio=44 core=-2 -> 121 (by 101)
+21:57:43.883 [kernel] CreateThread entry=104148360 arg=34e1ca020 stack=3358f0fe0 prio=45 core=-2 -> 122 (by 101)
+21:57:43.884 [kernel] CreateThread entry=104148360 arg=34e1cc020 stack=301d63fe0 prio=47 core=-2 -> 123 (by 101)
+21:57:43.890 [kernel] CreateThread entry=104148360 arg=3a9089020 stack=31d2c9fe0 prio=47 core=-2 -> 124 (by 101)
+21:57:43.891 [kernel] CreateThread entry=104148360 arg=3a909e020 stack=3048c2fe0 prio=48 core=-2 -> 125 (by 101)
+21:57:43.891 [kernel] CreateThread entry=104148360 arg=3a90b3020 stack=30f619fe0 prio=48 core=-2 -> 126 (by 101)
+21:57:43.891 [kernel] CreateThread entry=104148360 arg=3a90be020 stack=320b26fe0 prio=48 core=-2 -> 127 (by 101)
+21:57:43.892 [kernel] CreateThread entry=104148360 arg=3ca352020 stack=336818fe0 prio=48 core=-2 -> 128 (by 101)
+21:57:43.896 [fs] romfs reads: 8 (2566 KB)
+21:57:43.906 [aoc] ListAddOnContent: 2 of the DLC's packs
+21:57:43.906 [fs] the DLC's data: /storage/emulated/0/Android/data/com.botwrecomp.android/files/dlc/aoc.bin
+21:57:43.911 [fs] the DLC's romfs index: 7094 files
+21:57:43.925 [input] GetNpadState id 0 lr 100d9e4ac
+21:57:43.937 [input] GetNpadState id 0 lr 100d9e4ac
+21:57:43.945 [input] GetNpadState id 0 lr 100d9e4ac
+21:57:43.955 [input] GetNpadState id 0 lr 100d9e4ac
+21:57:43.966 [input] GetNpadState id 0 lr 100d9e4ac
+21:57:44.121 [fs] romfs reads: 16 (205367 KB)
+21:57:45.597 [sm] GetService audren:u
+21:57:45.597 [audren] GetWorkBufferSize -> 0xcb000
+21:57:45.597 [audren] GetWorkBufferSize -> 0xcb000
+21:57:45.597 [audren] GetWorkBufferSize -> 0xcb000
+21:57:45.598 Low latency audio enabled
+21:57:45.627 [audren] renderer 48000 Hz, 240 samples/frame, 96 voices, 2 mixes, 30 mix buffers, 0 splitters (0 destinations), 14 effects
+21:57:45.627 [audren] device 48000 Hz, 960 frames/period; queue target 2160 samples
+21:57:45.627 [audren] mix 0 used 1 vol 1.000 bufs 6 dest 2147483647 splitter -1:
+21:57:45.627 [audren] mix 1 used 1 vol 1.000 bufs 24 dest 0 splitter -1: 0>0=1.000 1>1=1.000 2>2=1.000 3>3=1.000 4>4=1.000 5>5=1.000 6>0=1.000 7>1=1.000 8>2=1.000 9>3=1.000 10>4=1.000 11>5=1.000 12>0=1.000 13>1=1.000 14>2=1.000 15>3=1.000 16>4=1.000 17>5=1.000 18>0=1.000 19>1=1.000 20>2=1.000 21>3=1.000 22>4=1.000 23>5=1.000
+21:57:45.627 [audren] revision REV?, update in: 3f564552 10 31c0 9300 2a00 a80 1280 140 10 0 0 0 0 0 0 10d60
+21:57:45.627 [audren] update out: 3f564552 b0 18e0 600 0 7e0 0 20 10 0 10 0 0 0 0 27f0 (out buffer 10224 bytes)
+21:57:45.627 [kernel] CreateThread entry=104148360 arg=101c59230 stack=31e64bfe0 prio=31 core=1 -> 12a (by 101)
+21:57:45.627 [kernel] CreateThread entry=104148360 arg=101c57a00 stack=31cb9efe0 prio=32 core=1 -> 12e (by 101)
+21:57:45.694 [ipc] control 3 on IAudioDevice (handle 12f)
+21:57:45.694 [ipc] close session IAudioDevice (handle 12f)
+21:57:45.694 [audren] IAudioRenderer cmd 12 (ok)
+21:57:45.694 [ipc] control 3 on IAudioDevice (handle 12f)
+21:57:45.694 [ipc] close session IAudioDevice (handle 12f)
+21:57:45.694 [ipc] control 3 on IAudioDevice (handle 12f)
+21:57:45.694 [ipc] close session IAudioDevice (handle 12f)
+21:57:45.694 [ipc] control 3 on IAudioDevice (handle 12f)
+21:57:45.694 [ipc] close session IAudioDevice (handle 12f)
+21:57:45.704 [kernel] CreateThread entry=104148360 arg=3ddc9c000 stack=30d4a1fe0 prio=46 core=-2 -> 12f (by 101)
+21:57:45.743 [ipc] close session IAudioDevice (handle 130)
+21:57:45.743 [ipc] close session IAudioDevice (handle 130)
+21:57:45.777 [kernel] CreateThread entry=104148360 arg=3de1f2000 stack=3247effe0 prio=36 core=-2 -> 130 (by 101)
+21:57:46.059 [kernel] CreateThread entry=104148360 arg=3dfa63020 stack=324a73fe0 prio=47 core=-2 -> 133 (by 101)
+21:57:46.060 [kernel] CreateThread entry=104148360 arg=3dfaf28f8 stack=330e3efe0 prio=44 core=-2 -> 134 (by 101)
+21:57:46.061 [kernel] CreateThread entry=104148360 arg=3dfaf2b20 stack=335221fe0 prio=44 core=-2 -> 135 (by 101)
+21:57:46.061 [kernel] CreateThread entry=104148360 arg=3dfaf2d48 stack=32fc76fe0 prio=44 core=-2 -> 136 (by 101)
+21:57:46.062 [sm] GetService nfp:user
+21:57:46.062 [kernel] CreateThread entry=104148360 arg=3dfaf4bf8 stack=300191fe0 prio=44 core=-2 -> 138 (by 101)
+21:57:46.062 [kernel] CreateThread entry=104148360 arg=3dfaf4e20 stack=337989fe0 prio=44 core=-2 -> 139 (by 101)
+21:57:46.062 [kernel] CreateThread entry=104148360 arg=3dfaf5048 stack=3134d8fe0 prio=44 core=-2 -> 13a (by 101)
+21:57:46.065 [ipc] control 3 on nfp:user (handle 137)
+21:57:46.065 [ipc] control 0 on nfp:user (handle 137)
+21:57:46.065 [kernel] CreateThread entry=104148360 arg=3dfbc2000 stack=30c067fe0 prio=48 core=-2 -> 13b (by 101)
+21:57:46.066 [kernel] CreateThread entry=104148360 arg=3dfd4c000 stack=338e63fe0 prio=48 core=-2 -> 13c (by 101)
+21:57:46.067 [kernel] CreateThread entry=104148360 arg=3dfe7e000 stack=304f12fe0 prio=48 core=-2 -> 13d (by 101)
+21:57:46.068 [kernel] CreateThread entry=104148360 arg=3dffb0000 stack=30c79efe0 prio=48 core=-2 -> 13e (by 101)
+21:57:46.068 [kernel] CreateThread entry=104148360 arg=3e00ce020 stack=324c91fe0 prio=46 core=-2 -> 13f (by 101)
+21:57:46.068 [ipc] control 2 on nfp:user (handle 137)
+21:57:46.069 [ipc] control 2 on nfp:user (handle 140)
+21:57:46.069 [ipc] control 2 on nfp:user (handle 141)
+21:57:46.069 [nfp] IUser cmd 0 (device state 0)
+21:57:46.071 [fs] mounted host directory save/save_0
+21:57:46.419 [nfp] IUser cmd 2 (device state 0)
+21:57:46.419 [nfp] IUser cmd 21 (device state 0)
+21:57:46.419 [nfp] IUser cmd 17 (device state 0)
+21:57:46.419 [nfp] IUser cmd 18 (device state 0)
+21:57:46.581 [kernel] CreateThread entry=104148360 arg=3e7002020 stack=33b265fe0 prio=45 core=-2 -> 147 (by 101)
+21:57:46.581 [kernel] CreateThread entry=104148360 arg=3e7024020 stack=33fd5bfe0 prio=45 core=-2 -> 148 (by 101)
+21:57:46.583 [kernel] CreateThread entry=104148360 arg=3e71e7020 stack=339a88fe0 prio=48 core=-2 -> 149 (by 101)
+21:57:46.583 [kernel] CreateThread entry=104148360 arg=3e72e8020 stack=31363ffe0 prio=48 core=-2 -> 14a (by 101)
+21:57:46.584 [kernel] CreateThread entry=104148360 arg=3e73e9020 stack=304c00fe0 prio=48 core=-2 -> 14b (by 101)
+21:57:46.586 [am] ICommonStateGetter cmd 66 (unhandled, ok)
+21:57:46.595 [fs] IFileSystem cmd 7 save/save_0/exhibition: result 0x202
+21:57:46.599 [kernel] GetInfo used memory -> 0xc7000000 (heap 0xc3000000)
+21:57:46.599 [kernel] GetInfo total memory -> 0xcd500000
+21:57:46.612 [kernel] CreateThread entry=104148360 arg=3e752c020 stack=32afc2fe0 prio=45 core=-2 -> 149 (by 101)
+21:57:46.613 [time] StandardUserSystemClock::GetCurrentTime (host clock)
+21:57:46.618 [kernel] CreateThread entry=104148360 arg=3e996e020 stack=330410fe0 prio=48 core=-2 -> 14c (by 101)
+21:57:46.674 [fs] IFileSystem cmd 8 save/save_0/6/caption.sav: result 0x202
+21:57:46.681 [fs] IFileSystem cmd 8 save/save_0/7/caption.sav: result 0x202
+21:57:46.827 [cheatvm] no cheats folder (/storage/emulated/0/Android/data/com.botwrecomp.android/files/v182/cheats): looks for de0b6ac4efc1dda7.txt there
+21:57:46.827 [am] ICommonStateGetter cmd 66 (unhandled, ok)
+21:57:46.827 [pace] presenting thread t82
+21:57:46.827 [pace] settings changed: fresh fixed pacing history
+21:57:46.827 [gpufloor] mode off, floor off (frame 1)
+21:57:46.830 [am] ICommonStateGetter cmd 54 (unhandled, ok)
+21:57:46.830 [am] IApplicationFunctions cmd 67 (unhandled, ok)
+21:57:46.831 [kernel] CreateThread entry=104148360 arg=3e71e7020 stack=31afb3fe0 prio=48 core=-2 -> 14d (by 101)
+21:57:46.838 [vk] pipeline prewarming: loaded 92 recorded pipelines
+21:57:46.838 [compute-warm] on (LARECOMP_CS_WARM)
+21:57:46.838 [nvn] ReportCounter type 16
+21:57:46.838 [nvn] ReportCounter type 0
+21:57:46.839 [vk] render targets: without mutable formats, their sRGB twin in a format list (UBWC kept) (automatic: Turnip on Adreno 7xx)
+21:57:46.849 [pipe-warm] list: 1749 pipelines (1749 from this phone, 0 from the APK's seed)
+21:57:46.914 [vk] constant buffers read in place: off
+21:57:46.914 [guest-copy] range reuse off
+21:57:46.916 [vk] no page write tracking (-1, page 4096)
+21:57:46.916 [vk] vertex cache off: no page write tracking
+21:57:46.916 [widescreen] frame 0: window 1920 x 1080
+21:57:46.917 [vk] the window asks for 60 fps content (0)
+21:57:46.917 [vk] frame rate asked for the frame generation: 60 Hz
+21:57:46.917 [fg] the screen refreshes at 119.5 Hz
+21:57:46.917 [gpu-ts] submission 2320 starts 8488.7 ms before the last end: that end left behind
+21:57:46.918 [am] ICommonStateGetter cmd 66 (unhandled, ok)
+21:57:46.919 [fg] framegen ready (LSFG 3.1P, performance, 2x, flow scale 0.50)
+21:57:47.250 [fg] context 1920x1080
+21:57:47.252 [post] 1920x1080 fxaa -> 1920x1080
+21:57:47.299 [perf] 3 CPU clusters, temperature from /sys/class/thermal/thermal_zone31/temp, GPU clock from /sys/class/kgsl/kgsl-3d0/gpuclk
+21:57:47.304 [android] performance hints with the GPU's time: no (API < 35)
+21:57:47.304 [android] GPU clock: readable
+21:57:47.304 [android] GPU clock now 615 MHz, cap 680 MHz
+21:57:47.305 [nfp] IUser cmd 1 (device state 0)
+21:57:47.306 [ipc] close session nfp:user (handle 142)
+21:57:47.306 [ipc] close session nfp:user (handle 141)
+21:57:47.306 [ipc] close session nfp:user (handle 140)
+21:57:47.306 [ipc] close session nfp:user (handle 137)
+21:57:47.307 [sm] GetService nfp:user
+21:57:47.307 [ipc] control 3 on nfp:user (handle 137)
+21:57:47.307 [ipc] control 0 on nfp:user (handle 137)
+21:57:47.307 [ipc] control 2 on nfp:user (handle 137)
+21:57:47.307 [ipc] control 2 on nfp:user (handle 140)
+21:57:47.307 [ipc] control 2 on nfp:user (handle 141)
+21:57:47.307 [nfp] IUser cmd 0 (device state 0)
+21:57:47.315 [android] performance hint single session (2 threads): on
+21:57:47.316 [android] performance hint session: 2 threads (the presenting and render threads + 0 of the game's busiest)
+21:57:47.316 [pace] frame rate set to 60 fps
+21:57:47.328 [audren] effect type 2 used: slot 0 mix 1 enabled 1
+21:57:47.348 [audren] auxiliary buffer: 6 channels, ring of 7200 samples, send 3ddcb3000 return 3ddcba100
+21:57:47.543 [pace] display vsync 16.667 ms
+21:57:47.657 [nfp] IUser cmd 2 (device state 0)
+21:57:47.657 [nfp] IUser cmd 21 (device state 0)
+21:57:47.657 [nfp] IUser cmd 17 (device state 0)
+21:57:47.657 [nfp] IUser cmd 18 (device state 0)
+21:57:47.944 [fg] the screen refreshes at 60.0 Hz
+21:57:48.357 [nfp] IUser cmd 1 (device state 0)
+21:57:48.357 [ipc] close session nfp:user (handle 142)
+21:57:48.357 [ipc] close session nfp:user (handle 141)
+21:57:48.357 [ipc] close session nfp:user (handle 140)
+21:57:48.357 [ipc] close session nfp:user (handle 137)
+21:57:48.357 [sm] GetService nfp:user
+21:57:48.357 [ipc] control 3 on nfp:user (handle 137)
+21:57:48.357 [ipc] control 0 on nfp:user (handle 137)
+21:57:48.357 [ipc] control 2 on nfp:user (handle 137)
+21:57:48.357 [ipc] control 2 on nfp:user (handle 140)
+21:57:48.357 [ipc] control 2 on nfp:user (handle 141)
+21:57:48.357 [nfp] IUser cmd 0 (device state 0)
+21:57:48.458 [nfp] IUser cmd 2 (device state 0)
+21:57:48.458 [nfp] IUser cmd 21 (device state 0)
+21:57:48.458 [nfp] IUser cmd 17 (device state 0)
+21:57:48.458 [nfp] IUser cmd 18 (device state 0)
+21:57:48.952 [am] ICommonStateGetter cmd 66 (unhandled, ok)
+21:57:49.322 [vk] command counts: 0:63 3:505 4:2827 5:502 6:502 7:348 9:348 10:505 11:505 12:447 13:10692 15:505 17:63 18:63 19:651 20:1175 21:1175 22:1175 23:502 28:348 33:182 35:52 38:505 48:615 51:501 54:315 60:348
+21:57:49.322 [guest-copy-diag] mode=0 copied=0.14MB reused=0.16MB grow_saved=0.00MB tail_appends=0; vertex binds direct=505 copied=0; same renderer interval
+21:57:49.322 [pipeline-wait-diag] waits=7 wait_ms=1.692
+21:57:49.322 [vk] t=28.9 frame 63 30.7 fps max 70ms level - (505 draws, 0 skipped, 543 passes, 0 dispatches (0 chained), 2573 flushes, wait 7ms, compile 610 (waited 2ms), fbcopy 0 (read 0, breaks 0), upload 17.6MB, binds 503 pipe 505 sets (1 only offsets), gpu mem 416MB, 18 textures)
+21:57:50.605 [motion] phone gyroscope at rest: bias 0.0029 0.0051 -0.0086 rad/s taken off
+21:57:50.693 [time] StandardUserSystemClock::GetCurrentTime (host clock)
+21:57:50.693 [kernel] CreateThread entry=104148360 arg=3e71e7020 stack=3261d3fe0 prio=48 core=-2 -> 14d (by 101)
+21:57:50.800 [vk] pipeline prewarm (running): 92 recorded (0 of them from menus and loading screens), queued 0 on the loading screens + 1 on the lane; made 0 by the workers in 0 ms + 1 on the lane in 0 ms; 0 memory stops; 0 list saves
+21:57:51.330 [vk] command counts: 0:123 3:4118 4:13676 5:3335 6:3335 7:1572 9:1572 10:4118 11:4118 12:3279 13:30470 14:336 15:4118 17:123 18:123 19:3387 20:4271 21:4271 22:4271 23:3335 28:1572 33:488 35:676 38:4118 48:4317 51:2871 54:615 60:1572
+21:57:51.330 [guest-copy-diag] mode=0 copied=2.39MB reused=20.76MB grow_saved=0.00MB tail_appends=0; vertex binds direct=3613 copied=0; same renderer interval
+21:57:51.330 [pipeline-wait-diag] waits=0 wait_ms=0.000
+21:57:51.330 [vk] t=30.9 frame 123 29.9 fps max 39ms level - (3613 draws, 0 skipped, 3120 passes, 0 dispatches (0 chained), 120 flushes, wait 0ms, compile 255 (waited 0ms), fbcopy 0 (read 0, breaks 0), upload 4.3MB, binds 3216 pipe 3613 sets (180 only offsets), gpu mem 416MB, 45 textures)
+21:57:52.067 [kernel] CreateThread entry=104148360 arg=3e805d020 stack=30eea1fe0 prio=48 core=-2 -> 152 (by 149)
+21:57:52.450 [pace] the grid starts again -2.18 ms from the vsync's half
+21:57:53.280 [gpu-ts] submission 2756 starts 5107.9 ms before the last end: that end left behind
+21:57:53.281 [pace] the grid starts again +0.81 ms from the vsync's half
+21:57:53.350 [vk] command counts: 0:158 3:7555 4:24883 5:6317 6:6317 7:2832 9:2832 10:7555 11:7555 12:6111 13:47214 14:896 15:7555 17:158 18:158 19:5802 20:6896 21:6896 22:6896 23:6317 28:2832 33:803 35:1446 38:7555 48:7432 51:4936 54:790 60:2832
+21:57:53.351 [guest-copy-diag] mode=0 copied=3.22MB reused=33.69MB grow_saved=0.00MB tail_appends=0; vertex binds direct=3437 copied=0; same renderer interval
+21:57:53.351 [pipeline-wait-diag] waits=0 wait_ms=0.000
+21:57:53.351 [vk] t=32.9 frame 158 17.3 fps max 831ms level - (3437 draws, 0 skipped, 3045 passes, 0 dispatches (0 chained), 70 flushes, wait 3ms, compile 123 (waited 0ms), fbcopy 0 (read 0, breaks 0), upload 4.3MB, binds 3107 pipe 3437 sets (110 only offsets), gpu mem 416MB, 47 textures)
+21:57:53.685 [compute-warm] 24 made ahead, 0 already there, 0 failed, 0 memory changed or aborted, 408 ms on the lane (24 noted)
+21:57:54.159 [vk] 3D target 8x8x8 level 0: a slice as 2D
+21:57:54.159 [vk] 3D target 8x8x8 level 0: a slice as 2D
+21:57:54.159 [vk] 3D target 8x8x8 level 0: a slice as 2D
+21:57:54.159 [vk] 3D target 8x8x8 level 0: a slice as 2D
+21:57:54.192 [widescreen] a message box in the middle (y 0)
+21:57:54.193 [vk] target written from the CPU before its pass loads it (#1): 85x20 fmt 0x1 at 3d3211c00
+21:57:55.359 [guest-copy-diag] mode=0 copied=8.72MB reused=104.66MB grow_saved=0.00MB tail_appends=0; vertex binds direct=11768 copied=0; same renderer interval
+21:57:55.359 [pipeline-wait-diag] waits=6 wait_ms=0.382
+21:57:55.361 [vk] t=34.9 frame 218 29.9 fps max 36ms level - (11768 draws, 0 skipped, 5277 passes, 0 dispatches (0 chained), 120 flushes, wait 0ms, compile 25 (waited 0ms), fbcopy 0 (read 0, breaks 0), upload 13.1MB, binds 7635 pipe 11768 sets (2970 only offsets), gpu mem 544MB, 75 textures)
+21:57:57.366 [guest-copy-diag] mode=0 copied=9.74MB reused=119.24MB grow_saved=0.00MB tail_appends=0; vertex binds direct=13755 copied=0; same renderer interval
+21:57:57.366 [pipeline-wait-diag] waits=0 wait_ms=0.000
+21:57:57.366 [pipe-warm] 10 s in play: new 1 programs, 2 pipelines; skipped draws: shader 0, pipeline 0; waits 1; set -> first draw p50 81 ms p95 81 ms (1, 0 never seen set); warm-up on: list 1750, programs 345, pipelines made 631, used 36, pending 0, 111.4 ms; upstream prewarm on, 0 queue drops
+21:57:57.366 [pipe-kind] 10 s in play: 2 pipelines - new shaders 2, FS seen + new VS 0, VS seen + new FS 0, both seen 0, state only 0
+21:57:57.366 [alias] 10 s: 0 draws into a level / layer other than 0 sampling a view that covers it (0 since the start)
+21:57:57.366 [vk] t=36.9 frame 278 29.9 fps max 35ms level - (13755 draws, 0 skipped, 5220 passes, 0 dispatches (0 chained), 120 flushes, wait 0ms, compile 0 (waited 0ms), fbcopy 0 (read 0, breaks 0), upload 13.6MB, binds 8115 pipe 13755 sets (4120 only offsets), gpu mem 544MB, 75 textures)
+21:57:57.836 [vk] target written from the CPU before its pass loads it (#2): 120x23 fmt 0x1 at 3d3146c00
+21:57:59.373 [guest-copy-diag] mode=0 copied=7.56MB reused=80.78MB grow_saved=0.00MB tail_appends=0; vertex binds direct=9658 copied=0; same renderer interval
+21:57:59.373 [pipeline-wait-diag] waits=0 wait_ms=0.000
+21:57:59.373 [vk] t=38.9 frame 338 29.9 fps max 36ms level - (9658 draws, 0 skipped, 5234 passes, 0 dispatches (0 chained), 120 flushes, wait 0ms, compile 0 (waited 0ms), fbcopy 0 (read 0, breaks 0), upload 10.2MB, binds 6623 pipe 9658 sets (2431 only offsets), gpu mem 544MB, 84 textures)
+21:57:59.418 [save] the game reads save/save_0/4/game_data.sav, 1027248 bytes (load 1)
+21:57:59.437 [am] ICommonStateGetter cmd 66 (unhandled, ok)
+21:58:00.276 [sm] GetService prepo:u
+21:58:00.276 [ipc] no HLE implementation for service 'prepo:u', using logging stub
+21:58:00.276 [ipc] control 3 on prepo:u (handle 153)
+21:58:00.276 [ipc] control 0 on prepo:u (handle 153)
+21:58:00.276 [ipc] STUB prepo:u cmd 10105 (in 40 bytes, x1 a1 b0 c0) -> ok
+21:58:00.378 [vk] target written from the CPU before its pass loads it (#3): 85x20 fmt 0x1 at 3d3144800
+21:58:00.795 [vk] target written from the CPU before its pass loads it (#4): 1x1 fmt 0x25 at 3e7e77e00
+21:58:00.797 [fs] romfs reads: 32 (208390 KB)
+21:58:00.831 [nvn] device info 57 -> 128
+21:58:00.831 [vk] target written from the CPU before its pass loads it (#5): 1x1 fmt 0x2e at 3e7639e00
+21:58:00.831 [alias] frame 379: a draw into level 1 layer 0 of 32x32 samples a view covering it (fs c289186648915f30)
+21:58:00.832 [vk] 32x32x32 (nvn 0x1) first drawn into at a level past 0: its CPU contents uploaded first
+21:58:00.832 [alias] frame 379: a draw into level 2 layer 0 of 32x32 samples a view covering it (fs c289186648915f30)
+21:58:00.832 [alias] frame 379: a draw into level 3 layer 0 of 32x32 samples a view covering it (fs c289186648915f30)
+21:58:00.832 [alias] frame 379: a draw into level 4 layer 0 of 32x32 samples a view covering it (fs c289186648915f30)
+21:58:00.832 [alias] frame 379: a draw into level 5 layer 0 of 32x32 samples a view covering it (fs c289186648915f30)
+21:58:00.832 [vk] depth16: D16_UNORM (automatic)
+21:58:00.832 [vk] target written from the CPU before its pass loads it (#6): 192x192 fmt 0x6 at 3dc299000
+21:58:00.835 [vk] target written from the CPU before its pass loads it (#7): 1x1 fmt 0x2e at 3dbf49a00
+21:58:00.835 [vk] target written from the CPU before its pass loads it (#8): 1x1 fmt 0x2e at 3dbf49c00
+21:58:00.843 [vk] target written from the CPU before its pass loads it (#9): 192x192 fmt 0x6 at 3dc2b9000
+21:58:00.867 [alias] frame 382: a draw into level 1 layer 0 of 1024x1024 samples a view covering it (fs 4b6e3d8304127104)
+21:58:00.867 [alias] frame 382: a draw into level 1 layer 0 of 1024x1024 samples a view covering it (fs 4b6e3d8304127104)
+21:58:00.867 [alias] frame 382: a draw into level 1 layer 0 of 1024x1024 samples a view covering it (fs 4b6e3d8304127104)
+21:58:00.867 [alias] frame 382: a draw into level 1 layer 0 of 1024x1024 samples a view covering it (fs 4b6e3d8304127104)
+21:58:00.867 [alias] frame 382: a draw into level 1 layer 0 of 1024x1024 samples a view covering it (fs 4b6e3d8304127104)
+21:58:00.889 [vk] target written from the CPU before its pass loads it (#10): 128x128 fmt 0x25 at 36558e000
+21:58:00.889 [vk] target written from the CPU before its pass loads it (#11): 128x128 fmt 0x25 at 36559e000
+21:58:00.889 [vk] target written from the CPU before its pass loads it (#12): 128x128 fmt 0x25 at 3655ae000
+21:58:00.889 [vk] target written from the CPU before its pass loads it (#13): 128x128 fmt 0x25 at 3655be000
+21:58:00.889 [vk] target written from the CPU before its pass loads it (#14): 128x128 fmt 0x25 at 3655ce000
+21:58:00.889 [vk] target written from the CPU before its pass loads it (#15): 128x128 fmt 0x25 at 3655de000
+21:58:00.889 [vk] target written from the CPU before its pass loads it (#16): 128x128 fmt 0x25 at 3655ee000
+21:58:00.890 [vk] target written from the CPU before its pass loads it (#32): 256x256 fmt 0x6 at 3654f3000
+21:58:01.060 [fs] romfs reads: 64 (214365 KB)
+21:58:01.381 [guest-copy-diag] mode=0 copied=5.38MB reused=27.65MB grow_saved=0.00MB tail_appends=0; vertex binds direct=6687 copied=0; same renderer interval
+21:58:01.381 [pipeline-wait-diag] waits=32 wait_ms=6.137
+21:58:01.381 [vk] t=40.9 frame 398 29.9 fps max 96ms level - (6687 draws, 0 skipped, 2807 passes, 0 dispatches (0 chained), 223 flushes, wait 8ms, compile 192 (waited 6ms), fbcopy 0 (read 0, breaks 0), upload 96.8MB, binds 3490 pipe 6646 sets (4089 only offsets), gpu mem 544MB, 245 textures)
+21:58:01.524 [fs] romfs reads: 128 (225093 KB)
+21:58:02.102 [fs] romfs reads: 256 (239455 KB)
+21:58:02.803 [kernel] CreateThread entry=104148360 arg=400764020 stack=309e73fe0 prio=48 core=-2 -> 154 (by 149)
+21:58:02.813 [kernel] CreateThread entry=104148360 arg=401569020 stack=30e4b5fe0 prio=48 core=-2 -> 155 (by 149)
+21:58:02.887 [pace] the grid starts again -5.68 ms from the vsync's half
+21:58:02.914 [kernel] CreateThread entry=104148360 arg=4020f5020 stack=339599fe0 prio=48 core=-2 -> 156 (by 149)
+21:58:02.916 [kernel] CreateThread entry=104148360 arg=402125020 stack=30a3f0fe0 prio=49 core=-2 -> 157 (by 149)
+21:58:02.977 [fs] romfs reads: 512 (253247 KB)
+21:58:03.355 [compute-warm] 25 made ahead, 0 already there, 0 failed, 0 memory changed or aborted, 419 ms on the lane (25 noted)
+21:58:03.388 [guest-copy-diag] mode=0 copied=11.19MB reused=20.67MB grow_saved=0.00MB tail_appends=0; vertex binds direct=5979 copied=0; same renderer interval
+21:58:03.388 [pipeline-wait-diag] waits=4 wait_ms=1.817
+21:58:03.388 [vk] t=42.9 frame 457 29.4 fps max 73ms level - (5979 draws, 0 skipped, 2190 passes, 0 dispatches (0 chained), 297 flushes, wait 3ms, compile 151 (waited 2ms), fbcopy 0 (read 0, breaks 0), upload 35.6MB, binds 2960 pipe 5919 sets (4100 only offsets), gpu mem 544MB, 550 textures)
+21:58:04.168 [fs] romfs reads: 1024 (323869 KB)
+21:58:05.293 [diag] recording 120 s from here (the compared feature alternating every 10 s)
+21:58:05.394 [guest-copy-diag] mode=0 copied=5.02MB reused=19.29MB grow_saved=0.00MB tail_appends=0; vertex binds direct=3074 copied=0; same renderer interval
+21:58:05.394 [pipeline-wait-diag] waits=0 wait_ms=0.000
+21:58:05.394 [vk] t=45.0 frame 517 29.9 fps max 45ms level - (3074 draws, 0 skipped, 1738 passes, 0 dispatches (0 chained), 299 flushes, wait 0ms, compile 793 (waited 0ms), fbcopy 0 (read 0, breaks 0), upload 6.2MB, binds 2479 pipe 3074 sets (1646 only offsets), gpu mem 544MB, 550 textures)
+21:58:06.328 [fg] 2 s: 60 real, 60 generated, 0 dropped; framegen GPU 2.10 ms a frame; output period 16.7 ms; HUD mask on 60 real frames
+21:58:07.299 [diag] t+2s: real 29.9/s shown 59.9/s screen p50 16.7 p95 16.7 p99 16.7 ms | per real frame GPU 3.49 ms, CPU main 2.47 render 2.42 ms | GPU 615 MHz, CPU 2016/2803/3187 MHz, SoC 50 C
+21:58:07.394 [guest-copy-diag] mode=0 copied=4.98MB reused=19.25MB grow_saved=0.00MB tail_appends=0; vertex binds direct=2920 copied=0; same renderer interval
+21:58:07.395 [pipeline-wait-diag] waits=0 wait_ms=0.000
+21:58:07.395 [pipe-warm] 10 s in play: new 3 programs, 33 pipelines; skipped draws: shader 0, pipeline 0; waits 3; set -> first draw p50 12 ms p95 12 ms (2, 1 never seen set); warm-up on: list 1750, programs 883, pipelines made 1658, used 48, pending 0, 241.9 ms; upstream prewarm on, 0 queue drops
+21:58:07.395 [pipe-kind] 10 s in play: 33 pipelines - new shaders 20, FS seen + new VS 0, VS seen + new FS 8, both seen 0, state only 5
+21:58:07.395 [lrz] 10 s: 36 passes with depth, 36 begun with LRZ valid (predicted, Turnip's rules); made invalid by: always 0, fs depth 0, fs store 0 (of those without a depth write 0), direction 0, small clear 0, our clear draws 0
+21:58:07.395 [alias] 10 s: 227 draws into a level / layer other than 0 sampling a view that covers it (227 since the start)
+21:58:07.395 [vk] t=47.0 frame 577 30.0 fps max 40ms level - (2920 draws, 0 skipped, 1588 passes, 0 dispatches (0 chained), 300 flushes, wait 0ms, compile 517 (waited 0ms), fbcopy 0 (read 0, breaks 0), upload 6.1MB, binds 2320 pipe 2920 sets (1519 only offsets), gpu mem 544MB, 550 textures)
+21:58:07.991 [am] ICommonStateGetter cmd 66 (unhandled, ok)
+21:58:08.098 [vk] targets a draw writes, sampled by it: in place (settings)
+21:58:08.125 [vk] frame 596: a draw into 1600x900 with depth skipped (shader still building)
+21:58:08.125 [vk] frame 596: a draw into 800x450 with depth skipped (pipeline still building)
+21:58:08.125 [vk] frame 596: a draw into 800x450 with depth skipped (pipeline still building)
+21:58:08.140 [vk] frame 596: a draw into 800x450 with depth skipped (pipeline still building)
+21:58:08.140 [vk] frame 596: a draw into 800x450 with depth skipped (pipeline still building)
+21:58:08.140 [vk] frame 596: a draw into 800x450 with depth skipped (pipeline still building)
+21:58:08.141 [vk] frame 596: a draw into 1600x900 with depth skipped (pipeline still building)
+21:58:08.142 [vk] frame 596: a draw into 800x450 with depth skipped (pipeline still building)
+21:58:08.142 [vk] frame 596: a draw into 1600x900 with depth skipped (pipeline still building)
+21:58:08.142 [vk] frame 596: a draw into 1600x900 with depth skipped (pipeline still building)
+21:58:08.142 [vk] frame 596: a draw into 1600x900 with depth skipped (pipeline still building)
+21:58:08.143 [vk] target written from the CPU before its pass loads it (#64): 6x6 fmt 0x29 at 3cd594a00
+21:58:08.143 [vk] frame 596: a draw into 1600x900 with depth skipped (pipeline still building)
+21:58:08.144 [post] scene 1600x900 -> sgsr1 1920x1080 (format 64)
+21:58:08.145 [vk] pipeline prewarming: 6 queued while loading (92 recorded)
+21:58:08.146 [gdt] rune -1, runes 0xff
+21:58:08.215 [vk] frame 597: a draw into 1600x900 with depth skipped (pipeline still building)
+21:58:08.291 [vk] frame 600: a draw into 1600x900 with depth skipped (pipeline still building)
+21:58:08.291 [vk] frame 600: a draw into 1600x900 with depth skipped (pipeline still building)
+21:58:08.291 [nvn] ReportCounter type 1
+21:58:08.362 [fg] 2 s: 57 real, 57 generated, 0 dropped; framegen GPU 2.12 ms a frame; output period 16.7 ms; HUD mask on 57 real frames
+21:58:08.365 [vk] pipeline prewarming: 1/8 ready at first draw (93 recorded)
+21:58:09.157 [synclag] on at frame 627 (the world back since frame 597)
+21:58:09.328 [diag] t+4s: real 28.5/s shown 56.7/s screen p50 16.7 p95 16.7 p99 50.2 ms | per real frame GPU 13.96 ms, CPU main 8.82 render 11.82 ms | GPU 615 MHz, CPU 2016/2803/3187 MHz, SoC 49 C
+21:58:09.394 [guest-copy-diag] mode=0 copied=555.06MB reused=226.88MB grow_saved=0.00MB tail_appends=0; vertex binds direct=188446 copied=0; same renderer interval
+21:58:09.395 [pipeline-wait-diag] waits=40 wait_ms=5.803
+21:58:09.395 [vk] t=49.0 frame 634 28.5 fps max 83ms level - (113426 draws, 111 skipped, 7409 passes, 804 dispatches (213 chained), 465 flushes, wait 103ms, compile 296 (waited 6ms), fbcopy 0 (read 19073, breaks 152), upload 633.3MB, binds 16507 pipe 102996 sets (77336 only offsets), gpu mem 800MB, 1002 textures)
+21:58:10.394 [fg] 2 s: 62 real, 62 generated, 0 dropped; framegen GPU 2.05 ms a frame; output period 16.7 ms; HUD mask on 62 real frames
+21:58:11.328 [diag] t+6s: real 30.0/s shown 60.5/s screen p50 16.7 p95 16.7 p99 16.7 ms | per real frame GPU 21.03 ms, CPU main 11.01 render 12.33 ms | GPU 615 MHz, CPU 2016/2803/3187 MHz, SoC 49 C
+21:58:11.395 [guest-copy-diag] mode=0 copied=879.33MB reused=320.33MB grow_saved=0.00MB tail_appends=0; vertex binds direct=280785 copied=0; same renderer interval
+21:58:11.395 [pipeline-wait-diag] waits=0 wait_ms=0.000
+21:58:11.395 [vk] t=51.0 frame 694 30.0 fps max 36ms level - (166599 draws, 0 skipped, 9735 passes, 1380 dispatches (360 chained), 545 flushes, wait 1ms, compile 25 (waited 0ms), fbcopy 0 (read 30000, breaks 240), upload 884.1MB, binds 23495 pipe 150887 sets (113656 only offsets), gpu mem 800MB, 1002 textures)
+21:58:12.400 [fg] 2 s: 60 real, 60 generated, 0 dropped; framegen GPU 2.14 ms a frame; output period 16.7 ms; HUD mask on 60 real frames
+21:58:12.560 [vk] first part: submitted after 279 draws (LARECOMP_VK_FIRST_PART=150)
+21:58:12.592 [time] StandardUserSystemClock::GetCurrentTime (host clock)
+21:58:13.358 [diag] t+8s: real 30.0/s shown 47.8/s screen p50 16.7 p95 33.5 p99 50.2 ms | per real frame GPU 38.72 ms, CPU main 21.06 render 23.66 ms | GPU 615 MHz, CPU 2016/2803/3187 MHz, SoC 50 C
+21:58:13.421 [kernel] core 0, last 30 s: 53747 takes, waited 2857 ms in all (longest 808.3 ms), held 25% of the time
+21:58:13.424 [guest-copy-diag] mode=0 copied=897.98MB reused=413.34MB grow_saved=0.00MB tail_appends=0; vertex binds direct=329628 copied=0; same renderer interval
+21:58:13.425 [pipeline-wait-diag] waits=2 wait_ms=0.062
+21:58:13.425 [vk] t=53.0 frame 755 30.1 fps max 38ms level - (206561 draws, 11 skipped, 10006 passes, 1862 dispatches (721 chained), 527 flushes, wait 1ms, compile 39 (waited 0ms), fbcopy 0 (read 31115, breaks 244), upload 910.8MB, binds 25045 pipe 173087 sets (132231 only offsets), gpu mem 800MB, 1103 textures)
+21:58:14.430 [fg] 2 s: 27 real, 26 generated, 0 dropped; framegen GPU 2.09 ms a frame; output period 16.7 ms; HUD mask on 24 real frames
+21:58:15.359 [diag] t+10s: real 30.0/s shown 54.5/s screen p50 16.7 p95 33.5 p99 33.5 ms | per real frame GPU 30.17 ms, CPU main 17.22 render 19.08 ms | GPU 680 MHz, CPU 2016/2803/3187 MHz, SoC 51 C
+21:58:15.428 [guest-copy-diag] mode=0 copied=893.46MB reused=478.69MB grow_saved=0.00MB tail_appends=0; vertex binds direct=366856 copied=0; same renderer interval
+21:58:15.429 [pipeline-wait-diag] waits=1 wait_ms=0.064
+21:58:15.429 [vk] t=55.0 frame 815 29.9 fps max 36ms level - (236041 draws, 0 skipped, 11653 passes, 2765 dispatches (1506 chained), 595 flushes, wait 1ms, compile 17 (waited 0ms), fbcopy 0 (read 30363, breaks 240), upload 909.7MB, binds 28647 pipe 190276 sets (143140 only offsets), gpu mem 800MB, 1220 textures)
+21:58:16.463 [fg] 2 s: 61 real, 61 generated, 0 dropped; framegen GPU 2.06 ms a frame; output period 16.7 ms; HUD mask on 61 real frames
+21:58:17.362 [diag] t+12s: real 30.0/s shown 60.4/s screen p50 16.7 p95 16.7 p99 16.7 ms | per real frame GPU 25.30 ms, CPU main 13.99 render 15.41 ms | GPU 680 MHz, CPU 2016/2803/3187 MHz, SoC 52 C
+21:58:17.429 [guest-copy-diag] mode=0 copied=893.11MB reused=483.50MB grow_saved=0.00MB tail_appends=0; vertex binds direct=354865 copied=0; same renderer interval
+21:58:17.429 [pipeline-wait-diag] waits=0 wait_ms=0.000
+21:58:17.429 [pipe-warm] 10 s in play: new 3 programs, 55 pipelines; skipped draws: shader 1, pipeline 90; waits 3; set -> first draw p50 17 ms p95 17 ms (2, 1 never seen set); warm-up on: list 1751, programs 999, pipelines made 1790, used 577, pending 0, 299.5 ms; upstream prewarm on, 0 queue drops
+21:58:17.429 [pipe-kind] 10 s in play: 55 pipelines - new shaders 34, FS seen + new VS 2, VS seen + new FS 14, both seen 1, state only 4
+21:58:17.429 [lrz] 10 s: 18009 passes with depth, 12328 begun with LRZ valid (predicted, Turnip's rules); made invalid by: always 279, fs depth 842, fs store 0 (of those without a depth write 0), direction 0, small clear 0, our clear draws 0
+21:58:17.429 [lrz]   557 x: first depth-tested draw's FS writes depth - fs c93c917911a2356d vs 5a29c2e07a7ea60a, pass 800x450, at draw 1, 3 vertices
+21:58:17.429 [lrz]   279 x: depth write + ALWAYS/NOT_EQUAL - fs e86e64e9436bb995 vs 8f45171c7392a0a7, pass 800x450, at draw 1, 3 vertices
+21:58:17.429 [lrz]   278 x: first depth-tested draw's FS writes depth - fs 2be2b4c654bc45c0 vs e8caa02670ba9565, pass 800x450, at draw 1, 3 vertices
+21:58:17.429 [lrz]   2 x: first depth-tested draw's FS writes depth - fs f3b94c009f05bdbe vs 366072a47dec62aa, pass 192x192, at draw 1, 3 vertices
+21:58:17.430 [lrz]   1 x: first depth-tested draw's FS writes depth - fs 713a8d1b2e7da299 vs 5a29c2e07a7ea60a, pass 400x225, at draw 1, 3 vertices
+21:58:17.430 [lrz]   1 x: first depth-tested draw's FS writes depth - fs a00006e7a0d386c1 vs e273a0ee898432c5, pass 200x112, at draw 1, 3 vertices
+21:58:17.430 [lrz] all passes: draws writing depth 764058 (LRZ valid 759029): with a discard 253381, alpha-to-coverage 0; turning the pass's LRZ writes off: blend 23, a partial mask 465878, a slot without a format 6334 (the standard driver only); writing LRZ: standard driver 253023, lrzslots lab 253168
+21:58:17.430 [lrz] G-buffer (5+ colours): draws writing depth 471553 (LRZ valid 471274): with a discard 218094, alpha-to-coverage 0; turning the pass's LRZ writes off: blend 0, a partial mask 465219, a slot without a format 6334 (the standard driver only); writing LRZ: standard driver 0, lrzslots lab 145
+21:58:17.430 [alias] 10 s: 1953 draws into a level / layer other than 0 sampling a view that covers it (2180 since the start)
+21:58:17.430 [vk] t=57.0 frame 875 30.0 fps max 39ms level - (231090 draws, 0 skipped, 11383 passes, 2768 dispatches (1746 chained), 596 flushes, wait 1ms, compile 0 (waited 0ms), fbcopy 0 (read 36731, breaks 233), upload 901.4MB, binds 27983 pipe 186331 sets (140285 only offsets), gpu mem 800MB, 1233 textures)
+21:58:18.377 [vk] pipeline prewarm list: 93 records saved in 2.4 ms (warm lane)
+21:58:18.496 [fg] 2 s: 61 real, 61 generated, 0 dropped; framegen GPU 2.11 ms a frame; output period 16.7 ms; HUD mask on 61 real frames
+21:58:19.363 [diag] t+14s: real 30.0/s shown 60.0/s screen p50 16.7 p95 16.7 p99 16.7 ms | per real frame GPU 25.23 ms, CPU main 13.76 render 14.89 ms | GPU 680 MHz, CPU 2016/2803/3187 MHz, SoC 52 C
+21:58:19.429 [guest-copy-diag] mode=0 copied=892.41MB reused=479.29MB grow_saved=0.00MB tail_appends=0; vertex binds direct=351537 copied=0; same renderer interval
+21:58:19.429 [pipeline-wait-diag] waits=0 wait_ms=0.000
+21:58:19.429 [vk] t=59.0 frame 935 30.0 fps max 35ms level - (225395 draws, 0 skipped, 11044 passes, 2201 dispatches (1306 chained), 584 flushes, wait 1ms, compile 0 (waited 0ms), fbcopy 0 (read 36779, breaks 120), upload 900.7MB, binds 28155 pipe 184133 sets (137635 only offsets), gpu mem 800MB, 1259 textures)
+21:58:20.507 [fg] 2 s: 58 real, 57 generated, 0 dropped; framegen GPU 2.05 ms a frame; output period 16.7 ms; HUD mask on 58 real frames
+21:58:20.653 [fs] romfs reads: 2048 (588924 KB)
+21:58:20.812 [vk] pipeline prewarm (running): 93 recorded (0 of them from menus and loading screens), queued 6 on the loading screens + 8 on the lane; made 6 by the workers in 0 ms + 8 on the lane in 1 ms; 0 memory stops; 1 list saves
+21:58:21.364 [diag] t+16s: real 29.4/s shown 57.9/s screen p50 16.7 p95 16.7 p99 33.4 ms | per real frame GPU 24.73 ms, CPU main 13.45 render 16.30 ms | GPU 680 MHz, CPU 2016/2803/3187 MHz, SoC 54 C
+21:58:21.435 [guest-copy-diag] mode=0 copied=878.54MB reused=455.82MB grow_saved=0.00MB tail_appends=0; vertex binds direct=338038 copied=0; same renderer interval
+21:58:21.435 [pipeline-wait-diag] waits=0 wait_ms=0.000
+21:58:21.435 [vk] t=61.0 frame 994 29.4 fps max 114ms level - (216821 draws, 0 skipped, 10690 passes, 1815 dispatches (1015 chained), 566 flushes, wait 1ms, compile 59 (waited 0ms), fbcopy 0 (read 36123, breaks 118), upload 887.8MB, binds 27973 pipe 177792 sets (132479 only offsets), gpu mem 1056MB, 1281 textures)
+21:58:22.534 [fg] 2 s: 62 real, 62 generated, 0 dropped; framegen GPU 2.03 ms a frame; output period 16.7 ms; HUD mask on 62 real frames
+21:58:23.365 [diag] t+18s: real 30.0/s shown 60.0/s screen p50 16.7 p95 16.7 p99 16.7 ms | per real frame GPU 25.28 ms, CPU main 14.99 render 15.25 ms | GPU 680 MHz, CPU 2016/2803/3187 MHz, SoC 53 C
+21:58:23.435 [guest-copy-diag] mode=0 copied=893.52MB reused=466.87MB grow_saved=0.00MB tail_appends=0; vertex binds direct=347463 copied=0; same renderer interval
+21:58:23.435 [pipeline-wait-diag] waits=0 wait_ms=0.000
+21:58:23.435 [vk] t=63.0 frame 1054 30.0 fps max 38ms level - (225734 draws, 0 skipped, 11013 passes, 1798 dispatches (973 chained), 603 flushes, wait 1ms, compile 0 (waited 0ms), fbcopy 0 (read 38033, breaks 153), upload 903.5MB, binds 29144 pipe 182005 sets (134823 only offsets), gpu mem 1056MB, 1322 textures)
+21:58:24.568 [fg] 2 s: 61 real, 61 generated, 0 dropped; framegen GPU 2.14 ms a frame; output period 16.7 ms; HUD mask on 61 real frames
+21:58:25.368 [diag] t+20s: real 30.0/s shown 60.4/s screen p50 16.7 p95 16.7 p99 16.7 ms | per real frame GPU 24.57 ms, CPU main 14.68 render 14.69 ms | GPU 680 MHz, CPU 2016/2803/3187 MHz, SoC 54 C
+21:58:25.468 [guest-copy-diag] mode=0 copied=907.79MB reused=443.47MB grow_saved=0.00MB tail_appends=0; vertex binds direct=341924 copied=0; same renderer interval
+21:58:25.468 [pipeline-wait-diag] waits=0 wait_ms=0.000
+21:58:25.472 [vk] t=65.0 frame 1115 30.0 fps max 39ms level - (223156 draws, 0 skipped, 11516 passes, 1610 dispatches (704 chained), 595 flushes, wait 1ms, compile 5 (waited 0ms), fbcopy 0 (read 33671, breaks 305), upload 915.9MB, binds 29643 pipe 180171 sets (130957 only offsets), gpu mem 1056MB, 1325 textures)
+21:58:26.601 [fg] 2 s: 61 real, 61 generated, 0 dropped; framegen GPU 2.15 ms a frame; output period 16.7 ms; HUD mask on 61 real frames
+21:58:27.397 [diag] t+22s: real 30.0/s shown 59.6/s screen p50 16.7 p95 16.7 p99 16.7 ms | per real frame GPU 24.30 ms, CPU main 14.90 render 14.63 ms | GPU 680 MHz, CPU 2016/2803/3187 MHz, SoC 53 C
+21:58:27.468 [guest-copy-diag] mode=0 copied=893.59MB reused=450.08MB grow_saved=0.00MB tail_appends=0; vertex binds direct=337315 copied=0; same renderer interval
+21:58:27.468 [pipeline-wait-diag] waits=0 wait_ms=0.000
+21:58:27.468 [pipe-warm] 10 s in play: new 0 programs, 0 pipelines; skipped draws: shader 0, pipeline 0; waits 0; set -> first draw p50 0 ms p95 0 ms (0, 0 never seen set); warm-up on: list 1751, programs 1029, pipelines made 1824, used 621, pending 0, 330.5 ms; upstream prewarm on, 0 queue drops
+21:58:27.468 [lrz] 10 s: 17630 passes with depth, 11087 begun with LRZ valid (predicted, Turnip's rules); made invalid by: always 300, fs depth 900, fs store 0 (of those without a depth write 0), direction 0, small clear 0, our clear draws 0
+21:58:27.468 [lrz]   600 x: first depth-tested draw's FS writes depth - fs c93c917911a2356d vs 5a29c2e07a7ea60a, pass 800x450, at draw 1, 3 vertices
+21:58:27.468 [lrz]   300 x: first depth-tested draw's FS writes depth - fs 2be2b4c654bc45c0 vs e8caa02670ba9565, pass 800x450, at draw 1, 3 vertices
+21:58:27.468 [lrz]   300 x: depth write + ALWAYS/NOT_EQUAL - fs e86e64e9436bb995 vs 8f45171c7392a0a7, pass 800x450, at draw 1, 3 vertices
+21:58:27.468 [lrz] all passes: draws writing depth 892432 (LRZ valid 884888): with a discard 306733, alpha-to-coverage 0; turning the pass's LRZ writes off: blend 0, a partial mask 587008, a slot without a format 6775 (the standard driver only); writing LRZ: standard driver 247039, lrzslots lab 247345
+21:58:27.468 [lrz] G-buffer (5+ colours): draws writing depth 592558 (LRZ valid 592258): with a discard 260846, alpha-to-coverage 0; turning the pass's LRZ writes off: blend 0, a partial mask 585783, a slot without a format 6775 (the standard driver only); writing LRZ: standard driver 0, lrzslots lab 306
+21:58:27.468 [alias] 10 s: 2100 draws into a level / layer other than 0 sampling a view that covers it (4280 since the start)
+21:58:27.468 [vk] t=67.0 frame 1175 30.0 fps max 37ms level - (220594 draws, 0 skipped, 10872 passes, 1562 dispatches (786 chained), 587 flushes, wait 1ms, compile 0 (waited 0ms), fbcopy 0 (read 37336, breaks 123), upload 899.0MB, binds 29340 pipe 175273 sets (126863 only offsets), gpu mem 1056MB, 1327 textures)
+21:58:28.635 [fg] 2 s: 61 real, 61 generated, 0 dropped; framegen GPU 2.08 ms a frame; output period 16.7 ms; HUD mask on 61 real frames
+21:58:29.398 [diag] t+24s: real 30.0/s shown 60.0/s screen p50 16.7 p95 16.7 p99 16.7 ms | per real frame GPU 24.49 ms, CPU main 14.88 render 14.43 ms | GPU 615 MHz, CPU 2016/2803/3187 MHz, SoC 54 C
+21:58:29.468 [guest-copy-diag] mode=0 copied=893.40MB reused=403.98MB grow_saved=0.00MB tail_appends=0; vertex binds direct=322434 copied=0; same renderer interval
+21:58:29.468 [pipeline-wait-diag] waits=0 wait_ms=0.000
+21:58:29.468 [vk] t=69.0 frame 1235 30.0 fps max 39ms level - (209602 draws, 0 skipped, 10978 passes, 1533 dispatches (640 chained), 585 flushes, wait 1ms, compile 2 (waited 0ms), fbcopy 0 (read 31410, breaks 120), upload 900.4MB, binds 29944 pipe 168880 sets (119457 only offsets), gpu mem 1056MB, 1333 textures)
+21:58:30.667 [fg] 2 s: 61 real, 61 generated, 0 dropped; framegen GPU 2.25 ms a frame; output period 16.7 ms; HUD mask on 61 real frames
+21:58:31.401 [diag] t+26s: real 30.0/s shown 60.4/s screen p50 16.7 p95 16.7 p99 16.7 ms | per real frame GPU 24.72 ms, CPU main 14.68 render 14.29 ms | GPU 680 MHz, CPU 2016/2803/3187 MHz, SoC 54 C
+21:58:31.468 [guest-copy-diag] mode=0 copied=894.49MB reused=421.72MB grow_saved=0.00MB tail_appends=0; vertex binds direct=320584 copied=0; same renderer interval
+21:58:31.468 [pipeline-wait-diag] waits=0 wait_ms=0.000
+21:58:31.468 [vk] t=71.0 frame 1295 30.0 fps max 46ms level - (208554 draws, 0 skipped, 10928 passes, 1616 dispatches (811 chained), 586 flushes, wait 1ms, compile 7 (waited 0ms), fbcopy 0 (read 37835, breaks 120), upload 902.6MB, binds 29494 pipe 166799 sets (119345 only offsets), gpu mem 1056MB, 1343 textures)
+21:58:32.668 [fg] 2 s: 60 real, 60 generated, 0 dropped; framegen GPU 2.05 ms a frame; output period 16.7 ms; HUD mask on 60 real frames
+21:58:33.402 [diag] t+28s: real 30.0/s shown 60.0/s screen p50 16.7 p95 16.7 p99 16.7 ms | per real frame GPU 24.61 ms, CPU main 14.64 render 14.80 ms | GPU 680 MHz, CPU 2016/2803/3187 MHz, SoC 55 C
+21:58:33.468 [guest-copy-diag] mode=0 copied=892.40MB reused=448.50MB grow_saved=0.00MB tail_appends=0; vertex binds direct=316185 copied=0; same renderer interval
+21:58:33.468 [pipeline-wait-diag] waits=0 wait_ms=0.000
+21:58:33.468 [vk] t=73.0 frame 1355 30.0 fps max 43ms level - (210837 draws, 0 skipped, 10976 passes, 1597 dispatches (780 chained), 595 flushes, wait 1ms, compile 8 (waited 0ms), fbcopy 0 (read 44044, breaks 120), upload 898.4MB, binds 29694 pipe 161167 sets (115921 only offsets), gpu mem 1056MB, 1349 textures)
+21:58:34.668 [fg] 2 s: 60 real, 60 generated, 0 dropped; framegen GPU 2.14 ms a frame; output period 16.7 ms; HUD mask on 60 real frames
+21:58:35.431 [diag] t+30s: real 30.0/s shown 59.6/s screen p50 16.7 p95 16.7 p99 16.7 ms | per real frame GPU 24.18 ms, CPU main 14.24 render 14.14 ms | GPU 615 MHz, CPU 2016/2803/3187 MHz, SoC 55 C
+21:58:35.468 [guest-copy-diag] mode=0 copied=889.37MB reused=417.01MB grow_saved=0.00MB tail_appends=0; vertex binds direct=300340 copied=0; same renderer interval
+21:58:35.468 [pipeline-wait-diag] waits=0 wait_ms=0.000
+21:58:35.468 [vk] t=75.0 frame 1415 30.0 fps max 47ms level - (203781 draws, 0 skipped, 10665 passes, 1454 dispatches (850 chained), 581 flushes, wait 1ms, compile 6 (waited 0ms), fbcopy 0 (read 40434, breaks 89), upload 905.6MB, binds 28612 pipe 158411 sets (115932 only offsets), gpu mem 1056MB, 1441 textures)
+21:58:36.668 [fg] 2 s: 60 real, 60 generated, 0 dropped; framegen GPU 2.14 ms a frame; output period 16.7 ms; HUD mask on 60 real frames
+21:58:37.442 [diag] t+32s: real 30.0/s shown 60.1/s screen p50 16.7 p95 16.7 p99 16.7 ms | per real frame GPU 26.79 ms, CPU main 14.31 render 16.61 ms | GPU 680 MHz, CPU 2016/2803/3187 MHz, SoC 56 C
+21:58:37.476 [guest-copy-diag] mode=0 copied=898.52MB reused=556.57MB grow_saved=0.00MB tail_appends=0; vertex binds direct=441003 copied=0; same renderer interval
+21:58:37.476 [pipeline-wait-diag] waits=0 wait_ms=0.000
+21:58:37.476 [pipe-warm] 10 s in play: new 0 programs, 0 pipelines; skipped draws: shader 0, pipeline 0; waits 0; set -> first draw p50 0 ms p95 0 ms (0, 0 never seen set); warm-up on: list 1751, programs 1058, pipelines made 1862, used 692, pending 0, 363.1 ms; upstream prewarm on, 0 queue drops
+21:58:37.476 [lrz] 10 s: 16966 passes with depth, 10392 begun with LRZ valid (predicted, Turnip's rules); made invalid by: always 300, fs depth 900, fs store 0 (of those without a depth write 0), direction 0, small clear 0, our clear draws 0
+21:58:37.476 [lrz]   600 x: first depth-tested draw's FS writes depth - fs c93c917911a2356d vs 5a29c2e07a7ea60a, pass 800x450, at draw 1, 3 vertices
+21:58:37.476 [lrz]   300 x: first depth-tested draw's FS writes depth - fs 2be2b4c654bc45c0 vs e8caa02670ba9565, pass 800x450, at draw 1, 3 vertices
+21:58:37.476 [lrz]   300 x: depth write + ALWAYS/NOT_EQUAL - fs e86e64e9436bb995 vs 8f45171c7392a0a7, pass 800x450, at draw 1, 3 vertices
+21:58:37.476 [lrz] all passes: draws writing depth 894506 (LRZ valid 887445): with a discard 284300, alpha-to-coverage 0; turning the pass's LRZ writes off: blend 0, a partial mask 603852, a slot without a format 6101 (the standard driver only); writing LRZ: standard driver 242223, lrzslots lab 242542
+21:58:37.476 [lrz] G-buffer (5+ colours): draws writing depth 608768 (LRZ valid 608468): with a discard 247385, alpha-to-coverage 0; turning the pass's LRZ writes off: blend 0, a partial mask 602667, a slot without a format 6101 (the standard driver only); writing LRZ: standard driver 0, lrzslots lab 319
+21:58:37.476 [alias] 10 s: 2142 draws into a level / layer other than 0 sampling a view that covers it (6422 since the start)
+21:58:37.476 [vk] t=77.0 frame 1475 29.9 fps max 39ms level - (283838 draws, 2 skipped, 10881 passes, 1542 dispatches (1011 chained), 623 flushes, wait 1ms, compile 47 (waited 0ms), fbcopy 0 (read 42932, breaks 237), upload 921.0MB, binds 28627 pipe 235349 sets (187395 only offsets), gpu mem 1056MB, 1621 textures)
+21:58:38.701 [fg] 2 s: 61 real, 61 generated, 0 dropped; framegen GPU 2.00 ms a frame; output period 16.7 ms; HUD mask on 61 real frames
+21:58:39.464 [diag] t+34s: real 30.0/s shown 59.9/s screen p50 16.7 p95 16.7 p99 16.7 ms | per real frame GPU 26.59 ms, CPU main 14.69 render 17.33 ms | GPU 680 MHz, CPU 2016/2803/3187 MHz, SoC 56 C
+21:58:39.501 [guest-copy-diag] mode=0 copied=921.29MB reused=574.29MB grow_saved=0.00MB tail_appends=0; vertex binds direct=497020 copied=0; same renderer interval
+21:58:39.501 [pipeline-wait-diag] waits=0 wait_ms=0.000
+21:58:39.501 [vk] t=79.1 frame 1536 30.1 fps max 36ms level - (309950 draws, 0 skipped, 11900 passes, 1722 dispatches (799 chained), 640 flushes, wait 1ms, compile 8 (waited 0ms), fbcopy 0 (read 48650, breaks 733), upload 937.7MB, binds 30929 pipe 259803 sets (196978 only offsets), gpu mem 1056MB, 1688 textures)
+21:58:40.701 [fg] 2 s: 60 real, 60 generated, 0 dropped; framegen GPU 2.15 ms a frame; output period 16.7 ms; HUD mask on 60 real frames
+21:58:41.464 [diag] t+36s: real 30.0/s shown 60.0/s screen p50 16.7 p95 16.7 p99 16.7 ms | per real frame GPU 24.63 ms, CPU main 14.68 render 16.11 ms | GPU 680 MHz, CPU 2016/2803/3187 MHz, SoC 55 C
+21:58:41.501 [guest-copy-diag] mode=0 copied=903.09MB reused=452.05MB grow_saved=0.00MB tail_appends=0; vertex binds direct=380324 copied=0; same renderer interval
+21:58:41.501 [pipeline-wait-diag] waits=0 wait_ms=0.000
+21:58:41.501 [vk] t=81.1 frame 1596 30.0 fps max 35ms level - (245912 draws, 0 skipped, 13911 passes, 1963 dispatches (535 chained), 613 flushes, wait 1ms, compile 0 (waited 0ms), fbcopy 0 (read 46410, breaks 2358), upload 913.3MB, binds 32162 pipe 200321 sets (141066 only offsets), gpu mem 1056MB, 1715 textures)
+21:58:42.701 [fg] 2 s: 60 real, 60 generated, 0 dropped; framegen GPU 2.08 ms a frame; output period 16.7 ms; HUD mask on 60 real frames
+21:58:43.429 [kernel] core 0, last 30 s: 61093 takes, waited 1030 ms in all (longest 6.3 ms), held 44% of the time
+21:58:43.464 [diag] t+38s: real 30.0/s shown 60.0/s screen p50 16.7 p95 16.7 p99 16.7 ms | per real frame GPU 24.14 ms, CPU main 14.07 render 14.35 ms | GPU 615 MHz, CPU 2016/2803/3187 MHz, SoC 55 C
+21:58:43.501 [guest-copy-diag] mode=0 copied=893.44MB reused=416.88MB grow_saved=0.00MB tail_appends=0; vertex binds direct=310791 copied=0; same renderer interval
+21:58:43.501 [pipeline-wait-diag] waits=0 wait_ms=0.000
+21:58:43.501 [vk] t=83.1 frame 1656 30.0 fps max 34ms level - (204113 draws, 0 skipped, 11136 passes, 1464 dispatches (594 chained), 579 flushes, wait 1ms, compile 0 (waited 0ms), fbcopy 0 (read 41245, breaks 125), upload 898.5MB, binds 28191 pipe 164286 sets (120588 only offsets), gpu mem 1056MB, 1704 textures)
+21:58:44.089 [vk] frame 1673: a draw into 1600x900 with depth skipped (pipeline still building)
+21:58:44.089 [vk] frame 1673: a draw into 1600x900 with depth skipped (pipeline still building)
+21:58:44.089 [vk] frame 1673: a draw into 1600x900 with depth skipped (pipeline still building)
+21:58:44.089 [vk] frame 1673: a draw into 1600x900 with depth skipped (pipeline still building)
+21:58:44.089 [vk] frame 1673: a draw into 1600x900 with depth skipped (pipeline still building)
+21:58:44.089 [vk] frame 1673: a draw into 1600x900 with depth skipped (pipeline still building)
+21:58:44.089 [vk] frame 1673: a draw into 1600x900 with depth skipped (pipeline still building)
+21:58:44.089 [vk] frame 1673: a draw into 1600x900 with depth skipped (pipeline still building)
+21:58:44.089 [vk] frame 1673: a draw into 1600x900 with depth skipped (pipeline still building)
+21:58:44.089 [vk] frame 1673: a draw into 1600x900 with depth skipped (pipeline still building)
+21:58:44.702 [fg] 2 s: 60 real, 60 generated, 0 dropped; framegen GPU 2.18 ms a frame; output period 16.7 ms; HUD mask on 60 real frames
+21:58:45.468 [diag] t+40s: real 30.0/s shown 60.4/s screen p50 16.7 p95 16.7 p99 16.9 ms | per real frame GPU 25.27 ms, CPU main 13.81 render 15.76 ms | GPU 680 MHz, CPU 2016/2803/3187 MHz, SoC 55 C
+21:58:45.514 [guest-copy-diag] mode=0 copied=894.27MB reused=533.33MB grow_saved=0.00MB tail_appends=0; vertex binds direct=425399 copied=0; same renderer interval
+21:58:45.514 [pipeline-wait-diag] waits=0 wait_ms=0.000
+21:58:45.514 [vk] t=85.1 frame 1716 29.8 fps max 47ms level - (266441 draws, 10 skipped, 10974 passes, 1481 dispatches (789 chained), 608 flushes, wait 1ms, compile 18 (waited 0ms), fbcopy 0 (read 36437, breaks 222), upload 898.7MB, binds 28192 pipe 228225 sets (182181 only offsets), gpu mem 1056MB, 1671 textures)
+21:58:46.734 [fg] 2 s: 61 real, 61 generated, 0 dropped; framegen GPU 2.23 ms a frame; output period 16.7 ms; HUD mask on 61 real frames
+21:58:47.497 [diag] t+42s: real 30.0/s shown 59.6/s screen p50 16.7 p95 16.7 p99 16.7 ms | per real frame GPU 24.68 ms, CPU main 13.67 render 17.08 ms | GPU 680 MHz, CPU 2016/2803/3187 MHz, SoC 55 C
+21:58:47.534 [guest-copy-diag] mode=0 copied=921.14MB reused=545.44MB grow_saved=0.00MB tail_appends=0; vertex binds direct=482311 copied=0; same renderer interval
+21:58:47.534 [pipeline-wait-diag] waits=0 wait_ms=0.000
+21:58:47.535 [pipe-warm] 10 s in play: new 0 programs, 3 pipelines; skipped draws: shader 0, pipeline 10; waits 0; set -> first draw p50 0 ms p95 0 ms (0, 0 never seen set); warm-up on: list 1751, programs 1071, pipelines made 1871, used 710, pending 0, 369.7 ms; upstream prewarm on, 0 queue drops
+21:58:47.535 [pipe-kind] 10 s in play: 3 pipelines - new shaders 1, FS seen + new VS 1, VS seen + new FS 1, both seen 0, state only 0
+21:58:47.535 [lrz] 10 s: 21879 passes with depth, 14873 begun with LRZ valid (predicted, Turnip's rules); made invalid by: always 302, fs depth 906, fs store 0 (of those without a depth write 0), direction 0, small clear 0, our clear draws 0
+21:58:47.535 [lrz]   604 x: first depth-tested draw's FS writes depth - fs c93c917911a2356d vs 5a29c2e07a7ea60a, pass 800x450, at draw 1, 3 vertices
+21:58:47.535 [lrz]   302 x: first depth-tested draw's FS writes depth - fs 2be2b4c654bc45c0 vs e8caa02670ba9565, pass 800x450, at draw 1, 3 vertices
+21:58:47.535 [lrz]   302 x: depth write + ALWAYS/NOT_EQUAL - fs e86e64e9436bb995 vs 8f45171c7392a0a7, pass 800x450, at draw 1, 3 vertices
+21:58:47.535 [lrz] all passes: draws writing depth 1083839 (LRZ valid 1080530): with a discard 323377, alpha-to-coverage 0; turning the pass's LRZ writes off: blend 0, a partial mask 797627, a slot without a format 10605 (the standard driver only); writing LRZ: standard driver 236249, lrzslots lab 236602
+21:58:47.535 [lrz] G-buffer (5+ colours): draws writing depth 807349 (LRZ valid 807047): with a discard 286073, alpha-to-coverage 0; turning the pass's LRZ writes off: blend 0, a partial mask 796744, a slot without a format 10605 (the standard driver only); writing LRZ: standard driver 0, lrzslots lab 353
+21:58:47.535 [alias] 10 s: 2228 draws into a level / layer other than 0 sampling a view that covers it (8650 since the start)
+21:58:47.535 [vk] t=87.1 frame 1777 30.2 fps max 39ms level - (296094 draws, 0 skipped, 12006 passes, 1615 dispatches (738 chained), 631 flushes, wait 1ms, compile 0 (waited 0ms), fbcopy 0 (read 41157, breaks 697), upload 926.0MB, binds 31234 pipe 250601 sets (190097 only offsets), gpu mem 1056MB, 1660 textures)
+21:58:48.734 [fg] 2 s: 60 real, 60 generated, 0 dropped; framegen GPU 2.11 ms a frame; output period 16.7 ms; HUD mask on 60 real frames
+21:58:49.501 [diag] t+44s: real 30.0/s shown 60.4/s screen p50 16.7 p95 16.7 p99 16.7 ms | per real frame GPU 24.35 ms, CPU main 14.98 render 16.32 ms | GPU 615 MHz, CPU 2016/2803/3187 MHz, SoC 55 C
+21:58:49.534 [guest-copy-diag] mode=0 copied=902.64MB reused=440.35MB grow_saved=0.00MB tail_appends=0; vertex binds direct=388273 copied=0; same renderer interval
+21:58:49.534 [pipeline-wait-diag] waits=0 wait_ms=0.000
+21:58:49.534 [vk] t=89.1 frame 1837 30.0 fps max 34ms level - (247019 draws, 0 skipped, 13812 passes, 1891 dispatches (600 chained), 618 flushes, wait 1ms, compile 0 (waited 0ms), fbcopy 0 (read 41661, breaks 2520), upload 908.0MB, binds 30905 pipe 203394 sets (143146 only offsets), gpu mem 1056MB, 1651 textures)
+21:58:50.735 [fg] 2 s: 60 real, 60 generated, 0 dropped; framegen GPU 2.33 ms a frame; output period 16.7 ms; HUD mask on 60 real frames
+21:58:50.825 [vk] pipeline prewarm (running): 93 recorded (0 of them from menus and loading screens), queued 6 on the loading screens + 11 on the lane; made 6 by the workers in 0 ms + 11 on the lane in 1 ms; 0 memory stops; 1 list saves
+21:58:51.502 [diag] t+46s: real 30.0/s shown 60.0/s screen p50 16.7 p95 16.7 p99 16.7 ms | per real frame GPU 23.84 ms, CPU main 14.58 render 15.53 ms | GPU 615 MHz, CPU 2016/2803/3187 MHz, SoC 55 C
+21:58:51.535 [guest-copy-diag] mode=0 copied=901.13MB reused=416.47MB grow_saved=0.00MB tail_appends=0; vertex binds direct=353725 copied=0; same renderer interval
+21:58:51.535 [pipeline-wait-diag] waits=0 wait_ms=0.000
+21:58:51.535 [vk] t=91.1 frame 1897 30.0 fps max 46ms level - (231652 draws, 0 skipped, 13661 passes, 1775 dispatches (614 chained), 604 flushes, wait 1ms, compile 0 (waited 0ms), fbcopy 0 (read 39074, breaks 2451), upload 906.2MB, binds 31151 pipe 187840 sets (131493 only offsets), gpu mem 1056MB, 1630 textures)
+21:58:52.735 [fg] 2 s: 60 real, 60 generated, 0 dropped; framegen GPU 2.18 ms a frame; output period 16.7 ms; HUD mask on 60 real frames
+21:58:53.531 [diag] t+48s: real 30.0/s shown 59.6/s screen p50 16.7 p95 16.7 p99 16.7 ms | per real frame GPU 25.58 ms, CPU main 14.83 render 15.45 ms | GPU 680 MHz, CPU 2016/2803/3187 MHz, SoC 56 C
+21:58:53.568 [guest-copy-diag] mode=0 copied=916.07MB reused=453.66MB grow_saved=0.00MB tail_appends=0; vertex binds direct=361397 copied=0; same renderer interval
+21:58:53.568 [pipeline-wait-diag] waits=0 wait_ms=0.000
+21:58:53.568 [vk] t=93.1 frame 1958 30.0 fps max 36ms level - (235577 draws, 0 skipped, 12549 passes, 1806 dispatches (716 chained), 609 flushes, wait 1ms, compile 2 (waited 0ms), fbcopy 0 (read 47342, breaks 1160), upload 922.3MB, binds 30361 pipe 183817 sets (132797 only offsets), gpu mem 1056MB, 1642 textures)
+21:58:54.768 [fg] 2 s: 61 real, 61 generated, 0 dropped; framegen GPU 2.11 ms a frame; output period 16.7 ms; HUD mask on 61 real frames
+21:58:55.534 [diag] t+50s: real 30.0/s shown 60.4/s screen p50 16.7 p95 16.7 p99 16.7 ms | per real frame GPU 25.44 ms, CPU main 14.90 render 15.34 ms | GPU 680 MHz, CPU 2016/2803/3187 MHz, SoC 56 C
+21:58:55.569 [guest-copy-diag] mode=0 copied=897.77MB reused=459.25MB grow_saved=0.00MB tail_appends=0; vertex binds direct=348534 copied=0; same renderer interval
+21:58:55.569 [pipeline-wait-diag] waits=0 wait_ms=0.000
+21:58:55.569 [vk] t=95.1 frame 2018 30.0 fps max 40ms level - (231931 draws, 0 skipped, 11724 passes, 1610 dispatches (614 chained), 608 flushes, wait 1ms, compile 0 (waited 0ms), fbcopy 0 (read 48613, breaks 670), upload 903.1MB, binds 29237 pipe 178033 sets (129508 only offsets), gpu mem 1056MB, 1646 textures)
+21:58:56.772 [fg] 2 s: 60 real, 60 generated, 0 dropped; framegen GPU 2.21 ms a frame; output period 16.7 ms; HUD mask on 60 real frames
+21:58:57.535 [diag] t+52s: real 30.0/s shown 60.0/s screen p50 16.7 p95 16.7 p99 16.7 ms | per real frame GPU 24.90 ms, CPU main 14.84 render 16.31 ms | GPU 680 MHz, CPU 2016/2803/3187 MHz, SoC 56 C
+21:58:57.601 [guest-copy-diag] mode=0 copied=916.86MB reused=418.84MB grow_saved=0.00MB tail_appends=0; vertex binds direct=371205 copied=0; same renderer interval
+21:58:57.601 [pipeline-wait-diag] waits=0 wait_ms=0.000
+21:58:57.601 [pipe-warm] 10 s in play: new 0 programs, 0 pipelines; skipped draws: shader 0, pipeline 0; waits 0; set -> first draw p50 0 ms p95 0 ms (0, 0 never seen set); warm-up on: list 1751, programs 1072, pipelines made 1871, used 721, pending 0, 372.2 ms; upstream prewarm on, 0 queue drops
+21:58:57.601 [lrz] 10 s: 28202 passes with depth, 21755 begun with LRZ valid (predicted, Turnip's rules); made invalid by: always 302, fs depth 906, fs store 0 (of those without a depth write 0), direction 0, small clear 0, our clear draws 0
+21:58:57.602 [lrz]   604 x: first depth-tested draw's FS writes depth - fs c93c917911a2356d vs 5a29c2e07a7ea60a, pass 800x450, at draw 1, 3 vertices
+21:58:57.602 [lrz]   302 x: first depth-tested draw's FS writes depth - fs 2be2b4c654bc45c0 vs e8caa02670ba9565, pass 800x450, at draw 1, 3 vertices
+21:58:57.602 [lrz]   302 x: depth write + ALWAYS/NOT_EQUAL - fs e86e64e9436bb995 vs 8f45171c7392a0a7, pass 800x450, at draw 1, 3 vertices
+21:58:57.602 [lrz] all passes: draws writing depth 976697 (LRZ valid 972539): with a discard 274977, alpha-to-coverage 0; turning the pass's LRZ writes off: blend 0, a partial mask 684455, a slot without a format 8654 (the standard driver only); writing LRZ: standard driver 249579, lrzslots lab 249905
+21:58:57.602 [lrz] G-buffer (5+ colours): draws writing depth 692460 (LRZ valid 692158): with a discard 243788, alpha-to-coverage 0; turning the pass's LRZ writes off: blend 0, a partial mask 683806, a slot without a format 8654 (the standard driver only); writing LRZ: standard driver 0, lrzslots lab 326
+21:58:57.602 [alias] 10 s: 2213 draws into a level / layer other than 0 sampling a view that covers it (10863 since the start)
+21:58:57.603 [vk] t=97.2 frame 2079 30.0 fps max 38ms level - (241762 draws, 0 skipped, 14174 passes, 2043 dispatches (522 chained), 624 flushes, wait 1ms, compile 0 (waited 0ms), fbcopy 0 (read 35750, breaks 2562), upload 922.3MB, binds 32666 pipe 195797 sets (137188 only offsets), gpu mem 1056MB, 1646 textures)
+21:58:58.801 [fg] 2 s: 61 real, 61 generated, 0 dropped; framegen GPU 2.04 ms a frame; output period 16.7 ms; HUD mask on 61 real frames
+21:58:59.564 [diag] t+54s: real 30.0/s shown 59.6/s screen p50 16.7 p95 16.7 p99 16.7 ms | per real frame GPU 24.64 ms, CPU main 14.72 render 16.03 ms | GPU 680 MHz, CPU 2016/2803/3187 MHz, SoC 56 C
+21:58:59.601 [guest-copy-diag] mode=0 copied=901.27MB reused=410.87MB grow_saved=0.00MB tail_appends=0; vertex binds direct=364518 copied=0; same renderer interval
+21:58:59.602 [pipeline-wait-diag] waits=0 wait_ms=0.000
+21:58:59.602 [vk] t=99.2 frame 2139 30.0 fps max 48ms level - (237933 draws, 0 skipped, 13512 passes, 1989 dispatches (503 chained), 616 flushes, wait 1ms, compile 0 (waited 0ms), fbcopy 0 (read 36611, breaks 2520), upload 906.4MB, binds 31593 pipe 191981 sets (134813 only offsets), gpu mem 1056MB, 1645 textures)
+21:59:00.802 [fg] 2 s: 60 real, 60 generated, 0 dropped; framegen GPU 2.14 ms a frame; output period 16.7 ms; HUD mask on 60 real frames
+21:59:01.565 [diag] t+56s: real 30.0/s shown 60.0/s screen p50 16.7 p95 16.7 p99 16.7 ms | per real frame GPU 24.48 ms, CPU main 14.65 render 15.90 ms | GPU 680 MHz, CPU 2016/2803/3187 MHz, SoC 56 C
+21:59:01.636 [guest-copy-diag] mode=0 copied=914.44MB reused=408.19MB grow_saved=0.00MB tail_appends=0; vertex binds direct=365010 copied=0; same renderer interval
+21:59:01.636 [pipeline-wait-diag] waits=0 wait_ms=0.000
+21:59:01.637 [vk] t=101.2 frame 2200 30.0 fps max 35ms level - (238221 draws, 0 skipped, 13234 passes, 1942 dispatches (492 chained), 613 flushes, wait 1ms, compile 0 (waited 0ms), fbcopy 0 (read 35213, breaks 2562), upload 919.5MB, binds 31431 pipe 192867 sets (135155 only offsets), gpu mem 1056MB, 1640 textures)
+21:59:02.834 [fg] 2 s: 61 real, 61 generated, 0 dropped; framegen GPU 2.15 ms a frame; output period 16.7 ms; HUD mask on 61 real frames
+21:59:03.568 [diag] t+58s: real 30.0/s shown 60.4/s screen p50 16.7 p95 16.7 p99 16.7 ms | per real frame GPU 24.86 ms, CPU main 14.80 render 15.71 ms | GPU 615 MHz, CPU 2016/2803/3187 MHz, SoC 56 C
+21:59:03.635 [guest-copy-diag] mode=0 copied=898.56MB reused=383.53MB grow_saved=0.00MB tail_appends=0; vertex binds direct=350350 copied=0; same renderer interval
+21:59:03.635 [pipeline-wait-diag] waits=0 wait_ms=0.000
+21:59:03.635 [vk] t=103.2 frame 2260 30.0 fps max 34ms level - (228149 draws, 0 skipped, 12881 passes, 1830 dispatches (540 chained), 601 flushes, wait 1ms, compile 0 (waited 0ms), fbcopy 0 (read 31905, breaks 2520), upload 903.4MB, binds 30966 pipe 187083 sets (131175 only offsets), gpu mem 1056MB, 1643 textures)
+21:59:04.834 [fg] 2 s: 60 real, 60 generated, 0 dropped; framegen GPU 2.20 ms a frame; output period 16.7 ms; HUD mask on 60 real frames
+21:59:05.568 [diag] t+60s: real 30.0/s shown 60.0/s screen p50 16.7 p95 16.7 p99 16.7 ms | per real frame GPU 25.18 ms, CPU main 14.93 render 15.95 ms | GPU 615 MHz, CPU 2016/2803/3187 MHz, SoC 56 C
+21:59:05.635 [guest-copy-diag] mode=0 copied=898.42MB reused=394.09MB grow_saved=0.00MB tail_appends=0; vertex binds direct=350211 copied=0; same renderer interval
+21:59:05.635 [pipeline-wait-diag] waits=0 wait_ms=0.000
+21:59:05.635 [vk] t=105.2 frame 2320 30.0 fps max 35ms level - (229136 draws, 0 skipped, 12964 passes, 1821 dispatches (501 chained), 615 flushes, wait 1ms, compile 0 (waited 0ms), fbcopy 0 (read 39712, breaks 2520), upload 903.3MB, binds 30684 pipe 188730 sets (133007 only offsets), gpu mem 1056MB, 1643 textures)
+21:59:06.835 [fg] 2 s: 60 real, 60 generated, 0 dropped; framegen GPU 2.33 ms a frame; output period 16.7 ms; HUD mask on 60 real frames
+21:59:07.597 [diag] t+62s: real 30.0/s shown 59.6/s screen p50 16.7 p95 16.7 p99 16.7 ms | per real frame GPU 24.71 ms, CPU main 14.40 render 15.55 ms | GPU 680 MHz, CPU 2016/2803/3187 MHz, SoC 56 C
+21:59:07.668 [guest-copy-diag] mode=0 copied=911.28MB reused=413.77MB grow_saved=0.00MB tail_appends=0; vertex binds direct=347810 copied=0; same renderer interval
+21:59:07.669 [pipeline-wait-diag] waits=0 wait_ms=0.000
+21:59:07.669 [pipe-warm] 10 s in play: new 0 programs, 0 pipelines; skipped draws: shader 0, pipeline 0; waits 0; set -> first draw p50 0 ms p95 0 ms (0, 0 never seen set); warm-up on: list 1751, programs 1072, pipelines made 1871, used 764, pending 0, 372.2 ms; upstream prewarm on, 0 queue drops
+21:59:07.669 [lrz] 10 s: 32251 passes with depth, 25926 begun with LRZ valid (predicted, Turnip's rules); made invalid by: always 302, fs depth 906, fs store 0 (of those without a depth write 0), direction 0, small clear 0, our clear draws 0
+21:59:07.669 [lrz]   604 x: first depth-tested draw's FS writes depth - fs c93c917911a2356d vs 5a29c2e07a7ea60a, pass 800x450, at draw 1, 3 vertices
+21:59:07.669 [lrz]   302 x: first depth-tested draw's FS writes depth - fs 2be2b4c654bc45c0 vs e8caa02670ba9565, pass 800x450, at draw 1, 3 vertices
+21:59:07.669 [lrz]   302 x: depth write + ALWAYS/NOT_EQUAL - fs e86e64e9436bb995 vs 8f45171c7392a0a7, pass 800x450, at draw 1, 3 vertices
+21:59:07.669 [lrz] all passes: draws writing depth 973517 (LRZ valid 969612): with a discard 282079, alpha-to-coverage 0; turning the pass's LRZ writes off: blend 0, a partial mask 685694, a slot without a format 9476 (the standard driver only); writing LRZ: standard driver 242398, lrzslots lab 242709
+21:59:07.669 [lrz] G-buffer (5+ colours): draws writing depth 694531 (LRZ valid 694229): with a discard 248734, alpha-to-coverage 0; turning the pass's LRZ writes off: blend 0, a partial mask 685055, a slot without a format 9476 (the standard driver only); writing LRZ: standard driver 0, lrzslots lab 311
+21:59:07.669 [alias] 10 s: 2135 draws into a level / layer other than 0 sampling a view that covers it (12998 since the start)
+21:59:07.670 [vk] t=107.2 frame 2381 30.0 fps max 42ms level - (231162 draws, 0 skipped, 13165 passes, 1916 dispatches (573 chained), 613 flushes, wait 1ms, compile 0 (waited 0ms), fbcopy 0 (read 44439, breaks 2448), upload 916.5MB, binds 30890 pipe 187080 sets (132117 only offsets), gpu mem 1056MB, 1645 textures)
+21:59:08.868 [fg] 2 s: 61 real, 61 generated, 0 dropped; framegen GPU 2.19 ms a frame; output period 16.7 ms; HUD mask on 61 real frames
+21:59:09.597 [diag] t+64s: real 30.0/s shown 60.0/s screen p50 16.7 p95 16.7 p99 16.7 ms | per real frame GPU 24.32 ms, CPU main 13.83 render 12.97 ms | GPU 615 MHz, CPU 2016/2803/3187 MHz, SoC 56 C
+21:59:09.668 [guest-copy-diag] mode=0 copied=879.72MB reused=403.38MB grow_saved=0.00MB tail_appends=0; vertex binds direct=253204 copied=0; same renderer interval
+21:59:09.668 [pipeline-wait-diag] waits=0 wait_ms=0.000
+21:59:09.669 [vk] t=109.2 frame 2441 30.0 fps max 34ms level - (191292 draws, 0 skipped, 10459 passes, 2113 dispatches (1220 chained), 547 flushes, wait 1ms, compile 0 (waited 0ms), fbcopy 0 (read 51708, breaks 191), upload 885.2MB, binds 26288 pipe 138216 sets (99649 only offsets), gpu mem 1056MB, 1645 textures)
+21:59:10.901 [fg] 2 s: 61 real, 61 generated, 0 dropped; framegen GPU 2.24 ms a frame; output period 16.7 ms; HUD mask on 61 real frames
+21:59:11.597 [diag] t+66s: real 30.0/s shown 60.0/s screen p50 16.7 p95 16.7 p99 16.7 ms | per real frame GPU 23.46 ms, CPU main 14.01 render 12.65 ms | GPU 615 MHz, CPU 2016/2803/3187 MHz, SoC 56 C
+21:59:11.669 [guest-copy-diag] mode=0 copied=878.24MB reused=379.29MB grow_saved=0.00MB tail_appends=0; vertex binds direct=246689 copied=0; same renderer interval
+21:59:11.669 [pipeline-wait-diag] waits=0 wait_ms=0.000
+21:59:11.669 [vk] t=111.2 frame 2501 30.0 fps max 35ms level - (182150 draws, 0 skipped, 10439 passes, 2345 dispatches (1385 chained), 539 flushes, wait 1ms, compile 0 (waited 0ms), fbcopy 0 (read 50153, breaks 235), upload 886.8MB, binds 26266 pipe 135527 sets (95526 only offsets), gpu mem 1056MB, 1670 textures)
+21:59:12.914 [fg] 2 s: 60 real, 60 generated, 0 dropped; framegen GPU 2.32 ms a frame; output period 16.7 ms; HUD mask on 60 real frames
+21:59:13.429 [kernel] core 0, last 30 s: 59938 takes, waited 954 ms in all (longest 7.5 ms), held 44% of the time
+21:59:13.597 [diag] t+68s: real 30.0/s shown 60.0/s screen p50 16.7 p95 16.7 p99 16.7 ms | per real frame GPU 23.47 ms, CPU main 13.44 render 14.48 ms | GPU 680 MHz, CPU 2016/2803/3187 MHz, SoC 57 C
+21:59:13.701 [guest-copy-diag] mode=0 copied=906.17MB reused=409.58MB grow_saved=0.00MB tail_appends=0; vertex binds direct=319942 copied=0; same renderer interval
+21:59:13.701 [pipeline-wait-diag] waits=0 wait_ms=0.000
+21:59:13.701 [vk] t=113.3 frame 2562 30.0 fps max 47ms level - (214244 draws, 1 skipped, 12374 passes, 2491 dispatches (1174 chained), 581 flushes, wait 1ms, compile 5 (waited 0ms), fbcopy 0 (read 49327, breaks 1245), upload 912.6MB, binds 27981 pipe 169718 sets (118245 only offsets), gpu mem 1056MB, 1690 textures)
+21:59:14.934 [fg] 2 s: 61 real, 61 generated, 0 dropped; framegen GPU 2.11 ms a frame; output period 16.7 ms; HUD mask on 61 real frames
+21:59:15.597 [diag] t+70s: real 30.0/s shown 60.0/s screen p50 16.7 p95 16.7 p99 16.7 ms | per real frame GPU 25.28 ms, CPU main 14.35 render 15.88 ms | GPU 615 MHz, CPU 2016/2803/3187 MHz, SoC 57 C
+21:59:15.701 [guest-copy-diag] mode=0 copied=900.88MB reused=440.69MB grow_saved=0.00MB tail_appends=0; vertex binds direct=377488 copied=0; same renderer interval
+21:59:15.702 [pipeline-wait-diag] waits=0 wait_ms=0.000
+21:59:15.702 [vk] t=115.3 frame 2622 30.0 fps max 34ms level - (240547 draws, 0 skipped, 12665 passes, 2475 dispatches (1184 chained), 608 flushes, wait 1ms, compile 0 (waited 0ms), fbcopy 0 (read 45381, breaks 1380), upload 907.6MB, binds 28969 pipe 197215 sets (137184 only offsets), gpu mem 1056MB, 1695 textures)
+21:59:16.967 [fg] 2 s: 61 real, 61 generated, 0 dropped; framegen GPU 2.22 ms a frame; output period 16.7 ms; HUD mask on 61 real frames
+21:59:17.597 [diag] t+72s: real 30.0/s shown 60.0/s screen p50 16.7 p95 16.7 p99 16.7 ms | per real frame GPU 25.02 ms, CPU main 14.57 render 16.28 ms | GPU 680 MHz, CPU 2016/2803/3187 MHz, SoC 57 C
+21:59:17.701 [guest-copy-diag] mode=0 copied=900.05MB reused=444.78MB grow_saved=0.00MB tail_appends=0; vertex binds direct=379539 copied=0; same renderer interval
+21:59:17.701 [pipeline-wait-diag] waits=0 wait_ms=0.000
+21:59:17.701 [pipe-warm] 10 s in play: new 0 programs, 0 pipelines; skipped draws: shader 0, pipeline 0; waits 0; set -> first draw p50 0 ms p95 0 ms (0, 0 never seen set); warm-up on: list 1751, programs 1074, pipelines made 1873, used 791, pending 0, 374.6 ms; upstream prewarm on, 0 queue drops
+21:59:17.701 [lrz] 10 s: 22958 passes with depth, 16940 begun with LRZ valid (predicted, Turnip's rules); made invalid by: always 301, fs depth 903, fs store 0 (of those without a depth write 0), direction 0, small clear 0, our clear draws 0
+21:59:17.701 [lrz]   602 x: first depth-tested draw's FS writes depth - fs c93c917911a2356d vs 5a29c2e07a7ea60a, pass 800x450, at draw 1, 3 vertices
+21:59:17.701 [lrz]   301 x: first depth-tested draw's FS writes depth - fs 2be2b4c654bc45c0 vs e8caa02670ba9565, pass 800x450, at draw 1, 3 vertices
+21:59:17.701 [lrz]   301 x: depth write + ALWAYS/NOT_EQUAL - fs e86e64e9436bb995 vs 8f45171c7392a0a7, pass 800x450, at draw 1, 3 vertices
+21:59:17.701 [lrz] all passes: draws writing depth 888313 (LRZ valid 882167): with a discard 217691, alpha-to-coverage 0; turning the pass's LRZ writes off: blend 0, a partial mask 562685, a slot without a format 10894 (the standard driver only); writing LRZ: standard driver 259887, lrzslots lab 260276
+21:59:17.701 [lrz] G-buffer (5+ colours): draws writing depth 572757 (LRZ valid 572456): with a discard 167502, alpha-to-coverage 0; turning the pass's LRZ writes off: blend 0, a partial mask 561863, a slot without a format 10894 (the standard driver only); writing LRZ: standard driver 0, lrzslots lab 389
+21:59:17.702 [alias] 10 s: 2179 draws into a level / layer other than 0 sampling a view that covers it (15177 since the start)
+21:59:17.703 [vk] t=117.3 frame 2682 30.0 fps max 34ms level - (241213 draws, 0 skipped, 12597 passes, 2492 dispatches (1286 chained), 623 flushes, wait 1ms, compile 0 (waited 0ms), fbcopy 0 (read 47082, breaks 1380), upload 906.6MB, binds 29311 pipe 196542 sets (137275 only offsets), gpu mem 1056MB, 1697 textures)
+21:59:18.967 [fg] 2 s: 60 real, 60 generated, 0 dropped; framegen GPU 2.18 ms a frame; output period 16.7 ms; HUD mask on 60 real frames
+21:59:19.601 [diag] t+74s: real 30.0/s shown 60.4/s screen p50 16.7 p95 16.7 p99 16.7 ms | per real frame GPU 25.29 ms, CPU main 14.56 render 16.00 ms | GPU 615 MHz, CPU 2016/2803/3187 MHz, SoC 57 C
+21:59:19.701 [guest-copy-diag] mode=0 copied=899.72MB reused=446.74MB grow_saved=0.00MB tail_appends=0; vertex binds direct=379656 copied=0; same renderer interval
+21:59:19.701 [pipeline-wait-diag] waits=0 wait_ms=0.000
+21:59:19.701 [vk] t=119.3 frame 2742 30.0 fps max 46ms level - (241766 draws, 0 skipped, 12549 passes, 2285 dispatches (1114 chained), 617 flushes, wait 1ms, compile 0 (waited 0ms), fbcopy 0 (read 46894, breaks 1380), upload 905.8MB, binds 28932 pipe 197374 sets (137406 only offsets), gpu mem 1056MB, 1696 textures)
+21:59:20.834 [vk] pipeline prewarm (running): 93 recorded (0 of them from menus and loading screens), queued 6 on the loading screens + 12 on the lane; made 6 by the workers in 0 ms + 12 on the lane in 1 ms; 0 memory stops; 1 list saves
+21:59:20.968 [fg] 2 s: 60 real, 60 generated, 0 dropped; framegen GPU 2.08 ms a frame; output period 16.7 ms; HUD mask on 60 real frames
+21:59:21.630 [diag] t+76s: real 30.0/s shown 59.6/s screen p50 16.7 p95 16.7 p99 16.7 ms | per real frame GPU 24.70 ms, CPU main 14.15 render 15.88 ms | GPU 615 MHz, CPU 2016/2803/3187 MHz, SoC 57 C
+21:59:21.714 [guest-copy-diag] mode=0 copied=898.10MB reused=439.13MB grow_saved=0.00MB tail_appends=0; vertex binds direct=371855 copied=0; same renderer interval
+21:59:21.714 [pipeline-wait-diag] waits=0 wait_ms=0.000
+21:59:21.714 [vk] t=121.3 frame 2802 29.8 fps max 47ms level - (238358 draws, 0 skipped, 12506 passes, 2184 dispatches (1037 chained), 618 flushes, wait 1ms, compile 0 (waited 0ms), fbcopy 0 (read 47476, breaks 1380), upload 904.0MB, binds 28589 pipe 195130 sets (136254 only offsets), gpu mem 1056MB, 1692 textures)
+21:59:23.002 [fg] 2 s: 61 real, 61 generated, 0 dropped; framegen GPU 2.26 ms a frame; output period 16.7 ms; HUD mask on 61 real frames
+21:59:23.631 [diag] t+78s: real 30.0/s shown 60.0/s screen p50 16.7 p95 16.7 p99 16.7 ms | per real frame GPU 25.06 ms, CPU main 14.13 render 15.53 ms | GPU 615 MHz, CPU 2016/2803/3187 MHz, SoC 56 C
+21:59:23.735 [guest-copy-diag] mode=0 copied=912.35MB reused=438.11MB grow_saved=0.00MB tail_appends=0; vertex binds direct=371495 copied=0; same renderer interval
+21:59:23.735 [pipeline-wait-diag] waits=0 wait_ms=0.000
+21:59:23.735 [vk] t=123.3 frame 2863 30.2 fps max 35ms level - (237931 draws, 0 skipped, 12787 passes, 2414 dispatches (1199 chained), 614 flushes, wait 1ms, compile 0 (waited 0ms), fbcopy 0 (read 47493, breaks 1403), upload 918.7MB, binds 28714 pipe 193308 sets (137209 only offsets), gpu mem 1056MB, 1692 textures)
+21:59:25.001 [fg] 2 s: 60 real, 60 generated, 0 dropped; framegen GPU 2.21 ms a frame; output period 16.7 ms; HUD mask on 60 real frames
+21:59:25.631 [diag] t+80s: real 30.0/s shown 60.0/s screen p50 16.7 p95 16.7 p99 16.7 ms | per real frame GPU 24.45 ms, CPU main 13.62 render 14.76 ms | GPU 615 MHz, CPU 2016/2803/3187 MHz, SoC 56 C
+21:59:25.768 [guest-copy-diag] mode=0 copied=906.39MB reused=406.08MB grow_saved=0.00MB tail_appends=0; vertex binds direct=329635 copied=0; same renderer interval
+21:59:25.768 [pipeline-wait-diag] waits=0 wait_ms=0.000
+21:59:25.768 [vk] t=125.3 frame 2924 30.0 fps max 35ms level - (217375 draws, 0 skipped, 12588 passes, 2112 dispatches (1048 chained), 601 flushes, wait 1ms, compile 0 (waited 0ms), fbcopy 0 (read 46912, breaks 1403), upload 912.1MB, binds 27253 pipe 174756 sets (123923 only offsets), gpu mem 1056MB, 1692 textures)
+21:59:27.034 [fg] 2 s: 61 real, 61 generated, 0 dropped; framegen GPU 2.19 ms a frame; output period 16.7 ms; HUD mask on 61 real frames
+21:59:27.635 [diag] t+82s: real 30.0/s shown 60.4/s screen p50 16.7 p95 16.7 p99 16.7 ms | per real frame GPU 24.14 ms, CPU main 14.16 render 14.67 ms | GPU 680 MHz, CPU 2016/2803/3187 MHz, SoC 57 C
+21:59:27.768 [guest-copy-diag] mode=0 copied=891.12MB reused=411.45MB grow_saved=0.00MB tail_appends=0; vertex binds direct=314968 copied=0; same renderer interval
+21:59:27.768 [pipeline-wait-diag] waits=0 wait_ms=0.000
+21:59:27.768 [pipe-warm] 10 s in play: new 0 programs, 0 pipelines; skipped draws: shader 0, pipeline 0; waits 0; set -> first draw p50 0 ms p95 0 ms (0, 0 never seen set); warm-up on: list 1751, programs 1074, pipelines made 1873, used 792, pending 0, 374.6 ms; upstream prewarm on, 0 queue drops
+21:59:27.768 [lrz] 10 s: 25466 passes with depth, 19046 begun with LRZ valid (predicted, Turnip's rules); made invalid by: always 302, fs depth 909, fs store 0 (of those without a depth write 0), direction 0, small clear 0, our clear draws 0
+21:59:27.768 [lrz]   604 x: first depth-tested draw's FS writes depth - fs c93c917911a2356d vs 5a29c2e07a7ea60a, pass 800x450, at draw 1, 3 vertices
+21:59:27.768 [lrz]   302 x: first depth-tested draw's FS writes depth - fs 2be2b4c654bc45c0 vs e8caa02670ba9565, pass 800x450, at draw 1, 3 vertices
+21:59:27.768 [lrz]   302 x: depth write + ALWAYS/NOT_EQUAL - fs e86e64e9436bb995 vs 8f45171c7392a0a7, pass 800x450, at draw 1, 3 vertices
+21:59:27.769 [lrz]   1 x: first depth-tested draw's FS writes depth - fs 713a8d1b2e7da299 vs 5a29c2e07a7ea60a, pass 400x225, at draw 1, 3 vertices
+21:59:27.769 [lrz]   1 x: first depth-tested draw's FS writes depth - fs a00006e7a0d386c1 vs e273a0ee898432c5, pass 200x112, at draw 1, 3 vertices
+21:59:27.769 [lrz]   1 x: first depth-tested draw's FS writes depth - fs a00006e7a0d386c1 vs e273a0ee898432c5, pass 100x56, at draw 1, 3 vertices
+21:59:27.769 [lrz] all passes: draws writing depth 951730 (LRZ valid 947559): with a discard 210378, alpha-to-coverage 0; turning the pass's LRZ writes off: blend 0, a partial mask 651220, a slot without a format 12829 (the standard driver only); writing LRZ: standard driver 243184, lrzslots lab 243364
+21:59:27.769 [lrz] G-buffer (5+ colours): draws writing depth 663335 (LRZ valid 663033): with a discard 168727, alpha-to-coverage 0; turning the pass's LRZ writes off: blend 0, a partial mask 650506, a slot without a format 12829 (the standard driver only); writing LRZ: standard driver 0, lrzslots lab 180
+21:59:27.769 [alias] 10 s: 2114 draws into a level / layer other than 0 sampling a view that covers it (17291 since the start)
+21:59:27.769 [vk] t=127.3 frame 2984 30.0 fps max 46ms level - (213494 draws, 0 skipped, 12257 passes, 1961 dispatches (1068 chained), 597 flushes, wait 1ms, compile 0 (waited 0ms), fbcopy 0 (read 49600, breaks 1380), upload 896.5MB, binds 27250 pipe 165880 sets (116172 only offsets), gpu mem 1056MB, 1692 textures)
+21:59:29.035 [fg] 2 s: 60 real, 60 generated, 0 dropped; framegen GPU 2.20 ms a frame; output period 16.7 ms; HUD mask on 60 real frames
+21:59:29.635 [diag] t+84s: real 30.0/s shown 60.0/s screen p50 16.7 p95 16.7 p99 16.7 ms | per real frame GPU 24.19 ms, CPU main 13.65 render 14.96 ms | GPU 615 MHz, CPU 2016/2803/3187 MHz, SoC 56 C
+21:59:29.768 [guest-copy-diag] mode=0 copied=892.07MB reused=431.54MB grow_saved=0.00MB tail_appends=0; vertex binds direct=337269 copied=0; same renderer interval
+21:59:29.768 [pipeline-wait-diag] waits=0 wait_ms=0.000
+21:59:29.768 [vk] t=129.3 frame 3044 30.0 fps max 47ms level - (225999 draws, 0 skipped, 12181 passes, 1873 dispatches (1014 chained), 593 flushes, wait 1ms, compile 0 (waited 0ms), fbcopy 0 (read 50013, breaks 1380), upload 897.3MB, binds 27504 pipe 175722 sets (124228 only offsets), gpu mem 1056MB, 1692 textures)
+21:59:31.068 [fg] 2 s: 61 real, 61 generated, 0 dropped; framegen GPU 2.21 ms a frame; output period 16.7 ms; HUD mask on 61 real frames
+21:59:31.635 [diag] t+86s: real 30.0/s shown 60.0/s screen p50 16.7 p95 16.7 p99 16.7 ms | per real frame GPU 25.12 ms, CPU main 14.81 render 15.12 ms | GPU 615 MHz, CPU 2016/2803/3187 MHz, SoC 57 C
+21:59:31.768 [guest-copy-diag] mode=0 copied=895.85MB reused=436.91MB grow_saved=0.00MB tail_appends=0; vertex binds direct=357411 copied=0; same renderer interval
+21:59:31.768 [pipeline-wait-diag] waits=0 wait_ms=0.000
+21:59:31.768 [vk] t=131.3 frame 3104 30.0 fps max 35ms level - (233181 draws, 0 skipped, 12349 passes, 2117 dispatches (1193 chained), 596 flushes, wait 1ms, compile 0 (waited 0ms), fbcopy 0 (read 49144, breaks 1380), upload 902.2MB, binds 28425 pipe 183750 sets (130486 only offsets), gpu mem 1056MB, 1597 textures)
+21:59:33.101 [fg] 2 s: 61 real, 61 generated, 0 dropped; framegen GPU 2.21 ms a frame; output period 16.7 ms; HUD mask on 61 real frames
+21:59:33.664 [diag] t+88s: real 30.0/s shown 59.6/s screen p50 16.7 p95 16.7 p99 16.7 ms | per real frame GPU 24.64 ms, CPU main 14.16 render 15.10 ms | GPU 615 MHz, CPU 2016/2803/3187 MHz, SoC 56 C
+21:59:33.768 [guest-copy-diag] mode=0 copied=893.80MB reused=409.78MB grow_saved=0.00MB tail_appends=0; vertex binds direct=344276 copied=0; same renderer interval
+21:59:33.768 [pipeline-wait-diag] waits=0 wait_ms=0.000
+21:59:33.768 [vk] t=133.3 frame 3164 30.0 fps max 35ms level - (225372 draws, 0 skipped, 12218 passes, 1738 dispatches (801 chained), 595 flushes, wait 1ms, compile 0 (waited 0ms), fbcopy 0 (read 44796, breaks 1380), upload 899.1MB, binds 27257 pipe 181463 sets (129183 only offsets), gpu mem 1056MB, 1562 textures)
+21:59:35.135 [fg] 2 s: 61 real, 61 generated, 0 dropped; framegen GPU 2.28 ms a frame; output period 16.7 ms; HUD mask on 61 real frames
+21:59:35.665 [diag] t+90s: real 30.0/s shown 60.0/s screen p50 16.7 p95 16.7 p99 16.7 ms | per real frame GPU 24.36 ms, CPU main 13.68 render 14.62 ms | GPU 615 MHz, CPU 2016/2803/3187 MHz, SoC 56 C
+21:59:35.767 [guest-copy-diag] mode=0 copied=895.12MB reused=404.22MB grow_saved=0.00MB tail_appends=0; vertex binds direct=341916 copied=0; same renderer interval
+21:59:35.768 [pipeline-wait-diag] waits=0 wait_ms=0.000
+21:59:35.768 [vk] t=135.3 frame 3224 30.0 fps max 35ms level - (224139 draws, 0 skipped, 12008 passes, 1710 dispatches (727 chained), 580 flushes, wait 1ms, compile 0 (waited 0ms), fbcopy 0 (read 43727, breaks 1380), upload 900.1MB, binds 26888 pipe 180904 sets (131103 only offsets), gpu mem 1056MB, 1563 textures)
+21:59:37.134 [fg] 2 s: 60 real, 60 generated, 0 dropped; framegen GPU 2.18 ms a frame; output period 16.7 ms; HUD mask on 60 real frames
+21:59:37.668 [diag] t+92s: real 30.0/s shown 60.4/s screen p50 16.7 p95 16.7 p99 16.7 ms | per real frame GPU 24.73 ms, CPU main 14.01 render 15.21 ms | GPU 680 MHz, CPU 2016/2803/3187 MHz, SoC 57 C
+21:59:37.767 [guest-copy-diag] mode=0 copied=897.06MB reused=439.22MB grow_saved=0.00MB tail_appends=0; vertex binds direct=364712 copied=0; same renderer interval
+21:59:37.768 [pipeline-wait-diag] waits=0 wait_ms=0.000
+21:59:37.768 [pipe-warm] 10 s in play: new 0 programs, 0 pipelines; skipped draws: shader 0, pipeline 0; waits 0; set -> first draw p50 0 ms p95 0 ms (0, 0 never seen set); warm-up on: list 1751, programs 1074, pipelines made 1873, used 805, pending 0, 374.6 ms; upstream prewarm on, 0 queue drops
+21:59:37.768 [lrz] 10 s: 25197 passes with depth, 19190 begun with LRZ valid (predicted, Turnip's rules); made invalid by: always 300, fs depth 900, fs store 0 (of those without a depth write 0), direction 0, small clear 0, our clear draws 0
+21:59:37.768 [lrz]   600 x: first depth-tested draw's FS writes depth - fs c93c917911a2356d vs 5a29c2e07a7ea60a, pass 800x450, at draw 1, 3 vertices
+21:59:37.768 [lrz]   300 x: first depth-tested draw's FS writes depth - fs 2be2b4c654bc45c0 vs e8caa02670ba9565, pass 800x450, at draw 1, 3 vertices
+21:59:37.768 [lrz]   300 x: depth write + ALWAYS/NOT_EQUAL - fs e86e64e9436bb995 vs 8f45171c7392a0a7, pass 800x450, at draw 1, 3 vertices
+21:59:37.768 [lrz] all passes: draws writing depth 950147 (LRZ valid 945174): with a discard 221971, alpha-to-coverage 0; turning the pass's LRZ writes off: blend 0, a partial mask 664223, a slot without a format 9143 (the standard driver only); writing LRZ: standard driver 246971, lrzslots lab 247057
+21:59:37.768 [lrz] G-buffer (5+ colours): draws writing depth 671884 (LRZ valid 671584): with a discard 195762, alpha-to-coverage 0; turning the pass's LRZ writes off: blend 0, a partial mask 662741, a slot without a format 9143 (the standard driver only); writing LRZ: standard driver 0, lrzslots lab 86
+21:59:37.768 [alias] 10 s: 2100 draws into a level / layer other than 0 sampling a view that covers it (19391 since the start)
+21:59:37.768 [vk] t=137.3 frame 3284 30.0 fps max 40ms level - (240672 draws, 0 skipped, 13144 passes, 1837 dispatches (917 chained), 598 flushes, wait 1ms, compile 0 (waited 0ms), fbcopy 0 (read 45486, breaks 2159), upload 907.5MB, binds 27998 pipe 191897 sets (142840 only offsets), gpu mem 1056MB, 1607 textures)
+21:59:39.135 [fg] 2 s: 60 real, 60 generated, 0 dropped; framegen GPU 2.21 ms a frame; output period 16.7 ms; HUD mask on 60 real frames
+21:59:39.669 [diag] t+94s: real 30.0/s shown 60.0/s screen p50 16.7 p95 16.7 p99 16.7 ms | per real frame GPU 24.90 ms, CPU main 14.00 render 15.37 ms | GPU 615 MHz, CPU 2016/2803/3187 MHz, SoC 56 C
+21:59:39.770 [guest-copy-diag] mode=0 copied=895.57MB reused=445.93MB grow_saved=0.00MB tail_appends=0; vertex binds direct=372656 copied=0; same renderer interval
+21:59:39.771 [pipeline-wait-diag] waits=0 wait_ms=0.000
+21:59:39.771 [vk] t=139.3 frame 3344 30.0 fps max 36ms level - (244088 draws, 0 skipped, 13416 passes, 1806 dispatches (834 chained), 606 flushes, wait 1ms, compile 0 (waited 0ms), fbcopy 0 (read 47934, breaks 2520), upload 901.1MB, binds 27740 pipe 194651 sets (146165 only offsets), gpu mem 1056MB, 1625 textures)
+21:59:41.168 [fg] 2 s: 61 real, 61 generated, 0 dropped; framegen GPU 2.14 ms a frame; output period 16.7 ms; HUD mask on 61 real frames
+21:59:41.697 [diag] t+96s: real 30.0/s shown 59.6/s screen p50 16.7 p95 16.7 p99 16.7 ms | per real frame GPU 24.80 ms, CPU main 13.52 render 15.45 ms | GPU 615 MHz, CPU 2016/2803/3187 MHz, SoC 57 C
+21:59:41.801 [guest-copy-diag] mode=0 copied=910.14MB reused=450.44MB grow_saved=0.00MB tail_appends=0; vertex binds direct=377614 copied=0; same renderer interval
+21:59:41.801 [pipeline-wait-diag] waits=0 wait_ms=0.000
+21:59:41.801 [vk] t=141.4 frame 3405 30.0 fps max 46ms level - (247783 draws, 0 skipped, 13823 passes, 1960 dispatches (937 chained), 611 flushes, wait 1ms, compile 0 (waited 0ms), fbcopy 0 (read 48113, breaks 2562), upload 915.3MB, binds 28224 pipe 196507 sets (148105 only offsets), gpu mem 1056MB, 1625 textures)
+21:59:43.169 [fg] 2 s: 60 real, 60 generated, 0 dropped; framegen GPU 2.20 ms a frame; output period 16.7 ms; HUD mask on 60 real frames
+21:59:43.431 [kernel] core 0, last 30 s: 63664 takes, waited 966 ms in all (longest 6.6 ms), held 44% of the time
+21:59:43.701 [diag] t+98s: real 30.0/s shown 60.4/s screen p50 16.7 p95 16.7 p99 16.7 ms | per real frame GPU 24.92 ms, CPU main 14.41 render 15.34 ms | GPU 615 MHz, CPU 2016/2803/3187 MHz, SoC 57 C
+21:59:43.801 [guest-copy-diag] mode=0 copied=895.16MB reused=435.30MB grow_saved=0.00MB tail_appends=0; vertex binds direct=365793 copied=0; same renderer interval
+21:59:43.801 [pipeline-wait-diag] waits=0 wait_ms=0.000
+21:59:43.801 [vk] t=143.4 frame 3465 30.0 fps max 47ms level - (241172 draws, 0 skipped, 13324 passes, 1780 dispatches (954 chained), 603 flushes, wait 1ms, compile 0 (waited 0ms), fbcopy 0 (read 47671, breaks 2520), upload 900.1MB, binds 27521 pipe 191804 sets (144161 only offsets), gpu mem 1056MB, 1626 textures)
+21:59:45.201 [fg] 2 s: 61 real, 61 generated, 0 dropped; framegen GPU 2.26 ms a frame; output period 16.7 ms; HUD mask on 61 real frames
+21:59:45.732 [diag] t+100s: real 30.0/s shown 59.6/s screen p50 16.7 p95 16.7 p99 16.7 ms | per real frame GPU 24.92 ms, CPU main 14.32 render 16.03 ms | GPU 680 MHz, CPU 2016/2803/3187 MHz, SoC 61 C
+21:59:45.801 [guest-copy-diag] mode=0 copied=899.87MB reused=447.69MB grow_saved=0.00MB tail_appends=0; vertex binds direct=389641 copied=0; same renderer interval
+21:59:45.801 [pipeline-wait-diag] waits=0 wait_ms=0.000
+21:59:45.801 [vk] t=145.4 frame 3525 30.0 fps max 35ms level - (252942 draws, 0 skipped, 13559 passes, 1861 dispatches (1101 chained), 610 flushes, wait 1ms, compile 11 (waited 0ms), fbcopy 0 (read 47466, breaks 2524), upload 905.0MB, binds 28739 pipe 202013 sets (151066 only offsets), gpu mem 1056MB, 1628 textures)
+21:59:47.210 [fg] 2 s: 60 real, 60 generated, 0 dropped; framegen GPU 2.06 ms a frame; output period 16.7 ms; HUD mask on 60 real frames
+21:59:47.734 [diag] t+102s: real 30.0/s shown 60.4/s screen p50 16.7 p95 16.7 p99 16.7 ms | per real frame GPU 25.51 ms, CPU main 14.79 render 17.67 ms | GPU 680 MHz, CPU 2016/2803/3187 MHz, SoC 59 C
+21:59:47.801 [guest-copy-diag] mode=0 copied=908.01MB reused=521.48MB grow_saved=0.00MB tail_appends=0; vertex binds direct=472348 copied=0; same renderer interval
+21:59:47.801 [pipeline-wait-diag] waits=0 wait_ms=0.000
+21:59:47.801 [pipe-warm] 10 s in play: new 0 programs, 0 pipelines; skipped draws: shader 0, pipeline 0; waits 0; set -> first draw p50 0 ms p95 0 ms (0, 0 never seen set); warm-up on: list 1751, programs 1079, pipelines made 1879, used 815, pending 0, 378.0 ms; upstream prewarm on, 0 queue drops
+21:59:47.801 [lrz] 10 s: 28214 passes with depth, 21670 begun with LRZ valid (predicted, Turnip's rules); made invalid by: always 301, fs depth 903, fs store 0 (of those without a depth write 0), direction 0, small clear 0, our clear draws 0
+21:59:47.801 [lrz]   602 x: first depth-tested draw's FS writes depth - fs c93c917911a2356d vs 5a29c2e07a7ea60a, pass 800x450, at draw 1, 3 vertices
+21:59:47.801 [lrz]   301 x: first depth-tested draw's FS writes depth - fs 2be2b4c654bc45c0 vs e8caa02670ba9565, pass 800x450, at draw 1, 3 vertices
+21:59:47.801 [lrz]   301 x: depth write + ALWAYS/NOT_EQUAL - fs e86e64e9436bb995 vs 8f45171c7392a0a7, pass 800x450, at draw 1, 3 vertices
+21:59:47.802 [lrz] all passes: draws writing depth 1069045 (LRZ valid 1063834): with a discard 261119, alpha-to-coverage 0; turning the pass's LRZ writes off: blend 0, a partial mask 804228, a slot without a format 15474 (the standard driver only); writing LRZ: standard driver 233590, lrzslots lab 233708
+21:59:47.802 [lrz] G-buffer (5+ colours): draws writing depth 818259 (LRZ valid 817958): with a discard 249088, alpha-to-coverage 0; turning the pass's LRZ writes off: blend 0, a partial mask 802785, a slot without a format 15474 (the standard driver only); writing LRZ: standard driver 0, lrzslots lab 118
+21:59:47.802 [alias] 10 s: 2107 draws into a level / layer other than 0 sampling a view that covers it (21498 since the start)
+21:59:47.802 [vk] t=147.4 frame 3585 30.0 fps max 43ms level - (294643 draws, 0 skipped, 11255 passes, 1817 dispatches (931 chained), 641 flushes, wait 1ms, compile 0 (waited 0ms), fbcopy 0 (read 46728, breaks 547), upload 913.3MB, binds 28108 pipe 240687 sets (180530 only offsets), gpu mem 1056MB, 1636 textures)
+21:59:47.900 [ipc] STUB prepo:u cmd 10105 (in 40 bytes, x1 a1 b0 c0) -> ok
+21:59:49.235 [fg] 2 s: 61 real, 61 generated, 0 dropped; framegen GPU 2.25 ms a frame; output period 16.7 ms; HUD mask on 61 real frames
+21:59:49.764 [diag] t+104s: real 30.0/s shown 59.6/s screen p50 16.7 p95 16.7 p99 16.7 ms | per real frame GPU 25.45 ms, CPU main 14.89 render 17.06 ms | GPU 680 MHz, CPU 2016/2803/3187 MHz, SoC 58 C
+21:59:49.801 [guest-copy-diag] mode=0 copied=907.57MB reused=528.58MB grow_saved=0.00MB tail_appends=0; vertex binds direct=473737 copied=0; same renderer interval
+21:59:49.801 [pipeline-wait-diag] waits=0 wait_ms=0.000
+21:59:49.801 [vk] t=149.4 frame 3645 30.0 fps max 35ms level - (294601 draws, 0 skipped, 10588 passes, 1970 dispatches (1094 chained), 634 flushes, wait 1ms, compile 0 (waited 0ms), fbcopy 0 (read 44617, breaks 216), upload 913.1MB, binds 27487 pipe 240832 sets (182506 only offsets), gpu mem 1056MB, 1637 textures)
+21:59:51.267 [fg] 2 s: 61 real, 61 generated, 0 dropped; framegen GPU 2.03 ms a frame; output period 16.7 ms; HUD mask on 61 real frames
+21:59:51.764 [diag] t+106s: real 30.0/s shown 60.0/s screen p50 16.7 p95 16.7 p99 16.7 ms | per real frame GPU 24.84 ms, CPU main 14.27 render 17.21 ms | GPU 615 MHz, CPU 2016/2803/3187 MHz, SoC 58 C
+21:59:51.801 [guest-copy-diag] mode=0 copied=905.06MB reused=522.87MB grow_saved=0.00MB tail_appends=0; vertex binds direct=467944 copied=0; same renderer interval
+21:59:51.801 [pipeline-wait-diag] waits=0 wait_ms=0.000
+21:59:51.801 [vk] t=151.4 frame 3705 30.0 fps max 36ms level - (287968 draws, 0 skipped, 10661 passes, 2238 dispatches (1332 chained), 627 flushes, wait 1ms, compile 0 (waited 0ms), fbcopy 0 (read 44381, breaks 196), upload 911.2MB, binds 27177 pipe 237801 sets (182166 only offsets), gpu mem 1056MB, 1636 textures)
+21:59:53.268 [fg] 2 s: 60 real, 60 generated, 0 dropped; framegen GPU 2.14 ms a frame; output period 16.7 ms; HUD mask on 60 real frames
+21:59:53.764 [diag] t+108s: real 30.0/s shown 60.0/s screen p50 16.7 p95 16.7 p99 16.7 ms | per real frame GPU 25.42 ms, CPU main 14.19 render 16.78 ms | GPU 680 MHz, CPU 2016/2803/3187 MHz, SoC 59 C
+21:59:53.801 [guest-copy-diag] mode=0 copied=904.12MB reused=523.31MB grow_saved=0.00MB tail_appends=0; vertex binds direct=477752 copied=0; same renderer interval
+21:59:53.801 [pipeline-wait-diag] waits=0 wait_ms=0.000
+21:59:53.801 [vk] t=153.4 frame 3765 30.0 fps max 37ms level - (292845 draws, 0 skipped, 10842 passes, 1921 dispatches (1017 chained), 627 flushes, wait 1ms, compile 0 (waited 0ms), fbcopy 0 (read 45103, breaks 380), upload 909.5MB, binds 27543 pipe 244086 sets (187246 only offsets), gpu mem 1056MB, 1649 textures)
+21:59:55.301 [fg] 2 s: 61 real, 61 generated, 0 dropped; framegen GPU 2.06 ms a frame; output period 16.7 ms; HUD mask on 61 real frames
+21:59:55.768 [diag] t+110s: real 30.0/s shown 60.4/s screen p50 16.7 p95 16.7 p99 16.7 ms | per real frame GPU 24.69 ms, CPU main 14.15 render 16.56 ms | GPU 615 MHz, CPU 2016/2803/3187 MHz, SoC 58 C
+21:59:55.801 [guest-copy-diag] mode=0 copied=902.32MB reused=503.81MB grow_saved=0.00MB tail_appends=0; vertex binds direct=450543 copied=0; same renderer interval
+21:59:55.801 [pipeline-wait-diag] waits=0 wait_ms=0.000
+21:59:55.801 [vk] t=155.4 frame 3825 30.0 fps max 35ms level - (276601 draws, 0 skipped, 11022 passes, 1754 dispatches (834 chained), 618 flushes, wait 1ms, compile 0 (waited 0ms), fbcopy 0 (read 48384, breaks 810), upload 907.6MB, binds 26780 pipe 231705 sets (176767 only offsets), gpu mem 1056MB, 1650 textures)
+21:59:57.301 [fg] 2 s: 60 real, 60 generated, 0 dropped; framegen GPU 2.19 ms a frame; output period 16.7 ms; HUD mask on 60 real frames
+21:59:57.798 [diag] t+113s: real 30.0/s shown 59.6/s screen p50 16.7 p95 16.7 p99 16.7 ms | per real frame GPU 24.45 ms, CPU main 14.03 render 15.50 ms | GPU 615 MHz, CPU 2016/2803/3187 MHz, SoC 58 C
+21:59:57.801 [guest-copy-diag] mode=0 copied=895.41MB reused=440.55MB grow_saved=0.00MB tail_appends=0; vertex binds direct=369820 copied=0; same renderer interval
+21:59:57.801 [pipeline-wait-diag] waits=0 wait_ms=0.000
+21:59:57.801 [pipe-warm] 10 s in play: new 0 programs, 0 pipelines; skipped draws: shader 0, pipeline 0; waits 0; set -> first draw p50 0 ms p95 0 ms (0, 0 never seen set); warm-up on: list 1751, programs 1079, pipelines made 1879, used 818, pending 0, 378.0 ms; upstream prewarm on, 0 queue drops
+21:59:57.801 [lrz] 10 s: 21408 passes with depth, 14732 begun with LRZ valid (predicted, Turnip's rules); made invalid by: always 300, fs depth 900, fs store 0 (of those without a depth write 0), direction 0, small clear 0, our clear draws 0
+21:59:57.801 [lrz]   600 x: first depth-tested draw's FS writes depth - fs c93c917911a2356d vs 5a29c2e07a7ea60a, pass 800x450, at draw 1, 3 vertices
+21:59:57.801 [lrz]   300 x: first depth-tested draw's FS writes depth - fs 2be2b4c654bc45c0 vs e8caa02670ba9565, pass 800x450, at draw 1, 3 vertices
+21:59:57.801 [lrz]   300 x: depth write + ALWAYS/NOT_EQUAL - fs e86e64e9436bb995 vs 8f45171c7392a0a7, pass 800x450, at draw 1, 3 vertices
+21:59:57.801 [lrz] all passes: draws writing depth 1178713 (LRZ valid 1174208): with a discard 334100, alpha-to-coverage 0; turning the pass's LRZ writes off: blend 0, a partial mask 925867, a slot without a format 16682 (the standard driver only); writing LRZ: standard driver 217889, lrzslots lab 218278
+21:59:57.801 [lrz] G-buffer (5+ colours): draws writing depth 941827 (LRZ valid 941527): with a discard 318963, alpha-to-coverage 0; turning the pass's LRZ writes off: blend 0, a partial mask 925145, a slot without a format 16682 (the standard driver only); writing LRZ: standard driver 0, lrzslots lab 389
+21:59:57.802 [alias] 10 s: 2100 draws into a level / layer other than 0 sampling a view that covers it (23598 since the start)
+21:59:57.802 [vk] t=157.4 frame 3885 30.0 fps max 35ms level - (244206 draws, 0 skipped, 12497 passes, 1637 dispatches (901 chained), 596 flushes, wait 1ms, compile 0 (waited 0ms), fbcopy 0 (read 41933, breaks 2424), upload 900.2MB, binds 27019 pipe 197263 sets (148464 only offsets), gpu mem 1056MB, 1642 textures)
+21:59:59.334 [fg] 2 s: 61 real, 61 generated, 0 dropped; framegen GPU 2.26 ms a frame; output period 16.7 ms; HUD mask on 61 real frames
+21:59:59.801 [diag] t+115s: real 30.0/s shown 60.4/s screen p50 16.7 p95 16.7 p99 16.7 ms | per real frame GPU 23.57 ms, CPU main 14.18 render 14.28 ms | GPU 615 MHz, CPU 2016/2803/3187 MHz, SoC 58 C
+21:59:59.801 [guest-copy-diag] mode=0 copied=891.16MB reused=429.74MB grow_saved=0.00MB tail_appends=0; vertex binds direct=335539 copied=0; same renderer interval
+21:59:59.802 [pipeline-wait-diag] waits=0 wait_ms=0.000
+21:59:59.802 [vk] t=159.4 frame 3945 30.0 fps max 36ms level - (216802 draws, 0 skipped, 10670 passes, 2133 dispatches (1059 chained), 578 flushes, wait 1ms, compile 0 (waited 0ms), fbcopy 0 (read 46172, breaks 406), upload 897.5MB, binds 24519 pipe 170942 sets (127442 only offsets), gpu mem 1056MB, 1611 textures)
+22:00:01.367 [fg] 2 s: 61 real, 61 generated, 0 dropped; framegen GPU 2.46 ms a frame; output period 16.7 ms; HUD mask on 61 real frames
+22:00:01.831 [diag] t+117s: real 30.0/s shown 59.6/s screen p50 16.7 p95 16.7 p99 16.7 ms | per real frame GPU 24.78 ms, CPU main 14.23 render 15.89 ms | GPU 615 MHz, CPU 2016/2803/3187 MHz, SoC 58 C
+22:00:01.835 [guest-copy-diag] mode=0 copied=913.69MB reused=538.50MB grow_saved=0.00MB tail_appends=0; vertex binds direct=436113 copied=0; same renderer interval
+22:00:01.835 [pipeline-wait-diag] waits=0 wait_ms=0.000
+22:00:01.835 [vk] t=161.4 frame 4006 30.0 fps max 55ms level - (272510 draws, 0 skipped, 10628 passes, 1693 dispatches (881 chained), 609 flushes, wait 1ms, compile 0 (waited 0ms), fbcopy 0 (read 42758, breaks 230), upload 918.6MB, binds 27223 pipe 229911 sets (178581 only offsets), gpu mem 1056MB, 1588 textures)
+22:00:03.368 [fg] 2 s: 60 real, 60 generated, 0 dropped; framegen GPU 2.13 ms a frame; output period 16.7 ms; HUD mask on 60 real frames
+22:00:03.834 [diag] t+119s: real 30.0/s shown 60.4/s screen p50 16.7 p95 16.7 p99 16.7 ms | per real frame GPU 24.43 ms, CPU main 13.60 render 13.93 ms | GPU 680 MHz, CPU 2016/2803/3187 MHz, SoC 58 C
+22:00:03.835 [guest-copy-diag] mode=0 copied=885.95MB reused=441.29MB grow_saved=0.00MB tail_appends=0; vertex binds direct=317242 copied=0; same renderer interval
+22:00:03.835 [pipeline-wait-diag] waits=0 wait_ms=0.000
+22:00:03.835 [vk] t=163.4 frame 4066 30.0 fps max 48ms level - (213463 draws, 0 skipped, 10147 passes, 1853 dispatches (1070 chained), 575 flushes, wait 1ms, compile 0 (waited 0ms), fbcopy 0 (read 45012, breaks 60), upload 891.2MB, binds 24397 pipe 164575 sets (125629 only offsets), gpu mem 1056MB, 1596 textures)
+22:00:05.714 [diag] ===== performance diagnosis: 120 s, 7155 presents (7121 in gameplay, 34 in menus or events)
+22:00:05.714 [diag] run: driver turnip_amaral_27.0.0-devel_v5.9.19.1 (turnip Mesa driver Mesa 27.0.0-devel (git-8e0f6be875)) | LRZ on | internal resolution 1x | frame generation 2x | frame rate 60 | sync lag on
+22:00:05.714 [diag] pipelines: new in play: 7 programs, 93 pipelines (new shaders 57, FS seen + new VS 3, VS seen + new FS 23, both seen 1, state only 9); skipped draws 101, waits 7; warm-up on, list 1751 (0 seed), made 1879, used 828; upstream prewarm on
+22:00:05.714 [diag] details: driver file sha256 409218094d6c680d9d4ee706bac21ac77d0b2911a7657e4cf2ee5636dd25c6d7 build-id bf956f6e9604a40d46bfa8762e3ead1a6aea6550, driverID 18, API 1.4.368 | Android 13 (API 33), kernel 5.15.123-android13-8-g94ea6c79c823, Odin2 Portal, SoC QCS8550, KGSL Adreno740v2, chip id 0x43050a01 | GPU memory on (placed, windows), in-place target reads on (in place), AA FXAA, upscaler SGSR 1, driver variables "LARECOMP_COMPARE=firstpart" (TU_DEBUG "") | pipeline cache at start 20578 KB (warm), SPIR-V cache misses so far 0
+22:00:05.714 [diag] GPU per pass kind, a gameplay frame sampled every 30: heaviest 2 s window (#18) 33.16 ms a frame, typical (#11, the median) 32.16 ms, lightest (#10) 29.97 ms; kinds by the typical's time:
+22:00:05.714 [diag]     8.718 ms (heaviest   8.446, lightest   6.871)  pass: 6 color 1600x900 fmt 0x25, depth yes
+22:00:05.714 [diag]     3.457 ms (heaviest   3.359, lightest   3.375)  pass: 1 color 1920x1080 fmt 0x3d, depth no
+22:00:05.714 [diag]     2.789 ms (heaviest   3.014, lightest   2.472)  pass: 0 color 0x0 fmt 0, depth yes
+22:00:05.714 [diag]     2.450 ms (heaviest   2.312, lightest   2.421)  pass: 8 color 1600x900 fmt 0x25, depth yes
+22:00:05.714 [diag]     2.065 ms (heaviest   2.113, lightest   2.046)  framegen: generation (LSFG) and the queue between
+22:00:05.715 [diag]     1.915 ms (heaviest   2.791, lightest   1.473)  pass: 1 color 1920x1080 fmt 0x25, depth no
+22:00:05.715 [diag]     1.531 ms (heaviest   2.083, lightest   2.081)  pass: 1 color 1600x900 fmt 0x3f, depth yes
+22:00:05.715 [diag]     0.833 ms (heaviest   0.000, lightest   0.821)  framegen: HUD over a generated frame
+22:00:05.715 [diag]     0.676 ms (heaviest   0.652, lightest   0.627)  framegen: HUD mask 1920x1080 (half)
+22:00:05.715 [diag]     0.630 ms (heaviest   0.572, lightest   0.620)  scene upscale 1600x900 -> 1920x1080: sgsr1
+22:00:05.715 [diag]     0.566 ms (heaviest   0.496, lightest   0.551)  pass: 6 color 800x450 fmt 0x25, depth yes
+22:00:05.715 [diag]     0.531 ms (heaviest   0.485, lightest   0.510)  present: fxaa  1920x1080 -> 1920x1080
+22:00:05.715 [diag]     0.468 ms (heaviest   0.478, lightest   0.623)  pass: 1 color 800x450 fmt 0x29, depth yes
+22:00:05.715 [diag]     0.425 ms (heaviest   0.394, lightest   0.435)  pass: 1 color 64x64 fmt 0x3f, depth yes
+22:00:05.715 [diag]     0.370 ms (heaviest   0.367, lightest   0.395)  pass: 1 color 96x96 fmt 0x1, depth no
+22:00:05.715 [diag]     0.311 ms (heaviest   0.286, lightest   0.313)  present: the final image drawn to the window
+22:00:05.715 [diag] summary: 29.96 real frames a second | screen p50 16.72 p95 16.73 p99 16.73 ms | GPU 24.18 ms per real frame | GPU 646 MHz | CPU clusters 2016/2803/3187 MHz | SoC 49-61 C
+22:00:05.715 [diag] -- real frames (each a frame the game drew, generated ones aside; times from one to the next): 3561 in gameplay
+22:00:05.715 [diag] real frame time: 3561 frames, mean 33.37, p50 33.33, p95 33.57, p99 35.25, max 103.80 ms
+22:00:05.716 [diag] render thread CPU per real frame: 3561 frames, mean 15.15, p50 15.30, p95 18.65, p99 20.54, max 100.19 ms
+22:00:05.717 [diag] main thread CPU per real frame: 3561 frames, mean 13.95, p50 13.99, p95 17.30, p99 20.06, max 38.23 ms
+22:00:05.718 [diag] GPU busy per real frame (timestamps): 3561 frames, mean 24.17, p50 24.49, p95 44.80, p99 47.66, max 51.88 ms
+22:00:05.719 [diag] per real frame, mean over all gameplay real frames / the middle half (frame time 33.3-33.4 ms) / the slowest 5% (33.6 ms and over): 3561 / 1788 / 182 frames
+22:00:05.719 [diag]   frame time ms                   33.37      33.33      35.52
+22:00:05.719 [diag]   render CPU ms                   15.15      15.15      14.78
+22:00:05.719 [diag]   main CPU ms                     13.95      14.00      13.02
+22:00:05.719 [diag]   GPU busy ms                     24.17      24.60      26.89
+22:00:05.719 [diag]   draws                         3841.76    3886.40    3278.69
+22:00:05.719 [diag]   passes                         194.02     195.03     173.68
+22:00:05.719 [diag]   flushes                          9.88       9.91       9.23
+22:00:05.719 [diag]   dispatches                      30.82      31.21      26.24
+22:00:05.719 [diag]   pipe_binds                     463.86     467.01     412.43
+22:00:05.719 [diag]   set_binds                     3112.04    3154.35    2660.64
+22:00:05.719 [diag]   set_binds_offsets_only        2281.54    2312.13    1954.96
+22:00:05.719 [diag]   inplace_breaks                  17.70      18.41      13.61
+22:00:05.719 [diag]   feedback_copies                  0.00       0.00       0.00
+22:00:05.720 [diag]   gpu_wait_us                     40.59      15.74     179.18
+22:00:05.720 [diag]   submit_us                      325.50     326.64     308.04
+22:00:05.720 [diag]   guest_reused_kb               7441.97    7501.37    6464.82
+22:00:05.720 [diag]   up_cb_kb                     14945.02   15095.93   13216.85
+22:00:05.720 [diag]   up_vertex_kb                     0.00       0.00       0.00
+22:00:05.720 [diag]   up_index_kb                      0.00       0.00       0.00
+22:00:05.720 [diag]   up_gmem_kb                       2.19       2.05       3.60
+22:00:05.720 [diag]   up_cbwin_kb                      0.00       0.00       0.00
+22:00:05.720 [diag]   up_texture_kb                   49.31      29.09     407.62
+22:00:05.720 [diag]   up_other_kb                     86.87      87.70      77.36
+22:00:05.720 [diag] -- frames (the time between two vkQueuePresentKHR on the render thread)
+22:00:05.721 [diag] present interval, gameplay: 7121 frames, mean 16.69, p50 15.93, p95 30.03, p99 30.67, max 114.29 ms
+22:00:05.722 [diag]   of which with the sampler on: 3600 frames, mean 16.70, p50 15.67, p95 30.06, p99 30.92, max 77.20 ms
+22:00:05.723 [diag]   of which with the sampler off: 3521 frames, mean 16.68, p50 16.11, p95 30.01, p99 30.51, max 114.29 ms
+22:00:05.724 [diag] interval between images as the screen showed them: 7087 frames, mean 16.84, p50 16.72, p95 16.73, p99 16.73, max 100.32 ms
+22:00:05.726 [diag] acquire (vkAcquireNextImageKHR), gameplay: 7121 frames, mean 0.03, p50 0.03, p95 0.06, p99 0.08, max 0.15 ms
+22:00:05.728 [diag] present call (vkQueuePresentKHR), gameplay: 7121 frames, mean 2.14, p50 0.77, p95 4.38, p99 11.55, max 21.09 ms
+22:00:05.728 [diag] -- A/B: the frame's first submission after 150 draws (LARECOMP_COMPARE=firstpart) (on / off, alternating every 10 s; gameplay frames)
+22:00:05.728 [diag] (the first 10 s left out of both sides)
+22:00:05.728 [diag] real frames a second with it ON : 30.00 (1501 in 50.0 s)
+22:00:05.728 [diag] real frames a second with it OFF: 29.98 (1798 in 60.0 s)
+22:00:05.729 [diag] interval as the screen showed it, ON : 2983 frames, mean 16.72, p50 16.72, p95 16.73, p99 16.73, max 16.84 ms
+22:00:05.730 [diag] interval as the screen showed it, OFF: 3553 frames, mean 16.76, p50 16.72, p95 16.73, p99 16.73, max 100.32 ms
+22:00:05.731 [diag] present interval, ON : 3003 frames, mean 16.66, p50 16.78, p95 30.01, p99 30.47, max 41.45 ms
+22:00:05.731 [diag] present interval, OFF: 3593 frames, mean 16.69, p50 15.89, p95 29.96, p99 30.39, max 114.29 ms
+22:00:05.732 [diag] render thread CPU per interval, ON : 3003 frames, mean 7.65, p50 1.32, p95 17.26, p99 19.21, max 31.56 ms
+22:00:05.733 [diag] render thread CPU per interval, OFF: 3593 frames, mean 7.83, p50 9.80, p95 17.29, p99 18.92, max 113.72 ms
+22:00:05.734 [diag] main thread CPU per interval, ON : 3003 frames, mean 7.17, p50 6.74, p95 13.72, p99 15.75, max 24.20 ms
+22:00:05.735 [diag] main thread CPU per interval, OFF: 3593 frames, mean 7.15, p50 6.82, p95 13.66, p99 15.61, max 24.64 ms
+22:00:05.736 [diag] GPU busy per interval (use the mean), ON : 3003 frames, mean 12.31, p50 11.45, p95 23.61, p99 24.24, max 25.91 ms
+22:00:05.737 [diag] GPU busy per interval (use the mean), OFF: 3593 frames, mean 12.47, p50 15.86, p95 24.01, p99 24.94, max 26.55 ms
+22:00:05.737 [diag] CPU clusters mean MHz with it ON : [0] 2016 [1] 2803 [2] 3187
+22:00:05.737 [diag] CPU clusters mean MHz with it OFF: [0] 2016 [1] 2803 [2] 3187
+22:00:05.737 [diag] -- GPU (timestamps at each submission's start and end, idle excluded)
+22:00:05.739 [diag] GPU busy per present interval, gameplay (use the mean): 7121 frames, mean 12.09, p50 3.26, p95 23.81, p99 24.73, max 27.61 ms
+22:00:05.739 [diag] GPU timestamps read in the window: 35566 counted, 0 inside an earlier one's span (0.0 ms of their own), 0 not ready, 0 end before start, 0 never read
+22:00:05.739 [diag] GPU timestamps left out as ahead of the host's time (since the start): 0, last ends left behind as stale: 3; texture checks on the helper thread: 191659, 1 found differing; views of format-listed render targets in another format (given their own: a possible wrong colour): 0
+22:00:05.739 [diag] final composition (the game image into the window + the menus / overlay): 34 frames, mean 0.82, p50 0.87, p95 0.93, p99 0.96, max 0.96 ms
+22:00:05.739 [diag] -- device (every 2 s)
+22:00:05.739 [diag] CPU clusters MHz (min / mean / max): [0] 2016 / 2016 / 2016 [1] 2803 / 2803 / 2803 [2] 3187 / 3187 / 3187
+22:00:05.739 [diag] GPU clock MHz (min / mean / max): 615 / 646 / 680
+22:00:05.739 [diag] SoC temperature 49-61 C
+22:00:05.739 [diag] -- timeline (every 2 s: real / presented frames a second, the screen's p50 / p95 / p99 ms, per real frame GPU / CPU main / CPU render ms, GPU MHz, CPU clusters MHz, SoC C)
+22:00:05.739 [diag] t+  2s  29.9  59.9 |  16.7  16.7  16.7 |  3.49  2.47  2.42 |  615 | 2016/2803/3187 | 50
+22:00:05.739 [diag] t+  4s  28.5  56.7 |  16.7  16.7  50.2 | 13.96  8.82 11.82 |  615 | 2016/2803/3187 | 49
+22:00:05.739 [diag] t+  6s  30.0  60.5 |  16.7  16.7  16.7 | 21.03 11.01 12.33 |  615 | 2016/2803/3187 | 49
+22:00:05.739 [diag] t+  8s  30.0  47.8 |  16.7  33.5  50.2 | 38.72 21.06 23.66 |  615 | 2016/2803/3187 | 50
+22:00:05.739 [diag] t+ 10s  30.0  54.5 |  16.7  33.5  33.5 | 30.17 17.22 19.08 |  680 | 2016/2803/3187 | 51
+22:00:05.739 [diag] t+ 12s  30.0  60.4 |  16.7  16.7  16.7 | 25.30 13.99 15.41 |  680 | 2016/2803/3187 | 52
+22:00:05.739 [diag] t+ 14s  30.0  60.0 |  16.7  16.7  16.7 | 25.23 13.76 14.89 |  680 | 2016/2803/3187 | 52
+22:00:05.739 [diag] t+ 16s  29.4  57.9 |  16.7  16.7  33.4 | 24.73 13.45 16.30 |  680 | 2016/2803/3187 | 54
+22:00:05.739 [diag] t+ 18s  30.0  60.0 |  16.7  16.7  16.7 | 25.28 14.99 15.25 |  680 | 2016/2803/3187 | 53
+22:00:05.739 [diag] t+ 20s  30.0  60.4 |  16.7  16.7  16.7 | 24.57 14.68 14.69 |  680 | 2016/2803/3187 | 54
+22:00:05.739 [diag] t+ 22s  30.0  59.6 |  16.7  16.7  16.7 | 24.30 14.90 14.63 |  680 | 2016/2803/3187 | 53
+22:00:05.739 [diag] t+ 24s  30.0  60.0 |  16.7  16.7  16.7 | 24.49 14.88 14.43 |  615 | 2016/2803/3187 | 54
+22:00:05.739 [diag] t+ 26s  30.0  60.4 |  16.7  16.7  16.7 | 24.72 14.68 14.29 |  680 | 2016/2803/3187 | 54
+22:00:05.739 [diag] t+ 28s  30.0  60.0 |  16.7  16.7  16.7 | 24.61 14.64 14.80 |  680 | 2016/2803/3187 | 55
+22:00:05.739 [diag] t+ 30s  30.0  59.6 |  16.7  16.7  16.7 | 24.18 14.24 14.14 |  615 | 2016/2803/3187 | 55
+22:00:05.739 [diag] t+ 32s  30.0  60.1 |  16.7  16.7  16.7 | 26.79 14.31 16.61 |  680 | 2016/2803/3187 | 56
+22:00:05.739 [diag] t+ 34s  30.0  59.9 |  16.7  16.7  16.7 | 26.59 14.69 17.33 |  680 | 2016/2803/3187 | 56
+22:00:05.739 [diag] t+ 36s  30.0  60.0 |  16.7  16.7  16.7 | 24.63 14.68 16.11 |  680 | 2016/2803/3187 | 55
+22:00:05.739 [diag] t+ 38s  30.0  60.0 |  16.7  16.7  16.7 | 24.14 14.07 14.35 |  615 | 2016/2803/3187 | 55
+22:00:05.739 [diag] t+ 40s  30.0  60.4 |  16.7  16.7  16.9 | 25.27 13.81 15.76 |  680 | 2016/2803/3187 | 55
+22:00:05.739 [diag] t+ 42s  30.0  59.6 |  16.7  16.7  16.7 | 24.68 13.67 17.08 |  680 | 2016/2803/3187 | 55
+22:00:05.739 [diag] t+ 44s  30.0  60.4 |  16.7  16.7  16.7 | 24.35 14.98 16.32 |  615 | 2016/2803/3187 | 55
+22:00:05.739 [diag] t+ 46s  30.0  60.0 |  16.7  16.7  16.7 | 23.84 14.58 15.53 |  615 | 2016/2803/3187 | 55
+22:00:05.739 [diag] t+ 48s  30.0  59.6 |  16.7  16.7  16.7 | 25.58 14.83 15.45 |  680 | 2016/2803/3187 | 56
+22:00:05.739 [diag] t+ 50s  30.0  60.4 |  16.7  16.7  16.7 | 25.44 14.90 15.34 |  680 | 2016/2803/3187 | 56
+22:00:05.739 [diag] t+ 52s  30.0  60.0 |  16.7  16.7  16.7 | 24.90 14.84 16.31 |  680 | 2016/2803/3187 | 56
+22:00:05.739 [diag] t+ 54s  30.0  59.6 |  16.7  16.7  16.7 | 24.64 14.72 16.03 |  680 | 2016/2803/3187 | 56
+22:00:05.739 [diag] t+ 56s  30.0  60.0 |  16.7  16.7  16.7 | 24.48 14.65 15.90 |  680 | 2016/2803/3187 | 56
+22:00:05.739 [diag] t+ 58s  30.0  60.4 |  16.7  16.7  16.7 | 24.86 14.80 15.71 |  615 | 2016/2803/3187 | 56
+22:00:05.739 [diag] t+ 60s  30.0  60.0 |  16.7  16.7  16.7 | 25.18 14.93 15.95 |  615 | 2016/2803/3187 | 56
+22:00:05.739 [diag] t+ 62s  30.0  59.6 |  16.7  16.7  16.7 | 24.71 14.40 15.55 |  680 | 2016/2803/3187 | 56
+22:00:05.739 [diag] t+ 64s  30.0  60.0 |  16.7  16.7  16.7 | 24.32 13.83 12.97 |  615 | 2016/2803/3187 | 56
+22:00:05.739 [diag] t+ 66s  30.0  60.0 |  16.7  16.7  16.7 | 23.46 14.01 12.65 |  615 | 2016/2803/3187 | 56
+22:00:05.739 [diag] t+ 68s  30.0  60.0 |  16.7  16.7  16.7 | 23.47 13.44 14.48 |  680 | 2016/2803/3187 | 57
+22:00:05.739 [diag] t+ 70s  30.0  60.0 |  16.7  16.7  16.7 | 25.28 14.35 15.88 |  615 | 2016/2803/3187 | 57
+22:00:05.739 [diag] t+ 72s  30.0  60.0 |  16.7  16.7  16.7 | 25.02 14.57 16.28 |  680 | 2016/2803/3187 | 57
+22:00:05.739 [diag] t+ 74s  30.0  60.4 |  16.7  16.7  16.7 | 25.29 14.56 16.00 |  615 | 2016/2803/3187 | 57
+22:00:05.739 [diag] t+ 76s  30.0  59.6 |  16.7  16.7  16.7 | 24.70 14.15 15.88 |  615 | 2016/2803/3187 | 57
+22:00:05.739 [diag] t+ 78s  30.0  60.0 |  16.7  16.7  16.7 | 25.06 14.13 15.53 |  615 | 2016/2803/3187 | 56
+22:00:05.739 [diag] t+ 80s  30.0  60.0 |  16.7  16.7  16.7 | 24.45 13.62 14.76 |  615 | 2016/2803/3187 | 56
+22:00:05.739 [diag] t+ 82s  30.0  60.4 |  16.7  16.7  16.7 | 24.14 14.16 14.67 |  680 | 2016/2803/3187 | 57
+22:00:05.739 [diag] t+ 84s  30.0  60.0 |  16.7  16.7  16.7 | 24.19 13.65 14.96 |  615 | 2016/2803/3187 | 56
+22:00:05.739 [diag] t+ 86s  30.0  60.0 |  16.7  16.7  16.7 | 25.12 14.81 15.12 |  615 | 2016/2803/3187 | 57
+22:00:05.739 [diag] t+ 88s  30.0  59.6 |  16.7  16.7  16.7 | 24.64 14.16 15.10 |  615 | 2016/2803/3187 | 56
+22:00:05.739 [diag] t+ 90s  30.0  60.0 |  16.7  16.7  16.7 | 24.36 13.68 14.62 |  615 | 2016/2803/3187 | 56
+22:00:05.739 [diag] t+ 92s  30.0  60.4 |  16.7  16.7  16.7 | 24.73 14.01 15.21 |  680 | 2016/2803/3187 | 57
+22:00:05.739 [diag] t+ 94s  30.0  60.0 |  16.7  16.7  16.7 | 24.90 14.00 15.37 |  615 | 2016/2803/3187 | 56
+22:00:05.739 [diag] t+ 96s  30.0  59.6 |  16.7  16.7  16.7 | 24.80 13.52 15.45 |  615 | 2016/2803/3187 | 57
+22:00:05.739 [diag] t+ 98s  30.0  60.4 |  16.7  16.7  16.7 | 24.92 14.41 15.34 |  615 | 2016/2803/3187 | 57
+22:00:05.739 [diag] t+100s  30.0  59.6 |  16.7  16.7  16.7 | 24.92 14.32 16.03 |  680 | 2016/2803/3187 | 61
+22:00:05.739 [diag] t+102s  30.0  60.4 |  16.7  16.7  16.7 | 25.51 14.79 17.67 |  680 | 2016/2803/3187 | 59
+22:00:05.739 [diag] t+104s  30.0  59.6 |  16.7  16.7  16.7 | 25.45 14.89 17.06 |  680 | 2016/2803/3187 | 58
+22:00:05.739 [diag] t+106s  30.0  60.0 |  16.7  16.7  16.7 | 24.84 14.27 17.21 |  615 | 2016/2803/3187 | 58
+22:00:05.739 [diag] t+108s  30.0  60.0 |  16.7  16.7  16.7 | 25.42 14.19 16.78 |  680 | 2016/2803/3187 | 59
+22:00:05.739 [diag] t+110s  30.0  60.4 |  16.7  16.7  16.7 | 24.69 14.15 16.56 |  615 | 2016/2803/3187 | 58
+22:00:05.739 [diag] t+113s  30.0  59.6 |  16.7  16.7  16.7 | 24.45 14.03 15.50 |  615 | 2016/2803/3187 | 58
+22:00:05.739 [diag] t+115s  30.0  60.4 |  16.7  16.7  16.7 | 23.57 14.18 14.28 |  615 | 2016/2803/3187 | 58
+22:00:05.739 [diag] t+117s  30.0  59.6 |  16.7  16.7  16.7 | 24.78 14.23 15.89 |  615 | 2016/2803/3187 | 58
+22:00:05.739 [diag] t+119s  30.0  60.4 |  16.7  16.7  16.7 | 24.43 13.60 13.93 |  680 | 2016/2803/3187 | 58
+22:00:05.739 [diag] Android thermal status (max): 0
+22:00:05.739 [diag] thermal headroom: n/a
+22:00:05.739 [diag] -- threads (wall time in exclusive categories; the busiest first)
+22:00:05.739 [diag] the presenting thread is NOT the main thread (t82, t80)
+22:00:05.739 [diag] thread ? (host thread, tid 12175): run 100.0% (16.77 ms/frame) | not attributed 0.0%
+22:00:05.739 [diag] thread t82 (handle 0x118, prio 30, presenting): run 94.9% (15.91 ms/frame) svc-block 5.0% (0.85 ms/frame) | not attributed 0.0%
+22:00:05.739 [diag]   its own CPU clock: 2.4% of 119.8 s busy (0.40 ms/frame); wall minus CPU minus the waits above = time it was runnable but not running (preemption, migration)
+22:00:05.739 [diag]   blocking SVCs: 1c WaitProcessWideKeyAtomic 0.8 ms/frame (3595 calls); 1a ArbitrateLock 0.0 ms/frame (1 calls);
+22:00:05.739 [diag] thread t80 (handle 0x101, prio 44, the main thread): run 38.9% (6.53 ms/frame) svc 3.3% (0.56 ms/frame) svc-block 56.5% (9.47 ms/frame) core0-wait 0.7% (0.11 ms/frame) host-wait 0.5% (0.08 ms/frame) | not attributed 0.0%
+22:00:05.739 [diag]   its own CPU clock: 41.8% of 119.9 s busy (7.01 ms/frame); wall minus CPU minus the waits above = time it was runnable but not running (preemption, migration)
+22:00:05.739 [diag]   blocking SVCs: 1a ArbitrateLock 8.1 ms/frame (42284 calls); 34 WaitForAddress 0.9 ms/frame (52939 calls); 1c WaitProcessWideKeyAtomic 0.4 ms/frame (27005 calls); 21 SendSyncRequest 0.0 ms/frame (6980 calls); 18 WaitSynchronization 0.0 ms/frame (3597 calls); 0b SleepThread 0.0 ms/frame (9 calls);
+22:00:05.739 [diag] thread render (host thread, tid 12338): run 41.6% (6.98 ms/frame) render-idle 41.6% (6.98 ms/frame) render-present 3.9% (0.66 ms/frame) acquire 0.2% (0.03 ms/frame) present-call 12.7% (2.13 ms/frame) | not attributed 0.0%
+22:00:05.739 [diag]   its own CPU clock: 45.4% of 119.9 s busy (7.61 ms/frame); wall minus CPU minus the waits above = time it was runnable but not running (preemption, migration)
+22:00:05.739 [diag] thread t87 (handle 0x120, prio 44): run 23.7% (3.98 ms/frame) svc 0.8% (0.14 ms/frame) svc-block 75.4% (12.65 ms/frame) | not attributed 0.0%
+22:00:05.739 [diag]   its own CPU clock: 23.8% of 119.9 s busy (4.00 ms/frame); wall minus CPU minus the waits above = time it was runnable but not running (preemption, migration)
+22:00:05.739 [diag]   blocking SVCs: 1c WaitProcessWideKeyAtomic 12.1 ms/frame (56740 calls); 34 WaitForAddress 0.5 ms/frame (23391 calls); 1a ArbitrateLock 0.1 ms/frame (13173 calls); 0b SleepThread 0.0 ms/frame (8 calls);
+22:00:05.739 [diag] thread t88 (handle 0x121, prio 44): run 23.5% (3.94 ms/frame) svc 0.6% (0.11 ms/frame) svc-block 75.8% (12.71 ms/frame) host-wait 0.1% (0.02 ms/frame) | not attributed 0.0%
+22:00:05.739 [diag]   its own CPU clock: 22.9% of 119.9 s busy (3.85 ms/frame); wall minus CPU minus the waits above = time it was runnable but not running (preemption, migration)
+22:00:05.739 [diag]   blocking SVCs: 1c WaitProcessWideKeyAtomic 12.1 ms/frame (53424 calls); 34 WaitForAddress 0.5 ms/frame (23219 calls); 1a ArbitrateLock 0.1 ms/frame (12352 calls); 0b SleepThread 0.0 ms/frame (15 calls);
+22:00:05.739 [diag] thread t122 (handle 0x154, prio 48): run 8.3% (1.39 ms/frame) svc-block 91.1% (15.27 ms/frame) yield 0.6% (0.10 ms/frame) | not attributed 0.0%
+22:00:05.739 [diag]   its own CPU clock: 8.7% of 119.9 s busy (1.46 ms/frame); wall minus CPU minus the waits above = time it was runnable but not running (preemption, migration)
+22:00:05.739 [diag]   blocking SVCs: 1c WaitProcessWideKeyAtomic 15.1 ms/frame (3425 calls); 34 WaitForAddress 0.2 ms/frame (1946 calls); 1a ArbitrateLock 0.0 ms/frame (1549 calls); 0b SleepThread 0.0 ms/frame (1 calls);
+22:00:05.739 [diag] thread t125 (handle 0x157, prio 49): run 5.1% (0.85 ms/frame) svc-block 94.6% (15.86 ms/frame) yield 0.4% (0.06 ms/frame) | not attributed 0.0%
+22:00:05.739 [diag]   its own CPU clock: 5.6% of 114.9 s busy (0.94 ms/frame); wall minus CPU minus the waits above = time it was runnable but not running (preemption, migration)
+22:00:05.739 [diag]   blocking SVCs: 1c WaitProcessWideKeyAtomic 15.9 ms/frame (59 calls);
+22:00:05.739 [diag] thread t98 (handle 0x12f, prio 46): run 4.0% (0.67 ms/frame) svc 0.2% (0.03 ms/frame) svc-block 95.8% (16.07 ms/frame) | not attributed 0.0%
+22:00:05.739 [diag]   its own CPU clock: 3.8% of 120.0 s busy (0.64 ms/frame); wall minus CPU minus the waits above = time it was runnable but not running (preemption, migration)
+22:00:05.739 [diag]   blocking SVCs: 1c WaitProcessWideKeyAtomic 16.1 ms/frame (7726 calls); 1a ArbitrateLock 0.0 ms/frame (707 calls);
+22:00:05.739 [diag] thread t97 (handle 0x12e, prio 32): run 2.6% (0.43 ms/frame) svc 0.3% (0.06 ms/frame) svc-block 97.1% (16.28 ms/frame) | not attributed 0.0%
+22:00:05.739 [diag]   its own CPU clock: 3.1% of 119.9 s busy (0.52 ms/frame); wall minus CPU minus the waits above = time it was runnable but not running (preemption, migration)
+22:00:05.739 [diag]   blocking SVCs: 18 WaitSynchronization 16.1 ms/frame (12080 calls); 1a ArbitrateLock 0.1 ms/frame (6771 calls); 21 SendSyncRequest 0.1 ms/frame (12080 calls);
+22:00:05.739 [diag] thread t113 (handle 0x148, prio 45): run 2.3% (0.38 ms/frame) svc 0.1% (0.02 ms/frame) svc-block 97.6% (16.38 ms/frame) | not attributed 0.0%
+22:00:05.740 [diag]   its own CPU clock: 2.7% of 119.9 s busy (0.46 ms/frame); wall minus CPU minus the waits above = time it was runnable but not running (preemption, migration)
+22:00:05.740 [diag]   blocking SVCs: 1c WaitProcessWideKeyAtomic 16.4 ms/frame (14170 calls); 1a ArbitrateLock 0.0 ms/frame (5275 calls);
+22:00:05.740 [diag] thread t112 (handle 0x147, prio 45): run 1.9% (0.31 ms/frame) svc 0.2% (0.04 ms/frame) svc-block 97.9% (16.42 ms/frame) | not attributed 0.0%
+22:00:05.740 [diag]   its own CPU clock: 2.3% of 119.9 s busy (0.38 ms/frame); wall minus CPU minus the waits above = time it was runnable but not running (preemption, migration)
+22:00:05.740 [diag]   blocking SVCs: 1c WaitProcessWideKeyAtomic 16.4 ms/frame (10360 calls); 1a ArbitrateLock 0.0 ms/frame (1791 calls);
+22:00:05.740 [diag] (47 threads seen; 34091743 category moves, ~2591 ms of the hooks' own time across all threads)
+22:00:05.740 [diag] -- samples (asked for every 1 ms of the thread's own CPU time, delivered at the kernel's tick; in the 5 s blocks with the sampler on)
+22:00:05.740 [diag] render: 6600 samples kept, 0 lost (ring full), 0 on the wrong thread (dropped); the handler took 2.1 us each, 14.1 ms in all (the frame times with the sampler on and off above show its whole cost)
+22:00:05.769 [diag]   by module: [vdso] 0.8% libc.so 18.4% libgui.so 1.0% libmain.so 51.9% libvulkan_freedreno.so 26.2%
+22:00:05.769 [diag]   functions (where the thread was):
+22:00:05.769 [diag]      5.79%  libc.so+0x4e640                                              [run]
+22:00:05.769 [diag]      3.67%  libmain.so+0x3d4a40                                          [run]
+22:00:05.769 [diag]      3.00%  libc.so:syscall                                              [run]
+22:00:05.769 [diag]      3.00%  libc.so+0xa5c40                                              [present-call]
+22:00:05.769 [diag]      1.44%  libvulkan_freedreno.so+0x408540                              [run]
+22:00:05.769 [diag]      1.32%  libmain.so+0x3ed180                                          [run]
+22:00:05.769 [diag]      1.29%  libmain.so+0x3d3e80                                          [run]
+22:00:05.769 [diag]      1.27%  libmain.so+0x3d1040                                          [run]
+22:00:05.769 [diag]      1.11%  libvulkan_freedreno.so+0x7a2ac0                              [run]
+22:00:05.769 [diag]      1.08%  libmain.so:vk_image_view                                     [run]
+22:00:05.769 [diag]      0.91%  libvulkan_freedreno.so+0x44a6c0                              [run]
+22:00:05.769 [diag]      0.88%  libc.so:memcmp                                               [run]
+22:00:05.769 [diag]      0.85%  libvulkan_freedreno.so+0x438a80                              [run]
+22:00:05.769 [diag]      0.83%  [vdso]:__kernel_clock_gettime                                [run]
+22:00:05.769 [diag]      0.80%  libmain.so+0x3bdc40                                          [run]
+22:00:05.769 [diag]      0.73%  libvulkan_freedreno.so+0x439000                              [run]
+22:00:05.770 [diag]      0.71%  libmain.so+0x3bad00                                          [run]
+22:00:05.770 [diag]      0.68%  libmain.so+0x3cd4c0                                          [run]
+22:00:05.770 [diag]      0.68%  libmain.so+0x3d7e40                                          [run]
+22:00:05.770 [diag]      0.67%  libmain.so+0x3d0fc0                                          [run]
+22:00:05.770 [diag]      0.67%  libvulkan_freedreno.so+0x468a80                              [run]
+22:00:05.770 [diag]      0.61%  libvulkan_freedreno.so+0x468a40                              [run]
+22:00:05.770 [diag]      0.59%  libc.so+0x41d00                                              [run]
+22:00:05.770 [diag]      0.59%  libmain.so+0x3b9140                                          [run]
+22:00:05.770 [diag]      0.58%  libmain.so+0x3d1280                                          [run]
+22:00:05.770 [diag]      0.56%  libmain.so+0x3d4540                                          [run]
+22:00:05.770 [diag]      0.56%  libmain.so+0x3b9e80                                          [run]
+22:00:05.770 [diag]      0.55%  libmain.so+0x3b98c0                                          [run]
+22:00:05.770 [diag]      0.55%  libmain.so+0x3d1000                                          [run]
+22:00:05.770 [diag]      0.53%  libvulkan_freedreno.so+0x436fc0                              [run]
+22:00:05.770 [diag]      0.53%  libvulkan_freedreno.so+0x3e0b40                              [run]
+22:00:05.770 [diag]      0.52%  libmain.so+0x3b9900                                          [run]
+22:00:05.770 [diag]      0.50%  libc.so+0xa5a40                                              [present-call]
+22:00:05.770 [diag]      0.48%  libvulkan_freedreno.so+0x3e1200                              [run]
+22:00:05.770 [diag]      0.45%  libmain.so+0x3dae80                                          [run]
+22:00:05.770 [diag]      0.45%  libmain.so+0x3cd840                                          [run]
+22:00:05.770 [diag]      0.45%  libvulkan_freedreno.so+0x408440                              [run]
+22:00:05.770 [diag]      0.45%  libmain.so:renderer_texture_scale                            [run]
+22:00:05.770 [diag]      0.44%  libmain.so+0x3cd340                                          [run]
+22:00:05.770 [diag]      0.42%  libvulkan_freedreno.so+0x42aac0                              [run]
+22:00:05.770 [diag]      0.42%  libmain.so+0x3ddfc0                                          [run]
+22:00:05.770 [diag]      0.42%  libmain.so+0x3d0f80                                          [run]
+22:00:05.770 [diag]      0.41%  libmain.so+0x3d1240                                          [run]
+22:00:05.770 [diag]      0.41%  libc.so+0x4e580                                              [run]
+22:00:05.770 [diag]      0.41%  libmain.so+0x3daa40                                          [run]
+22:00:05.770 [diag]      0.39%  libc.so+0xc3580                                              [run]
+22:00:05.770 [diag]      0.38%  libvulkan_freedreno.so+0x45d840                              [run]
+22:00:05.770 [diag]      0.36%  libvulkan_freedreno.so+0x421f80                              [run]
+22:00:05.770 [diag]      0.36%  libc.so:mmap64                                               [render-present]
+22:00:05.770 [diag]      0.36%  libmain.so:renderer_present_count                            [run]
+22:00:05.770 [diag]      0.36%  libmain.so+0x3d5b40                                          [run]
+22:00:05.770 [diag]      0.36%  libmain.so+0x3d0e80                                          [run]
+22:00:05.770 [diag]      0.35%  libvulkan_freedreno.so+0x41f5c0                              [run]
+22:00:05.770 [diag]      0.33%  libmain.so+0x3d3d40                                          [run]
+22:00:05.770 [diag]      0.33%  libmain.so+0x3d3dc0                                          [run]
+22:00:05.770 [diag]      0.33%  libmain.so+0x3d6300                                          [run]
+22:00:05.770 [diag]      0.30%  libmain.so+0x3cd480                                          [run]
+22:00:05.770 [diag]      0.30%  libmain.so+0x3bdcc0                                          [run]
+22:00:05.770 [diag]      0.29%  libmain.so+0x3cfa00                                          [run]
+22:00:05.770 [diag]      0.29%  libmain.so+0x3ce980                                          [run]
+22:00:05.770 [diag]      0.29%  libmain.so:vk_view                                           [run]
+22:00:05.770 [diag]      0.29%  libmain.so+0x3d7f00                                          [run]
+22:00:05.770 [diag]      0.29%  libmain.so:vk_transient                                      [run]
+22:00:05.770 [diag]      0.27%  libmain.so+0x3f7f00                                          [run]
+22:00:05.770 [diag]      0.27%  libmain.so+0x3ba8c0                                          [run]
+22:00:05.770 [diag]      0.27%  libmain.so+0x3aa840                                          [run]
+22:00:05.770 [diag]      0.27%  libvulkan_freedreno.so+0x42a580                              [run]
+22:00:05.770 [diag]      0.26%  libvulkan_freedreno.so+0x408680                              [run]
+22:00:05.770 [diag]      0.24%  libc.so:munmap                                               [render-present]
+22:00:05.770 [diag]      0.24%  libc.so+0xc32c0                                              [run]
+22:00:05.770 [diag]      0.24%  libmain.so+0x3d49c0                                          [run]
+22:00:05.770 [diag]      0.24%  libvulkan_freedreno.so+0x42a900                              [run]
+22:00:05.770 [diag]      0.23%  libmain.so+0x3f7f40                                          [run]
+22:00:05.770 [diag]      0.23%  libc.so+0xa6d00                                              [present-call]
+22:00:05.770 [diag]      0.23%  libmain.so+0x3dd080                                          [run]
+22:00:05.770 [diag]      0.23%  libmain.so+0x3daac0                                          [run]
+22:00:05.770 [diag]      0.21%  libc.so+0x4e600                                              [run]
+22:00:05.770 [diag]      0.21%  libmain.so+0x3d5b00                                          [run]
+22:00:05.770 [diag]      0.21%  libmain.so+0x33bac0                                          [run]
+22:00:05.770 [diag]      0.21%  libmain.so+0x3cd500                                          [run]
+22:00:05.770 [diag]      0.21%  libvulkan_freedreno.so+0x3dc380                              [run]
+22:00:05.770 [diag]      0.20%  libvulkan_freedreno.so+0x408480                              [run]
+22:00:05.770 [diag]      0.20%  libc.so:read                                                 [render-present]
+22:00:05.770 [diag]      0.18%  libvulkan_freedreno.so+0x3f1300                              [run]
+22:00:05.770 [diag]      0.18%  libmain.so+0x3bac40                                          [run]
+22:00:05.770 [diag]      0.18%  libmain.so+0x3d4a00                                          [run]
+22:00:05.770 [diag]      0.18%  libmain.so+0x3de000                                          [run]
+22:00:05.770 [diag]      0.18%  libmain.so+0x3d0ec0                                          [run]
+22:00:05.770 [diag]      0.18%  libc.so+0xa5e80                                              [render-present]
+22:00:05.770 [diag]      0.17%  libmain.so+0x3dd100                                          [run]
+22:00:05.770 [diag]      0.17%  libmain.so+0x3cd7c0                                          [run]
+22:00:05.770 [diag]      0.17%  libvulkan_freedreno.so+0x4ed980                              [run]
+22:00:05.770 [diag]      0.17%  libmain.so+0x3caa00                                          [run]
+22:00:05.770 [diag]      0.17%  libvulkan_freedreno.so+0x3e56c0                              [run]
+22:00:05.770 [diag]      0.17%  libmain.so+0x3d6280                                          [run]
+22:00:05.770 [diag]      0.17%  libvulkan_freedreno.so+0x4084c0                              [run]
+22:00:05.770 [diag]      0.17%  libmain.so+0x3d15c0                                          [run]
+22:00:05.770 [diag]      0.17%  libmain.so+0x33ba80                                          [run]
+22:00:05.770 [diag]      0.17%  libc.so:pthread_mutex_unlock                                 [run]
+22:00:05.770 [diag]      0.17%  libvulkan_freedreno.so+0x42a400                              [run]
+22:00:05.773 [diag]   callers (the caller's address in lr at the sample - one address, not a stack):
+22:00:05.773 [diag]     10.42%  libmain.so+0x3cfa40                                          [run]
+22:00:05.773 [diag]      5.70%  libmain.so+0x3d4b80                                          [run]
+22:00:05.773 [diag]      3.00%  libc.so:ioctl                                                [present-call]
+22:00:05.773 [diag]      2.79%  libc.so:pthread_cond_signal                                  [run]
+22:00:05.773 [diag]      2.61%  libvulkan_freedreno.so+0x4085c0                              [run]
+22:00:05.773 [diag]      1.88%  libvulkan_freedreno.so+0x423c40                              [run]
+22:00:05.773 [diag]      1.76%  libmain.so+0x3cd7c0                                          [run]
+22:00:05.773 [diag]      1.70%  libmain.so+0x3d1140                                          [run]
+22:00:05.773 [diag]      1.67%  libmain.so+0x3d7880                                          [run]
+22:00:05.773 [diag]      1.56%  libmain.so+0x3d7f40                                          [run]
+22:00:05.773 [diag]      1.50%  libmain.so+0x3d3e40                                          [run]
+22:00:05.773 [diag]      1.48%  libmain.so+0x3bb3c0                                          [run]
+22:00:05.773 [diag]      1.42%  libmain.so:vk_view                                           [run]
+22:00:05.773 [diag]      1.36%  libmain.so+0x3dc4c0                                          [run]
+22:00:05.773 [diag]      1.33%  libmain.so+0x3dbd40                                          [run]
+22:00:05.773 [diag]      1.20%  libmain.so+0x3d6140                                          [run]
+22:00:05.773 [diag]      1.14%  libmain.so+0x3bacc0                                          [run]
+22:00:05.773 [diag]      1.12%  libvulkan_freedreno.so+0x3f1240                              [run]
+22:00:05.773 [diag]      1.12%  libmain.so+0x3cd580                                          [run]
+22:00:05.773 [diag]      1.11%  libvulkan_freedreno.so+0x424240                              [run]
+22:00:05.773 [diag]      1.11%  libmain.so+0x3da440                                          [run]
+22:00:05.773 [diag]      0.97%  libmain.so+0x3d5a40                                          [run]
+22:00:05.773 [diag]      0.95%  libmain.so+0x3db440                                          [run]
+22:00:05.773 [diag]      0.94%  libc.so+0x41d00                                              [run]
+22:00:05.773 [diag]      0.91%  libmain.so+0x3dae80                                          [run]
+22:00:05.773 [diag]      0.88%  libvulkan_freedreno.so+0x3e0c80                              [run]
+22:00:05.773 [diag]      0.88%  libvulkan_freedreno.so+0x42aa40                              [run]
+22:00:05.773 [diag]      0.80%  libmain.so+0x3b9180                                          [run]
+22:00:05.773 [diag]      0.79%  libmain.so+0x3dbdc0                                          [run]
+22:00:05.773 [diag]      0.76%  libmain.so+0x3b9e00                                          [run]
+22:00:05.773 [diag] t80: 5940 samples kept, 0 lost (ring full), 0 on the wrong thread (dropped); the handler took 2.4 us each, 14.4 ms in all (the frame times with the sampler on and off above show its whole cost)
+22:00:05.782 [diag]   by module: [vdso] 0.8% libc.so 12.3% libmain.so 14.7% botwgame.so 72.1%
+22:00:05.782 [diag]   functions (where the thread was):
+22:00:05.782 [diag]      7.61%  libc.so:syscall                                              [svc]
+22:00:05.783 [diag]      4.78%  libmain.so:rt_dispatch                                       [run]
+22:00:05.783 [diag]      1.77%  f_100de2c8c                                                  [run]
+22:00:05.783 [diag]      1.45%  libmain.so+0x358780                                          [run]
+22:00:05.783 [diag]      1.38%  libmain.so+0x358500                                          [run]
+22:00:05.783 [diag]      1.38%  libmain.so+0x31c780                                          [run]
+22:00:05.783 [diag]      1.36%  libc.so+0x4e600                                              [run]
+22:00:05.783 [diag]      1.33%  f_100040ca0                                                  [run]
+22:00:05.783 [diag]      1.25%  libc.so+0x4e640                                              [run]
+22:00:05.783 [diag]      1.01%  libc.so+0x4e580                                              [run]
+22:00:05.783 [diag]      0.98%  f_100e7f8c0                                                  [run]
+22:00:05.783 [diag]      0.93%  f_100e880d4                                                  [run]
+22:00:05.783 [diag]      0.91%  f_100f40a00                                                  [run]
+22:00:05.783 [diag]      0.84%  f_100e89784                                                  [run]
+22:00:05.783 [diag]      0.84%  f_100e98d40                                                  [run]
+22:00:05.783 [diag]      0.79%  [vdso]:__kernel_clock_gettime                                [run]
+22:00:05.783 [diag]      0.69%  f_10141e960                                                  [run]
+22:00:05.783 [diag]      0.69%  f_1012a6ab8                                                  [run]
+22:00:05.783 [diag]      0.61%  f_100e96b58                                                  [run]
+22:00:05.783 [diag]      0.61%  f_100e86730                                                  [run]
+22:00:05.783 [diag]      0.57%  f_1012945e0                                                  [run]
+22:00:05.783 [diag]      0.54%  f_100de2334                                                  [run]
+22:00:05.783 [diag]      0.49%  f_100f42a7c                                                  [run]
+22:00:05.783 [diag]      0.47%  f_100f3cc00                                                  [run]
+22:00:05.783 [diag]      0.45%  f_101407008                                                  [run]
+22:00:05.783 [diag]      0.45%  f_100e9b2d8                                                  [run]
+22:00:05.783 [diag]      0.42%  f_100f2e9a0                                                  [run]
+22:00:05.783 [diag]      0.40%  f_100013aec                                                  [run]
+22:00:05.783 [diag]      0.35%  f_1011d2a68                                                  [run]
+22:00:05.783 [diag]      0.34%  f_100f43418                                                  [run]
+22:00:05.783 [diag]      0.34%  f_100d8df90                                                  [run]
+22:00:05.783 [diag]      0.34%  libmain.so+0x341d80                                          [svc]
+22:00:05.783 [diag]      0.32%  f_10413f490                                                  [run]
+22:00:05.783 [diag]      0.32%  f_101176d70                                                  [run]
+22:00:05.783 [diag]      0.32%  f_1041497fc                                                  [run]
+22:00:05.783 [diag]      0.30%  f_1045a53e0                                                  [run]
+22:00:05.783 [diag]      0.30%  libmain.so+0x36d440                                          [run]
+22:00:05.783 [diag]      0.30%  f_100e82408                                                  [run]
+22:00:05.783 [diag]      0.29%  f_100197528                                                  [run]
+22:00:05.783 [diag]      0.29%  f_104582d70                                                  [run]
+22:00:05.783 [diag]      0.27%  f_100db088c                                                  [run]
+22:00:05.783 [diag]      0.27%  f_100f3db94                                                  [run]
+22:00:05.783 [diag]      0.27%  f_100e85f20                                                  [run]
+22:00:05.783 [diag]      0.27%  f_100e7efc0                                                  [run]
+22:00:05.783 [diag]      0.27%  f_100e82cbc                                                  [run]
+22:00:05.783 [diag]      0.25%  f_10140113c                                                  [run]
+22:00:05.783 [diag]      0.25%  f_100da031c                                                  [run]
+22:00:05.783 [diag]      0.25%  f_1010233c0                                                  [run]
+22:00:05.783 [diag]      0.25%  libmain.so+0x358640                                          [run]
+22:00:05.783 [diag]      0.24%  f_100f63280                                                  [run]
+22:00:05.783 [diag]      0.24%  f_100046164                                                  [run]
+22:00:05.783 [diag]      0.24%  f_100164948                                                  [run]
+22:00:05.783 [diag]      0.24%  f_1000386b8                                                  [run]
+22:00:05.783 [diag]      0.22%  f_10148d938                                                  [run]
+22:00:05.783 [diag]      0.22%  f_1013f8d20                                                  [run]
+22:00:05.783 [diag]      0.22%  f_1013021e4                                                  [run]
+22:00:05.783 [diag]      0.22%  f_100030b90                                                  [run]
+22:00:05.783 [diag]      0.22%  libc.so+0x4e5c0                                              [run]
+22:00:05.783 [diag]      0.22%  f_1014628f4                                                  [run]
+22:00:05.783 [diag]      0.22%  f_10004d5b0                                                  [run]
+22:00:05.783 [diag]      0.22%  libmain.so+0x31c680                                          [run]
+22:00:05.783 [diag]      0.22%  f_1000261f0                                                  [run]
+22:00:05.783 [diag]      0.20%  f_104143b50                                                  [run]
+22:00:05.783 [diag]      0.20%  libmain.so+0x31c7c0                                          [run]
+22:00:05.783 [diag]      0.20%  f_100e9b6fc                                                  [run]
+22:00:05.783 [diag]      0.20%  f_1001447d4                                                  [run]
+22:00:05.783 [diag]      0.19%  libmain.so+0x31c880                                          [run]
+22:00:05.783 [diag]      0.19%  f_100040680                                                  [run]
+22:00:05.783 [diag]      0.19%  f_100026880                                                  [run]
+22:00:05.783 [diag]      0.19%  f_1045b1080                                                  [run]
+22:00:05.783 [diag]      0.19%  f_1011ce4a8                                                  [run]
+22:00:05.783 [diag]      0.19%  f_100fa7b48                                                  [run]
+22:00:05.783 [diag]      0.19%  f_100166024                                                  [run]
+22:00:05.783 [diag]      0.19%  f_100021cc0                                                  [run]
+22:00:05.783 [diag]      0.19%  f_10101e4dc                                                  [run]
+22:00:05.783 [diag]      0.17%  f_100169444                                                  [run]
+22:00:05.783 [diag]      0.17%  f_10129e5d4                                                  [run]
+22:00:05.783 [diag]      0.17%  f_10002bb30                                                  [run]
+22:00:05.783 [diag]      0.17%  f_1045a4c60                                                  [run]
+22:00:05.783 [diag]      0.17%  f_100015ef0                                                  [run]
+22:00:05.783 [diag]      0.17%  libmain.so+0x358c00                                          [run]
+22:00:05.783 [diag]      0.17%  libmain.so+0x358740                                          [run]
+22:00:05.783 [diag]      0.17%  f_100ddd928                                                  [run]
+22:00:05.783 [diag]      0.17%  f_100157878                                                  [run]
+22:00:05.783 [diag]      0.17%  f_100faa618                                                  [run]
+22:00:05.783 [diag]      0.17%  f_1001537d0                                                  [run]
+22:00:05.783 [diag]      0.17%  libmain.so+0x31c640                                          [run]
+22:00:05.783 [diag]      0.17%  f_100f81ef4                                                  [run]
+22:00:05.783 [diag]      0.17%  f_101470308                                                  [run]
+22:00:05.783 [diag]      0.17%  f_10146a4b0                                                  [run]
+22:00:05.783 [diag]      0.17%  f_101403c6c                                                  [run]
+22:00:05.783 [diag]      0.17%  f_1000f68d8                                                  [run]
+22:00:05.783 [diag]      0.17%  f_100eaa4f0                                                  [run]
+22:00:05.783 [diag]      0.17%  f_100ddc934                                                  [run]
+22:00:05.783 [diag]      0.17%  f_100e9baf4                                                  [run]
+22:00:05.783 [diag]      0.15%  f_100f42818                                                  [run]
+22:00:05.783 [diag]      0.15%  libmain.so+0x358540                                          [run]
+22:00:05.783 [diag]      0.15%  f_100171108                                                  [run]
+22:00:05.783 [diag]      0.15%  f_101413e24                                                  [run]
+22:00:05.783 [diag]      0.15%  f_10011f37c                                                  [run]
+22:00:05.787 [diag]   callers (the caller's address in lr at the sample - one address, not a stack):
+22:00:05.787 [diag]      4.83%  libc.so:pthread_cond_signal                                  [svc]
+22:00:05.787 [diag]      3.18%  libmain.so+0x358cc0                                          [run]
+22:00:05.787 [diag]      2.53%  f_100de2c8c                                                  [run]
+22:00:05.787 [diag]      2.21%  libmain.so+0x358d00                                          [run]
+22:00:05.787 [diag]      1.63%  f_100de2334                                                  [run]
+22:00:05.787 [diag]      1.58%  libc.so+0x53500                                              [svc-block]
+22:00:05.787 [diag]      1.46%  f_100f40a00                                                  [run]
+22:00:05.787 [diag]      1.31%  f_100e9b6fc                                                  [run]
+22:00:05.787 [diag]      1.23%  libmain.so+0x358c80                                          [run]
+22:00:05.787 [diag]      1.18%  f_100e9b2d8                                                  [run]
+22:00:05.787 [diag]      1.06%  libc.so:pthread_mutex_unlock                                 [svc]
+22:00:05.787 [diag]      1.03%  f_100e98d40                                                  [run]
+22:00:05.787 [diag]      0.98%  libc.so+0x443c0                                              [run]
+22:00:05.787 [diag]      0.81%  f_10141e960                                                  [run]
+22:00:05.787 [diag]      0.81%  f_100f42a7c                                                  [run]
+22:00:05.787 [diag]      0.79%  f_100e89784                                                  [run]
+22:00:05.788 [diag]      0.79%  f_100f3db94                                                  [run]
+22:00:05.788 [diag]      0.76%  f_100e880d4                                                  [run]
+22:00:05.788 [diag]      0.72%  f_1012a6ab8                                                  [run]
+22:00:05.788 [diag]      0.71%  f_101407008                                                  [run]
+22:00:05.788 [diag]      0.67%  f_100e9b4bc                                                  [run]
+22:00:05.788 [diag]      0.64%  libmain.so+0x31c6c0                                          [run]
+22:00:05.788 [diag]      0.62%  f_100da031c                                                  [run]
+22:00:05.788 [diag]      0.62%  f_1012945e0                                                  [run]
+22:00:05.788 [diag]      0.57%  f_100ddc934                                                  [run]
+22:00:05.788 [diag]      0.54%  f_10011f37c                                                  [run]
+22:00:05.788 [diag]      0.51%  f_10140aef0                                                  [run]
+22:00:05.788 [diag]      0.49%  f_100e99338                                                  [run]
+22:00:05.788 [diag]      0.47%  f_100e7efc0                                                  [run]
+22:00:05.788 [diag]      0.44%  f_100e89258                                                  [run]
+22:00:05.788 [diag] t82: 219 samples kept, 0 lost (ring full), 0 on the wrong thread (dropped); the handler took 3.6 us each, 0.8 ms in all (the frame times with the sampler on and off above show its whole cost)
+22:00:05.788 [diag]   by module: libc.so 64.4% libmain.so 33.8% botwgame.so 1.4%
+22:00:05.788 [diag]   functions (where the thread was):
+22:00:05.788 [diag]     24.66%  libc.so+0x4e600                                              [run]
+22:00:05.788 [diag]     15.07%  libc.so+0x4e580                                              [run]
+22:00:05.788 [diag]      9.59%  libmain.so+0x39a000                                          [run]
+22:00:05.788 [diag]      9.13%  libmain.so+0x399f00                                          [run]
+22:00:05.788 [diag]      8.22%  libc.so+0x4e640                                              [run]
+22:00:05.788 [diag]      7.31%  libc.so+0x4e540                                              [run]
+22:00:05.788 [diag]      5.48%  libmain.so+0x399fc0                                          [run]
+22:00:05.788 [diag]      4.57%  libc.so+0x4e5c0                                              [run]
+22:00:05.788 [diag]      2.74%  libmain.so+0x399f80                                          [run]
+22:00:05.788 [diag]      2.28%  libmain.so+0x5b83c0                                          [run]
+22:00:05.788 [diag]      1.83%  libc.so:syscall                                              [svc]
+22:00:05.788 [diag]      1.37%  libmain.so+0x399f40                                          [run]
+22:00:05.788 [diag]      0.91%  libc.so+0xa6400                                              [run]
+22:00:05.788 [diag]      0.91%  libc.so+0xa5c40                                              [run]
+22:00:05.788 [diag]      0.46%  linker64+0x554c0                                             [svc-block]
+22:00:05.788 [diag]      0.46%  f_100d874c4                                                  [run]
+22:00:05.788 [diag]      0.46%  f_100d8163c                                                  [run]
+22:00:05.788 [diag]      0.46%  libmain.so+0x316dc0                                          [svc-block]
+22:00:05.788 [diag]      0.46%  libmain.so:rt_svc                                            [run]
+22:00:05.788 [diag]      0.46%  libmain.so:nvn_check_handles                                 [run]
+22:00:05.788 [diag]      0.46%  libmain.so+0x3703c0                                          [run]
+22:00:05.788 [diag]      0.46%  libmain.so:vk_async_on                                       [run]
+22:00:05.788 [diag]      0.46%  libmain.so:vk_async_execute                                  [run]
+22:00:05.788 [diag]      0.46%  libmain.so+0x399ec0                                          [run]
+22:00:05.788 [diag]      0.46%  libc.so+0x53500                                              [svc-block]
+22:00:05.788 [diag]      0.46%  libc.so:pthread_mutex_lock                                   [run]
+22:00:05.788 [diag]      0.46%  f_1041491c4                                                  [run]
+22:00:05.788 [diag]   callers (the caller's address in lr at the sample - one address, not a stack):
+22:00:05.788 [diag]     86.76%  libmain.so+0x39a000                                          [run]
+22:00:05.788 [diag]      3.20%  libmain.so+0x3a9e80                                          [run]
+22:00:05.788 [diag]      1.37%  libc.so:pthread_cond_signal                                  [svc]
+22:00:05.788 [diag]      0.91%  f_100d81100                                                  [run]
+22:00:05.788 [diag]      0.91%  libmain.so+0x36c440                                          [run]
+22:00:05.788 [diag]      0.91%  libmain.so:vk_async_execute                                  [run]
+22:00:05.788 [diag]      0.91%  libc.so:ioctl                                                [run]
+22:00:05.788 [diag]      0.91%  libc.so+0x53500                                              [svc-block]
+22:00:05.788 [diag]      0.91%  libc.so:clock_nanosleep                                      [run]
+22:00:05.788 [diag]      0.46%  ?0x608ded43a56b9c                                            [run]
+22:00:05.788 [diag]      0.46%  f_100d9d218                                                  [run]
+22:00:05.788 [diag]      0.46%  libmain.so+0x316c00                                          [svc-block]
+22:00:05.788 [diag]      0.46%  libmain.so:diag_pop_                                         [svc-block]
+22:00:05.788 [diag]      0.46%  libmain.so:rt_svc                                            [run]
+22:00:05.788 [diag]      0.46%  libmain.so:vk_pace_frame                                     [run]
+22:00:05.788 [diag]      0.46%  f_10413d430                                                  [run]
+22:00:05.788 [diag] -- modules (for offline symbols: tools/diag_symbolize.py)
+22:00:05.788 [diag] libvulkan.so base 0x70df048000 build-id 459c9edbdbdaf2d5d3a4100946cbc044
+22:00:05.788 [diag] libmain.so base 0x6d43718000 build-id 5200caa6230f2e2b807ed7d19e767fa7224d35bd
+22:00:05.788 [diag] vulkan.adreno.so base 0x6d32404000 build-id 00b0561d886f2a717b3585549f38dcc3
+22:00:05.788 [diag] libmain_hook.so base 0x6d30213000 build-id bcac804f6fbea973cf49a6aac24d8551ed7da8ac
+22:00:05.788 [diag] libvulkan.so (deleted) base 0x6d301cc000 build-id 459c9edbdbdaf2d5d3a4100946cbc044
+22:00:05.788 [diag] libvulkan_freedreno.so base 0x6d2b956000 build-id bf956f6e9604a40d46bfa8762e3ead1a6aea6550
+22:00:05.788 [diag] botwgame.so base 0x6d1543d000 build-id -
+22:00:05.788 [diag] ===== end of the diagnosis
+22:00:05.789 [diag] report copied to /storage/emulated/0/Android/data/com.botwrecomp.android/files/v182/perf-diag-20261213-220005.txt
+22:00:05.795 [diag] 3595 real frames -> /storage/emulated/0/Android/data/com.botwrecomp.android/files/v182/perf-diag-20261213-220005-frames.csv
+22:00:05.847 [diag] the driver's logcat lines: 18 -> /storage/emulated/0/Android/data/com.botwrecomp.android/files/v182/perf-diag-20261213-220005-driver-logcat.txt
+22:00:05.864 [guest-copy-diag] mode=0 copied=918.03MB reused=510.59MB grow_saved=0.00MB tail_appends=0; vertex binds direct=469658 copied=0; same renderer interval
+22:00:05.864 [pipeline-wait-diag] waits=0 wait_ms=0.000
+22:00:05.864 [vk] t=165.4 frame 4127 30.1 fps max 38ms level - (285268 draws, 0 skipped, 10827 passes, 1983 dispatches (800 chained), 634 flushes, wait 1ms, compile 0 (waited 0ms), fbcopy 0 (read 38618, breaks 61), upload 926.9MB, binds 28833 pipe 238184 sets (180951 only offsets), gpu mem 1056MB, 1626 textures)
+22:00:07.870 [guest-copy-diag] mode=0 copied=901.44MB reused=545.59MB grow_saved=0.00MB tail_appends=0; vertex binds direct=472663 copied=0; same renderer interval
+22:00:07.871 [pipeline-wait-diag] waits=0 wait_ms=0.000
+22:00:07.871 [pipe-warm] 10 s in play: new 0 programs, 0 pipelines; skipped draws: shader 0, pipeline 0; waits 0; set -> first draw p50 0 ms p95 0 ms (0, 0 never seen set); warm-up on: list 1751, programs 1079, pipelines made 1879, used 828, pending 0, 378.1 ms; upstream prewarm on, 0 queue drops
+22:00:07.871 [alias] 10 s: 2114 draws into a level / layer other than 0 sampling a view that covers it (25712 since the start)
+22:00:07.871 [vk] t=167.4 frame 4187 29.9 fps max 35ms level - (289700 draws, 0 skipped, 10394 passes, 1883 dispatches (878 chained), 626 flushes, wait 0ms, compile 0 (waited 0ms), fbcopy 0 (read 43654, breaks 60), upload 906.5MB, binds 28199 pipe 238255 sets (182973 only offsets), gpu mem 1056MB, 1626 textures)
+22:00:09.877 [guest-copy-diag] mode=0 copied=900.93MB reused=585.45MB grow_saved=0.00MB tail_appends=0; vertex binds direct=494060 copied=0; same renderer interval
+22:00:09.877 [pipeline-wait-diag] waits=0 wait_ms=0.000
+22:00:09.877 [vk] t=169.4 frame 4247 29.9 fps max 36ms level - (302969 draws, 0 skipped, 10192 passes, 1618 dispatches (658 chained), 626 flushes, wait 0ms, compile 0 (waited 0ms), fbcopy 0 (read 44582, breaks 60), upload 905.4MB, binds 27924 pipe 250661 sets (196552 only offsets), gpu mem 1056MB, 1626 textures)
+22:00:10.440 [pace] display vsync 8.333 ms
+22:00:10.954 [fg] the screen refreshes at 120.0 Hz
+22:00:11.899 [guest-copy-diag] mode=0 copied=900.31MB reused=585.46MB grow_saved=0.00MB tail_appends=0; vertex binds direct=493414 copied=0; same renderer interval
+22:00:11.899 [pipeline-wait-diag] waits=0 wait_ms=0.000
+22:00:11.899 [vk] t=171.5 frame 4307 29.7 fps max 40ms level - (302817 draws, 0 skipped, 10076 passes, 1466 dispatches (540 chained), 574 flushes, wait 0ms, compile 0 (waited 0ms), fbcopy 0 (read 44580, breaks 60), upload 904.7MB, binds 27768 pipe 250501 sets (196484 only offsets), gpu mem 1056MB, 1623 textures)
+22:00:12.480 [pace] in the background: the game stopped at its present

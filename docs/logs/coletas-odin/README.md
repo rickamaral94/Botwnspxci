@@ -1,0 +1,51 @@
+# Coletas brutas do Odin 2 Portal
+
+Estes são os logs do app que Amaral enviou nas rodadas de 13/12 a 19/12/2026, sem edição. Ficam aqui para que este e outros projetos (ports Android de jogos com Turnip no Adreno 740, por exemplo) possam reler as medições e comparar com as suas.
+
+- **Aparelho:** AYN Odin 2 Portal (QCS8550, Adreno 740), Android 13 da AYN, tela de 120 Hz.
+- **Jogo:** BOTW 1.8.2 no modo Recompilado, com controle.
+- **Configuração comum:**
+  - 1x interno: cena de 1600x900, saída de 1920x1080, SGSR1;
+  - FXAA;
+  - LRZ ligado.
+- **Drivers:** os Turnip do Amaral Adreno Tools, identificados pelo sha256 do ELF carregado:
+
+| Driver | sha256 | build-id |
+|---|---|---|
+| v5.9.19.1 | `409218094d6c680d9d4ee706bac21ac77d0b2911a7657e4cf2ee5636dd25c6d7` | `bf956f6e9604a40d46bfa8762e3ead1a6aea6550` |
+| v5.9.19.1_lab-lrzslots | `842ffc56…` | lab, arquivado |
+| v5.9.19.2 | `b0f4028b02e9d59bf4861c297ee1d27489c181619c4106ae13fb13ce4796cf08` | `11fb57d50d48606b5ccfc7c78c837f97ed857e12` |
+
+## Como ler
+
+- **Nome do arquivo:** `AAAA-MM-DD_HHMM_<build>_<id>[-anterior].txt`, com a hora local de início.
+  - O `id` é o mesmo que os registros em `docs/logs/*.md` citam.
+  - `-anterior` é o `botwrecomp-log-previous.txt`: o log da sessão anterior à que enviou o arquivo.
+- **`INDICE.csv`:** uma linha por coleta, gerada pelo próprio conteúdo dos logs com `python3 tools/coletas_indice.py`. Rode de novo ao acrescentar logs.
+- **O relatório de medição** fica entre `===== performance diagnosis` e `===== end of the diagnosis`. Ele separa os quadros reais (os que o jogo desenhou) dos apresentados (os da tela, com os gerados).
+  - "per real frame GPU" é o tempo de GPU ocupada por quadro real.
+  - "GPU per pass kind" divide esse tempo por tipo de passe.
+  - Até a Amaral.27, a GPU ociosa entre submissões era somada ao último passe de cada submissão. A linha `1 color 1920x1080 fmt 0x25` com 1 draw é esse artefato; a correção é o `cd3af72` e vale a partir da Amaral.28.
+- **Taxa de quadros:** a linha `[diag] run:` escrevia "frame rate auto" também para "40 / 45", 20 e 120 fps; o erro foi corrigido depois da Amaral.28.
+  - Para estas coletas, a taxa certa está nas linhas `[vk] Frame rate 40 / 45` e `[pace] frame rate set to`.
+  - O `INDICE.csv` já lê as duas linhas.
+- **Dados pessoais e arquivos do jogo:** os logs foram conferidos antes de entrar no repositório. Não há chaves, e-mails, endereços de rede nem arquivos do jogo; os caminhos são os do app (`/data/user/0/com.botwrecomp.android`, `Android/data/com.botwrecomp.android`).
+
+## As coletas
+
+| Arquivo | Build e driver | O que foi medido | Resultado principal | Análise |
+|---|---|---|---|---|
+| `2026-12-13_2125_amaral26_4ce833e3` | .26, lab-lrzslots | 120 s, A/B da fila de submissões; geração 2x, 60 | 29,99 reais/s; tela p50 16,72 ms; GPU 24,32 ms | `2026-12-13-plano-peanuts-upstream.md`, `TURNIP.md` |
+| `2026-12-13_2125_amaral26_eaa8b37e-anterior` | .26, lab-lrzslots | sessão anterior (curta) | — | idem |
+| `2026-12-13_2142_amaral26_6b39bc3d` | .26, 5.9.19.1 | 120 s, teste 2: A/B do laço de feedback (`fbloop`) | ON 29,75 vs OFF 29,95 reais/s; GPU +0,25 ms com ON | `2026-12-13-plano-peanuts-upstream.md` |
+| `2026-12-13_2147_amaral26_817b1b11` | .26, 5.9.19.1 | 60 s, teste 1: fins de passe | ~97% dos fins são trocas de alvo do jogo | idem |
+| `2026-12-13_2157_amaral26_fddf4be6` | .26, 5.9.19.1 | 120 s, teste 3: A/B `firstpart` | sem efeito | idem |
+| `2026-12-14_1342_amaral26_9365a5cd` | .26, 5.9.19.1 | 60 s, teste 4: piso de GPU Auto | o piso nunca entrou; 30 reais / 60 apresentados; GPU 23,57 ms | idem |
+| `2026-12-19_2054_amaral27_d7dcd701-anterior` | .27, 5.9.19.2 | sessão anterior | — | `2026-12-14-amaral27.md` |
+| `2026-12-19_2057_amaral27_098d8ccc-anterior` | .27, 5.9.19.2 | 60 s, geração 2x, 60 (a maior parte em menu) | 29,79 reais/s; relatório por passe | `2026-12-14-amaral27.md`, `TURNIP.md` |
+| `2026-12-19_2146_amaral27_60f6faf7` | .27, 5.9.19.2 | 60 s, geração desligada, "40 / 45" (aplicou 30) | 29,96 reais/s; GPU 21,68 ms | `2026-12-14-amaral27.md` |
+| `2026-12-19_2151_amaral27_1786f237-anterior` | .27, 5.9.19.2 | sessão anterior, "40 / 45" (aplicou 30) | — | idem |
+| `2026-12-19_2152_amaral27_b37ec47f` | .27, 5.9.19.2 | 60 s, geração desligada, "40 / 45" (aplicou 30: tela em 60 Hz) | 29,89 reais/s; GPU 21,78 ms | idem |
+| `2026-12-19_2206_amaral27_58276b97` | .27, 5.9.19.2 | 120 s no modo performance do sistema, A/B da fila | 29,88 reais/s; GPU 23,38 ms, 615–680 MHz | idem |
+
+O `41720894` (19/12, 20:57) não entrou porque é o começo do mesmo arquivo do `098d8ccc` (conferido byte a byte). O `3095c295` também ficou de fora: é idêntico ao `b37ec47f`.

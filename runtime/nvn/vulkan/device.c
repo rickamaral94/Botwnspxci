@@ -2947,9 +2947,11 @@ void vk_diag_context(char *buf, size_t n) {
     if (m >= 0 && m <= 8) snprintf(rs, sizeof rs, "%s", res[m]);
     else if (m == RES_DYNAMIC) snprintf(rs, sizeof rs, "Dynamic (now %.2f)", output_scale_dynamic_factor());
     else snprintf(rs, sizeof rs, "%s", m == RES_Q75 ? ".75x" : m == RES_Q50 ? ".50x" : m == RES_Q25 ? ".25x" : "?");
+    int fm = g_settings.fps_mode;  // (all six: 40 / 45, 20 and 120 read "auto" before 2026-12-20)
     snprintf(buf, n, "driver %s | LRZ %s | internal resolution %s | frame generation %s | frame rate %s | sync lag %s",
              g_vk_driver_desc, g_lrz_at_start ? "on" : "off", rs, fg ? (mult == 4 ? "4x" : mult == 3 ? "3x" : "2x") : "off",
-             g_settings.fps_mode == 1 ? "30" : g_settings.fps_mode == 2 ? "60" : "auto", g_settings.sync_lag ? "on" : "off");
+             fm == 1 ? "30" : fm == 2 ? "60" : fm == 3 ? "20" : fm == 4 ? "40 / 45" : fm == 5 ? "120" : "auto",
+             g_settings.sync_lag ? "on" : "off");
 }
 bool vk_lrz_at_start(void) { return g_lrz_at_start; }  // (the start screen: a change needs a restart)
 static bool g_dyn_render_supported, g_dyn_render_auto = true, g_dyn_render_at_start;

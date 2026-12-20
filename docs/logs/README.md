@@ -38,6 +38,8 @@ Histórico compartilhado por Amaral, Claude e Codex. Cada registro guarda o cen�
 | [Amaral.27, 14/12](2026-12-14-amaral27.md) | merge + host, APK 65 | Upstream 0.7.1 + 1% Low no overlay; geração de quadros 2x em modo desempenho por padrão (a configuração medida no Odin); relatório de GPU por tipo de passe com passes, draws e shader, para o passe de 1920x1080 RGB10A2. Publicada como `v0.7.1-amaral.27` (CI compilou e assinou). **19/12, Odin, driver 5.9.19.2:** sem regressão de estabilidade; o passe de 1920x1080 RGB10A2 são 5 passes pequenos (16 draws); o relatório somava a GPU ociosa ao último passe de cada submissão (corrigido, sem release). **20/12:** imagem igual; a 5.9.19.2 vira o driver de referência. Com "40 / 45 fps", o Odin manteve a tela a 60 Hz e o jogo ficou a 30; o modo passa a pedir 120 Hz à tela (sem build). Modo performance do sistema (`58276b97`): mesmos clocks (GPU até 680 MHz, média 622) e 29,9 fps reais, sem ganho. |
 | [Amaral.28, 20/12](2026-12-20-amaral28.md) | merge + host, APK 69 | Upstream 0.8.0–0.8.2-beta (85 commits): port do TOTK, cache de shaders do Mesa, Video > Effects, filtro de escala, turnos de núcleo por prioridade. A geração de quadros, o relatório por passe, o "Medir e comparar" e o 40 / 45 fps continuam; o thread de checagem de texturas, duplicado pelo port do upstream, ficou numa cópia só. Host: 17 + 7 testes novos passaram. Sem build. |
 
+Os logs brutos do Odin 2 Portal (13/12 a 19/12) estão em [coletas-odin](coletas-odin/README.md), com um índice em CSV.
+
 ## Revisões externas e Turnip
 
 - [12/11 — Passagem para o Claude com os ajustes de PC pendentes](2026-11-12-handoff-claude-ajustes-pc.md)
