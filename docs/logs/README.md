@@ -40,6 +40,8 @@ Histórico compartilhado por Amaral, Claude e Codex. Cada registro guarda o cen�
 
 | [Fase 1 Odin 60, 19/12](fase1-odin-60.md) | branch fase1-odin-60 sobre amaral.28, host | Contadores `[fase1-diag]`, guest_copy com sondagem, dedupe 8 entradas, bind parcial e barreira estreita, tudo atrás de flag/A-B (off por padrão). Driver de referência: Turnip 19.2 (pré-release). Teste no Odin pendente; store DONT_CARE condicionado ao contador. |
 | [Fase 2 Odin 60, 19/12](fase2-odin-60.md) | branch fase2-odin-60 sobre a fase 1, host | FXAA na cena interna (postint), Shadow resolution no menu, contador de MUTABLE sem lista + RT_FIXED_ALL, split ciente de tile (tilesplit) e store DONT_CARE com prova intra-lista (storedc), tudo atrás de flag/A-B (off por padrão). Sem FP16 evitável no G-buffer. Teste no Odin pendente. |
+| [Fase 3 Odin 60, 20/12](fase3-odin-60.md) | branch fase3-odin-60 sobre a fase 2, publicada amaral.31 | Corte das cópias FEEDBACK_SNAP_LARGE no Adreno 7xx (A/B fblarge) e escalada preferredDisplayModeId quando o voto de 120 Hz é ignorado. Coleta no Odin pendente. |
+| [Fase 4 Odin 60, 20/12](fase4-odin-60.md) | branch fase4-odin-60 sobre a fase 3, host | Coleta automática de A/B no aparelho: baseline + A/B/A por flag + baseline (26 janelas, 420 s), portão 120 Hz, resumo por janela e arquivo único no padrão de coletas-odin/. Teste host verde; sem release. |
 
 Os logs brutos do Odin 2 Portal (13/12 a 19/12) estão em [coletas-odin](coletas-odin/README.md), com um índice em CSV.
 

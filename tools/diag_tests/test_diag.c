@@ -221,6 +221,69 @@ static void test_real_frames(void) {
     if (system(cmd)) {}
 }
 
+// The automatic A/B collection (fase4): the whole scripted sequence on the fake clock - baseline, A/B/A per
+// flag, baseline - each listed flag forced to its window's side (off outside its B), the summary per window and
+// the one collection file beside the report
+static void test_collect(void) {
+    char dir[] = "/tmp/diag_collect_XXXXXX";
+    if (!mkdtemp(dir)) { CHECK(0); return; }
+    char rp[256];
+    snprintf(rp, sizeof rp, "%s/perf-diag.txt", dir);
+    g_rpath = rp;
+    memset(g_ctr, 0, sizeof g_ctr);
+    diag_test_set_clock(fake_now);
+    fake_ns = 500000000000ull;
+    CHECK(diag_collect_ab("fblarge") == -2);  // no collection: vk_ab falls through to the env
+    diag_request_collect();
+    CHECK(diag_collect_state(NULL, 0) == 1);
+    static const char *flags[] = {"fblarge", "narrowbar", "bind1", "gprobe",
+                                  "postint", "tilesplit", "storedc", "sgsrcas"};
+    int on[8] = {0}, off[8] = {0}, other = 0;
+    for (int f = 0; f < 30 * 440; f++) {  // 5 s waiting + 420 s of windows, at 30 real frames a second
+        fake_ns += 33333333;
+        g_ctr[0] += 3400, g_ctr[1] += 190;  // draws, passes
+        diag_real_frame();
+        diag_present(100000, 200000);
+        if (g_collect_active) {
+            for (int i = 0; i < 8; i++) {
+                int v = diag_collect_ab(flags[i]);
+                if (v == 1) on[i]++;
+                else if (v == 0) off[i]++;
+                else other++;
+            }
+            CHECK(diag_collect_ab("nobarrier") == -1);  // not in the sequence: no override
+        }
+    }
+    for (int i = 0; i < 8; i++) CHECK(on[i] > 300 && off[i] > 3000);  // B: 15 s; A + everyone else's windows
+    CHECK(other == 0);
+    CHECK(!g_collect_active);
+    struct timespec ts = {1, 0};
+    nanosleep(&ts, NULL);  // (the report's thread)
+    char msg[512];
+    CHECK(diag_collect_state(msg, sizeof msg) == 3);
+    CHECK(strstr(msg, "_coleta-ab.txt") != NULL);
+    FILE *f = fopen(msg, "r");
+    CHECK(f != NULL);
+    int windows = 0;
+    bool base = false, fbb = false, gate = false;
+    if (f) {
+        char line[1024];
+        while (fgets(line, sizeof line, f)) {
+            if (strstr(line, "[collect]") && strstr(line, "real/s")) windows++;
+            if (strstr(line, "baseline") && strstr(line, "real/s")) base = true;
+            if (strstr(line, "fblarge B (on)")) fbb = true;
+            if (strstr(line, "gate:")) gate = true;
+        }
+        fclose(f);
+    }
+    CHECK(windows == 26 && base && fbb && gate);
+    g_rpath = NULL;
+    diag_test_set_clock(NULL);
+    char cmd[512];
+    snprintf(cmd, sizeof cmd, "rm -rf %s", dir);
+    if (system(cmd)) {}
+}
+
 int main(void) {
     test_percentiles();
     test_accounting();
@@ -228,6 +291,7 @@ int main(void) {
     test_report();
     test_ab();
     test_real_frames();
+    test_collect();
     if (fails) { fprintf(stderr, "%d failed\n", fails); return 1; }
     fprintf(stderr, "all passed\n");
     return 0;

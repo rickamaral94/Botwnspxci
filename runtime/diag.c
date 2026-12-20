@@ -725,7 +725,9 @@ void diag_present(uint64_t acquire_ns, uint64_t present_ns) {
                    now >= g_collect_win_t0 + (uint64_t)collect_win_secs(g_collect_win) * 1000000000ull) {
             int w = g_collect_win;
             collect_win_end(w);
-            if (w + 1 < COLLECT_NWIN) collect_win_begin(w + 1, now);
+            // (absolute schedule: each window starts where the last was due, no drift against win_t1)
+            if (w + 1 < COLLECT_NWIN)
+                collect_win_begin(w + 1, g_collect_win_t0 + (uint64_t)collect_win_secs(w) * 1000000000ull);
             else g_collect_active = 0;
         }
     }
@@ -1127,7 +1129,7 @@ static void collect_report(const char *ctx) {
     if (path && text) {
         const char *slash = strrchr(path, '/');
         int dir = slash ? (int)(slash - path) : 0;
-        char vtag[48] = "coleta";
+        char vtag[48] = "app";
         const char *am = strstr(ver, "amaral.");
         if (am) snprintf(vtag, sizeof vtag, "amaral%s", am + 7);
         else if (ver[0]) {
