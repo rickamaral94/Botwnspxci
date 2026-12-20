@@ -81,3 +81,37 @@ sem o commit no clone). O APK compila no NDK/CI, não aqui.
 4. Coletar os logs em `docs/logs/coletas-odin/` como nas coletas
    anteriores. É essa coleta que decide: push constants, input
    attachment, e quais flags viram padrão.
+
+## Itens 6 e 7 (mesma branch, pedidos depois)
+
+6. **Upscaler temporal / espacial** — temporal estilo DLSS/FSR2 não é
+   viável com o que existe: não há motion vectors por objeto (o flow do
+   LSFG vive dentro dos shaders do Lossless e o jogo não escreve velocity
+   buffer), e acumulação sem reprojeção vira ghosting. Jitter de câmera
+   sem vetores não resolve. O que faltava no espacial era sharpening
+   depois do SGSR 1 (o FSR 1 tem EASU+RCAS, o SGSR 1 não tinha RCAS):
+   `LARECOMP_SGSR_RCAS=1` ou `LARECOMP_AB=<n>:sgsrcas` adiciona o RCAS
+   reusando shader e slots, na cena e no present. Custo estimado: um
+   passe fullscreen a 1080p, na casa do FXAA medido (~0,55 ms) ou menos.
+   HUD continua fora (postint) e a máscara do framegen segue separando o
+   texto da interpolação. Para um temporal de verdade faltaria: velocity
+   buffer gerado pelo tradutor (reprojeção por objeto a partir das
+   matrizes dos draws) ou flow óptico próprio exposto - projeto à parte.
+7. **Pack de texturas HD estilo PCSX2/Dolphin** — o que já existia era
+   mod de arquivos do jogo (BCML) e edição de texturas conhecidas na
+   subida (texpatch, prompts de botão), não troca por hash. Protótipo
+   atrás de `LARECOMP_TEXPACK=<pasta>`: textura amostrada 2D é logada por
+   hash de conteúdo na primeira subida (`[texpack] hash=...`), e um
+   `<hash>.rgba` na pasta (u32 largura, u32 altura, RGBA8;
+   `tools/texpack_convert.py` gera de um PNG) é subido no lugar, numa
+   imagem recriada no tamanho da troca. Sem render targets, depth, arrays
+   ou multisample; um nível só por ora (sem mips gerados, minificação
+   pode cintilar). Orçamento prático no Portal (12 GB): RGBA8 2048 com
+   um nível = 16 MB por textura, 4096 = 64 MB - pack de dezenas de
+   texturas 2K cabe, 4K em tudo não. Priorizar terreno, Link e NPCs
+   próximos; o resto fica no original. Pack derivado do jogo não vai
+   para o repo: só o mecanismo e a ferramenta local.
+
+Protocolo dos itens 6/7: A/B `sgsrcas` como os outros; texpack com um
+pack pequeno (5-10 texturas 2K), conferir no log as linhas `[texpack]`,
+memória e stutter na primeira subida de cada troca.

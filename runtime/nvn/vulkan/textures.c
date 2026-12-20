@@ -782,13 +782,28 @@ static VkFormat resolve_tex_format(const NvnTexture *t, VkFormat *bc_vf_out, uin
     return vf;
 }
 
+// (fase2-odin-60 item 7, texture packs: LARECOMP_TEXPACK=<dir> - sampled textures are logged by content hash on
+// first upload ([texpack] hash=...), and a replacement <dir>/<hash>.rgba (u32 width, u32 height, then RGBA8 rows,
+// tools/texpack_convert.py makes one from a PNG) is uploaded instead, into an image recreated at the replacement's
+// size. Sampled 2D textures only: no render targets, no depth, no arrays, no multisample. One level for now (no
+// generated mips: minification shimmers until the pack format grows them). Off unless the variable is set; packs
+// themselves never enter the repo - only this mechanism.)
+static const char *texpack_dir(void) {
+    static const char *dir;
+    static int done;
+    if (!done) { done = 1; dir = getenv("LARECOMP_TEXPACK"); }
+    return dir && *dir ? dir : NULL;
+}
+static struct { NvnTexture *t; uint32_t w, h; } texpack_override;
 static void create_image(NvnTexture *t, TexBackend *b) {
     if (b->rs_group == RS_SHADOW) g_rs[RS_SHADOW][0] = g_rs[RS_SHADOW][1] = shadow_scale_now();
     b->scalable = b->rs_group != RS_NONE;
     b->sx = g_rs[b->rs_group][0];
     b->sy = g_rs[b->rs_group][1];
     uint32_t tw = t->width ? t->width : 1, th = t->height ? t->height : 1;
-    if (b->scalable) {
+    bool texpack = texpack_override.t == t && texpack_override.w && texpack_override.h;
+    if (texpack) tw = texpack_override.w, th = texpack_override.h;
+    if (b->scalable && !texpack) {
         tw = (uint32_t)lroundf(tw * b->sx); th = (uint32_t)lroundf(th * b->sy);
         if (tw < 1) tw = 1;
         if (th < 1) th = 1;
@@ -804,7 +819,7 @@ static void create_image(NvnTexture *t, TexBackend *b) {
     case 9: layers = t->depth ? t->depth : 6; break;
     default: break;
     }
-    uint32_t levels = t->levels ? t->levels : 1;
+    uint32_t levels = texpack ? 1 : t->levels ? t->levels : 1;  // (fase2 item 7: no generated mips yet)
     {   // never more levels than the size allows (scaled targets, odd guest values)
         uint32_t m = 1, sz = tw > th ? tw : th;
         if (depth > sz) sz = depth;
@@ -831,6 +846,7 @@ static void create_image(NvnTexture *t, TexBackend *b) {
         b->astc_srgb = t->format >= 0x87;
     }
     bool depthfmt = renderer_format_is_depth(t->format);
+    if (texpack) { vf = VK_FORMAT_R8G8B8A8_UNORM; bc_vf = VK_FORMAT_UNDEFINED; bc_am = 0; astc_used = false; }
     VkImageUsageFlags usage = VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
     if (depthfmt) usage |= VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT;
     else if (format_supports(vf, VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BIT)) usage |= VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
@@ -1716,6 +1732,49 @@ static bool upload_texture_impl(NvnTexture *t, TexBackend *b, bool for_rt_load) 
 #else
     if (b->format != mf.vf && !b->astc_bw) return false;  // unsupported format: nothing sensible to copy
 #endif
+    if (texpack_dir() && t->target == 1 && t->samples <= 1 && !(t->flags & 9) && t->width >= 128 && t->height >= 128 &&
+        !renderer_format_is_depth(t->format) && (t->layout.layers ? t->layout.layers : 1) == 1) {
+        // (fase2 item 7, above: log the hash to name a replacement after, and apply one if the pack has it)
+        static int nlog;
+        if (nlog++ < 400)
+            LOG("[texpack] hash=%016llx %ux%u fmt %#x levels %u\n", (unsigned long long)h, t->width, t->height,
+                t->format, t->levels);
+        if (b->texpack_hash != h) {
+            char path[512];
+            snprintf(path, sizeof path, "%s/%016llx.rgba", texpack_dir(), (unsigned long long)h);
+            FILE *f = fopen(path, "rb");
+            if (f) {
+                uint32_t dims[2] = {0, 0};
+                bool ok = fread(dims, 4, 2, f) == 2 && dims[0] >= 16 && dims[1] >= 16 && dims[0] <= 4096 && dims[1] <= 4096;
+                uint8_t *px = ok ? malloc((size_t)dims[0] * dims[1] * 4) : NULL;
+                ok = px && fread(px, 4, (size_t)dims[0] * dims[1], f) == (size_t)dims[0] * dims[1];
+                fclose(f);
+                if (ok) {
+                    LOG("[texpack] %016llx: %ux%u -> replacement %ux%u RGBA8 (%.1f MB)\n", (unsigned long long)h,
+                        t->width, t->height, dims[0], dims[1], dims[0] * dims[1] * 4 / 1048576.0);
+                    destroy_image(b);
+                    texpack_override.t = t, texpack_override.w = dims[0], texpack_override.h = dims[1];
+                    create_image(t, b);
+                    texpack_override.t = NULL;
+                    VkSpan sp = vk_transient_tex((uint64_t)dims[0] * dims[1] * 4, 16);
+                    memcpy(sp.ptr, px, (size_t)dims[0] * dims[1] * 4);
+                    VkBufferImageCopy rg = {.bufferOffset = sp.off, .bufferRowLength = dims[0], .bufferImageHeight = dims[1],
+                                            .imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1},
+                                            .imageExtent = {dims[0], dims[1], 1}};
+                    vkCmdCopyBufferToImage(vk_upload_cmd(), sp.buf, b->image, VK_IMAGE_LAYOUT_GENERAL, 1, &rg);
+                    b->texpack_hash = h;
+                    b->data_hash = h;
+                    b->uploaded = true;
+                    free(px);
+                    return true;
+                }
+                free(px);
+                LOG("[texpack] %s: unreadable or out of range (16..4096), ignored\n", path);
+            }
+        } else {
+            return false;  // (the replacement is in; guest changes under it are the pack's business)
+        }
+    }
     uint64_t bench_upload_start = bench_clock();
     VkCommandBuffer cb;
     if (in_main) {

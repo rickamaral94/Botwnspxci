@@ -164,6 +164,7 @@ typedef struct TexBackend {
     VkFormat view_alt;  // (a render target made without MUTABLE_FORMAT: textures.c rt_formats) the one other format its
     bool fixed_fmt;     // views may have - its sRGB / UNORM twin, or none
     bool mutable_nolist;  // (fase2 item 3) colour image with MUTABLE_FORMAT and no format list: no UBWC on Turnip
+    uint64_t texpack_hash;  // (fase2 item 7) guest hash a texture-pack replacement was applied for (0: none)
     int tp;              // runtime/nvn/texpatch.c: 0 not checked yet, -1 none, else known UI texture + 1
     uint32_t tp_gen;     // texpatch_generation() it was last uploaded with
     int reg;  // slot in textures.c's live list + 1 (a reboot destroys them all)
