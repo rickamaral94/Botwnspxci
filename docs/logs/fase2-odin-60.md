@@ -115,3 +115,39 @@ sem o commit no clone). O APK compila no NDK/CI, não aqui.
 Protocolo dos itens 6/7: A/B `sgsrcas` como os outros; texpack com um
 pack pequeno (5-10 texturas 2K), conferir no log as linhas `[texpack]`,
 memória e stutter na primeira subida de cada troca.
+
+## Item 8 (cópias de feedback, depois do baseline da amaral.30)
+
+Baseline no Portal (60 s, framegen desligado, nenhuma flag da fase 1/2):
+GPU 25,76 ms/quadro contra 21,7–23,4 ms nas coletas anteriores, com
+~23 cópias de feedback/quadro custando ~3,4 ms. A origem é o
+`LARECOMP_FEEDBACK_SNAP_LARGE`, que entrou na amaral.28 com o merge do
+upstream 0.8.2 (commit `107ddaa`, port do TOTK, "Turnip feedback
+snap") ligado por padrão em todo Turnip: draw grande (≥256
+vértices/índices) que escreve profundidade e amostra um alvo de cor que
+também escreve lê uma cópia fresca do alvo inteiro (`fresh` em
+`resolve_feedback`, sem reuso de snapshot), até 8 draws/quadro — com
+2–3 alvos por draw, as ~23 cópias. Nenhuma evidência no BOTW foi
+registrada para ele; no Odin (Adreno 740) o caminho que ele substitui,
+ler o alvo no lugar com quebra de passe, é o provado desde a Amaral.8
+e as coletas da amaral.27 têm `fbcopy 0`.
+
+Mudança (working tree, sem commit): o padrão do SNAP_LARGE passa a ser
+Turnip **exceto** Adreno 7xx (`feedback_snap_large_on` em
+`runtime/nvn/vulkan/exec.c`), onde esses draws voltam a ler no lugar.
+Outras GPUs Turnip mantêm as cópias até haver medição. Volta atrás:
+`LARECOMP_FEEDBACK_SNAP_LARGE=1` restaura o comportamento da
+amaral.30; `LARECOMP_AB=<n>:fblarge` alterna na mesma sessão (trechos
+ímpares com cópias, pares no lugar). Contadores novos na linha
+`[fase1-diag]`: `fb_large=<cópias>/<draws>` do intervalo, para separar
+a parcela do SNAP_LARGE do `fbcopy` total. Teste host novo:
+`tools/test_feedback_snap_large.py` (14 configurações do gate),
+registrado no `run_host_tests.sh`.
+
+Protocolo: na mesma rota do baseline, `LARECOMP_AB=300:fblarge` com
+framegen desligado; esperar `fbcopy`/`fb_large` ~23/quadro nos trechos
+ímpares e ~0 nos pares, e a GPU dos pares ~3,4 ms abaixo. Olhar
+terreno/decalques (faixas, chão escuro), água, cabelo e oclusão: se
+algo quebrar só nos trechos pares, o SNAP_LARGE estava corrigindo algo
+real no 740 e o recorte sai (env=1 volta na hora). Sem A/B no aparelho
+ainda: ganho esperado é o do baseline, não medido nesta mudança.

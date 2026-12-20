@@ -86,6 +86,7 @@ static uint64_t hash_words(uint64_t h, const void *p, size_t n);
 static uint64_t stat_draws, stat_skipped, stat_passes, stat_dispatches, stat_wait_ns, stat_flushes, stat_feedback_copies;
 static uint64_t stat_dchained;  // (dispatches with no barrier before them: dchain)
 static uint64_t stat_feedback_reads;  // (attachments sampled as they are: only read, resolve_feedback)
+static uint64_t stat_fb_large_copies, stat_fb_large_draws;  // (of fbcopy: the SNAP_LARGE fresh copies and their draws)
 static uint64_t stat_inplace_breaks;  // (passes ended so a draw reads a target the pass wrote: resolve_feedback)
 static uint64_t stat_upload_bytes;
 static uint64_t stat_cb_bytes[2], stat_cb_n[2], stat_cb_copied, stat_cbwin;  // (LARECOMP_LOG_CBUF_BYTES: game constant buffers bound,
@@ -2830,7 +2831,7 @@ const char *renderer_stats(void) {
         gcopy_grow_saved / 1048576.0, (unsigned long long)gcopy_grow_appends, (unsigned long long)gcopy_vtx_direct,
         (unsigned long long)gcopy_vtx_copied);
     LOG("[fase1-diag] binds layout=%llu sets=%llu offs_v=%llu offs_f=%llu offs_both=%llu ndyn=%llu first=%llu; "
-        "bind_partial=%llu narrow_barriers=%llu gcopy collisions=%llu (%.2fMB recopied) active_full=%llu probe_hits=%llu; attachments color=%llu depth=%llu load=%llu clear=%llu store=%llu; rt_mutable_nolist=%llu rt_view_fallbacks=%llu tile_defer=%llu tile_mrt_splits=%llu store_dc=%llu/%llu\n",
+        "bind_partial=%llu narrow_barriers=%llu gcopy collisions=%llu (%.2fMB recopied) active_full=%llu probe_hits=%llu; attachments color=%llu depth=%llu load=%llu clear=%llu store=%llu; rt_mutable_nolist=%llu rt_view_fallbacks=%llu tile_defer=%llu tile_mrt_splits=%llu store_dc=%llu/%llu fb_large=%llu/%llu\n",
         (unsigned long long)stat_bind_reason[BIND_R_LAYOUT], (unsigned long long)stat_bind_reason[BIND_R_SETS],
         (unsigned long long)stat_bind_reason[BIND_R_OFFS_V], (unsigned long long)stat_bind_reason[BIND_R_OFFS_F],
         (unsigned long long)stat_bind_reason[BIND_R_OFFS_BOTH], (unsigned long long)stat_bind_reason[BIND_R_NDYN],
@@ -2842,7 +2843,8 @@ const char *renderer_stats(void) {
         (unsigned long long)stat_att_clear, (unsigned long long)stat_att_store,
         (unsigned long long)vk_rt_mutable_nolist(), (unsigned long long)vk_rt_view_fallbacks(),
         (unsigned long long)stat_tile_defer, (unsigned long long)stat_tile_mrt_splits,
-        (unsigned long long)stat_store_dc, (unsigned long long)stat_store_dc_cand);
+        (unsigned long long)stat_store_dc, (unsigned long long)stat_store_dc_cand,
+        (unsigned long long)stat_fb_large_copies, (unsigned long long)stat_fb_large_draws);
     memset(stat_bind_reason, 0, sizeof stat_bind_reason);
     stat_bind_partial = 0;
     stat_narrow_barriers = 0;
@@ -2858,6 +2860,7 @@ const char *renderer_stats(void) {
 #endif
     gcopy_copied = gcopy_reused = gcopy_grow_saved = gcopy_grow_appends = gcopy_vtx_direct = gcopy_vtx_copied = 0;
     stat_feedback_copies = stat_feedback_reads = stat_inplace_breaks = stat_upload_bytes = stat_build_wait_ns = stat_pipe_binds = stat_set_binds = stat_set_binds_offs = 0;
+    stat_fb_large_copies = stat_fb_large_draws = 0;
     if (getenv("LARECOMP_LOG_CBUF_BYTES")) {
         LOG("[cbuf] fixed %llu x %.1f KB, dynamic %llu x %.1f KB; copied %.1f MB; in place, patched %llu\n",
             (unsigned long long)stat_cb_n[0], stat_cb_n[0] ? stat_cb_bytes[0] / 1024.0 / stat_cb_n[0] : 0,
@@ -6438,8 +6441,35 @@ static bool fbl_active(void) {
     return env;
 }
 
-// LARECOMP_FEEDBACK_SNAP_LARGE=1 (Turnip default; =0 disables): a large depth-writing draw (>= 256 vertices/indices)
-// that samples a color target it also writes reads a fresh snapshot copy instead of sampling in place (up to 8/frame).
+// LARECOMP_FEEDBACK_SNAP_LARGE=1: a large depth-writing draw (>= 256 vertices/indices) that samples a color
+// target it also writes reads a fresh snapshot copy instead of sampling in place (up to 8 draws/frame, each
+// copying every such target whole, bypassing snapshot reuse: resolve_feedback's `fresh`). It came in with the
+// upstream 0.8.2 TOTK port (107ddaa, "Turnip feedback snap") as a blanket Turnip default, with no BOTW evidence
+// recorded. On the Odin 2 Portal (Turnip, Adreno 740) the in-place path it overrides was the proven one since
+// Amaral.8: the amaral.27 collections have fbcopy 0, and the amaral.30 baseline (framegen off, 60 s) pays
+// ~23 such copies/frame, ~3.4 ms of its 25.76 ms of GPU. So the default is now Turnip except on an Adreno 7xx,
+// where those draws sample in place again (pass breaks and snapshot bookkeeping as before); other Turnip GPUs
+// keep the upstream behaviour until measured. LARECOMP_FEEDBACK_SNAP_LARGE=1/0 forces it either way, and
+// LARECOMP_AB=<n>:fblarge alternates it (odd stretches: copies, the amaral.30 behaviour; even: in place) for
+// the A/B that decides whether the 7xx carve-out stays. Counters: fb_large in the [fase1-diag] line.
+static bool feedback_snap_large_on(void) {
+    int ab = AB("fblarge");
+    if (ab >= 0) return ab == 1;
+    static int base = -1;
+    if (base < 0) {
+        const char *e = getenv("LARECOMP_FEEDBACK_SNAP_LARGE");
+#ifdef __ANDROID__
+        extern bool vk_adreno_7xx(const char *name);
+        base = e ? atoi(e) != 0 : g_vk.is_turnip && !vk_adreno_7xx(g_vk.props.deviceName);
+#else
+        base = e && atoi(e) != 0;
+#endif
+        LOG("[vk] large depth-writing draws that sample their own colour targets read %s (%s)\n",
+            base ? "copies" : "in place",
+            e ? "LARECOMP_FEEDBACK_SNAP_LARGE" : "Turnip default, Adreno 7xx in place");
+    }
+    return base != 0;
+}
 static uint32_t fb_draw_count;
 static Prog *fetch_base;  // (the normal program of the variant this draw was given: draw_ falls back if the new pass lacks a view)
 static void resolve_feedback(Prog **ppr, uint32_t draw_written) {
@@ -6451,21 +6481,12 @@ static void resolve_feedback(Prog **ppr, uint32_t draw_written) {
     fbl_want = 0;
     fbl_barrier_need = false;
     uint64_t fa_mask = 0;  // (the fragment textures - bit per slot - the variant reads as input attachments)
-    static int snap_large = -1;
-    if (snap_large < 0) {
-        const char *e = getenv("LARECOMP_FEEDBACK_SNAP_LARGE");
-#ifdef __ANDROID__
-        snap_large = e ? atoi(e) != 0 : g_vk.is_turnip;
-#else
-        snap_large = e && atoi(e) != 0;
-#endif
-        if (snap_large) LOG("[vk] large depth-writing draws that sample their own colour targets read copies (%s)\n",
-                            e ? "LARECOMP_FEEDBACK_SNAP_LARGE" : "Turnip default");
-    }
     static uint64_t large_frame;
     static int large_draws;
-    if (snap_large && renderer_present_count() != large_frame) large_frame = renderer_present_count(), large_draws = 0;
-    bool large = snap_large && fb_draw_count >= 256 && st.rt.depth && st.ds[0] && st.ds[1] && large_draws < 8;
+    if (renderer_present_count() != large_frame) large_frame = renderer_present_count(), large_draws = 0;
+    // (the gate last: only a candidate draw asks it, not every draw of the frame)
+    bool large = fb_draw_count >= 256 && st.rt.depth && st.ds[0] && st.ds[1] && large_draws < 8 &&
+                 feedback_snap_large_on();
     bool large_taken = false;
     static int off = -1;
     if (off < 0) off = getenv("LARECOMP_NO_FEEDBACK") != NULL;
@@ -6647,6 +6668,7 @@ static void resolve_feedback(Prog **ppr, uint32_t draw_written) {
                 continue;
             }
             stat_feedback_copies++, cum_fbcopies++;
+            if (fresh) stat_fb_large_copies++;  // (the SNAP_LARGE share of fbcopy: [fase1-diag] fb_large)
             if (ct_on()) LOG("[ct] snapshot %p %ux%u (was %s, si %d)\n", (void *)t, src->width, src->height, si >= 0 ? snap_why[si] : "new", si);
             vk_end_pass();
             TexBackend *dst = snapshot_image(t, src);
@@ -6679,7 +6701,7 @@ static void resolve_feedback(Prog **ppr, uint32_t draw_written) {
             if (in_pass && !st.rt_dirty) prof_dirty[1]++;
             st.rt_dirty = true;
         }
-    if (large_taken) large_draws++;
+    if (large_taken) large_draws++, stat_fb_large_draws++;
 }
 
 // ================================================================== resource binding
@@ -13298,7 +13320,8 @@ void renderer_save_texture_tex(TexBackend *b, const char *path) {
 // the odd stretches - so both sides run in the same heat (back-to-back runs on a warm phone differed by more than the
 // change); LARECOMP_LOG_PACE tags each frame "ab 0/1". Switches: split (no long-pass split), ubo (constant buffers
 // read in place), sgsr (Snapdragon GSR 1 for the scene instead of the setting's upscaler), nobarrier (no barrier at
-// the start of a pass: unsafe, what they cost), copy (feedback copies instead of in-place reads), chunk (submissions
+// the start of a pass: unsafe, what they cost), copy (feedback copies instead of in-place reads), fblarge (the
+// SNAP_LARGE fresh copies in the odd stretches, in place in the even ones: feedback_snap_large_on), chunk (submissions
 // every 0.5 ms of translation instead of LARECOMP_VK_CHUNK_US). -1: not under test.
 int vk_ab(const char *what) {
     int n = ab_n;
