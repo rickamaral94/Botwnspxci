@@ -60,3 +60,4 @@ Use este tópico para relacionar cada atualização do Turnip aos resultados no 
   - Nenhum `VK_ERROR`, device lost ou mensagem de validação.
   - Sem regressão de estabilidade. A imagem depende do relato de Amaral.
   - Detalhes em [Amaral.27](2026-12-14-amaral27.md).
+- **Imagem (20/12, relato de Amaral):** ficou igual à da 5.9.19.1. **A 5.9.19.2 (`b0f4028b…` / `11fb57d5…`) passa a ser o driver de referência no Odin.** As medições anteriores a 19/12 são da 5.9.19.1 (`40921809…`).
