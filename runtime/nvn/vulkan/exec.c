@@ -12801,6 +12801,17 @@ static bool postint_on(void) {
     int ab = AB("postint");
     return ab >= 0 ? ab == 1 : env;
 }
+// (fase2 item 6, upscaler: no per-object motion vectors exist to reproject with - the LSFG flow is inside the
+// Lossless shaders and the game writes no velocity buffer - so a DLSS/FSR2-style temporal pass has nothing sound to
+// accumulate; a history blend without motion would ghost. What is missing spatially is sharpening after SGSR 1:
+// FSR 1 gets EASU+RCAS, SGSR 1 got no RCAS. LARECOMP_SGSR_RCAS=1 or LARECOMP_AB=<n>:sgsrcas adds it, in the scene
+// upscale and in the present upscale, reusing the RCAS shader and slots. Off by default.)
+static bool sgsr_rcas_on(void) {
+    static int env = -1;
+    if (env < 0) env = getenv("LARECOMP_SGSR_RCAS") ? atoi(getenv("LARECOMP_SGSR_RCAS")) != 0 : 0;
+    int ab = AB("sgsrcas");
+    return ab >= 0 ? ab == 1 : env;
+}
 static VkImageView post_process(VkCommandBuffer cb, TexBackend *b, double ow_d, double oh_d, uint32_t *iw_out, uint32_t *ih_out) {
     VkImageView v = raw_view(b);
     *iw_out = b->width, *ih_out = b->height;
@@ -12863,6 +12874,14 @@ static VkImageView post_process(VkCommandBuffer cb, TexBackend *b, double ow_d, 
         VkImageView si[3] = {v};
         post_pass(cb, "sgsr1.frag", si, 1, o, ps, false);
         v = post_view(o);
+        if (sgsr_rcas_on()) {  // (fase2 item 6)
+            TexBackend *r = post_image(4, ow, oh, VK_FORMAT_R8G8B8A8_UNORM);
+            float pr[8] = {exp2f(-0.2f), 0, 0, 0, (float)ow, (float)oh};
+            VkImageView ri[3] = {v};
+            gp_mark(cb, "present: rcas after sgsr1");
+            post_pass(cb, "rcas.frag", ri, 1, r, pr, false);
+            v = post_view(r);
+        }
     } else if (fsr) {
         float iw = (float)b->width, ih = (float)b->height;
         TexBackend *e = post_image(3, ow, oh, VK_FORMAT_R8G8B8A8_UNORM), *r = post_image(4, ow, oh, VK_FORMAT_R8G8B8A8_UNORM);
@@ -12947,7 +12966,16 @@ static void scene_upscale(Prog *pr, CmdRec *r) {
         }
         if (mode == UPSCALE_SGSR1) {
             float ps[8] = {1.0f / iw, 1.0f / ih, iw, ih, (float)ow, (float)oh};
-            post_pass(cb, "sgsr1.frag", in, 1, o, ps, false);
+            if (sgsr_rcas_on()) {  // (fase2 item 6: SGSR into the EASU slot, RCAS into the output)
+                TexBackend *e = post_image(5, ow, oh, b->format);
+                post_pass(cb, "sgsr1.frag", in, 1, e, ps, false);
+                gp_mark(cb, "scene upscale: rcas after sgsr1");
+                float pr_[8] = {exp2f(-0.2f), 0, 0, 0, (float)ow, (float)oh};
+                VkImageView ri[3] = {post_view(e)};
+                post_pass(cb, "rcas.frag", ri, 1, o, pr_, false);
+            } else {
+                post_pass(cb, "sgsr1.frag", in, 1, o, ps, false);
+            }
         } else {
             TexBackend *e = post_image(5, ow, oh, b->format);
             float pe[8] = {iw / ow, ih / oh, 0.5f * iw / ow - 0.5f, 0.5f * ih / oh - 0.5f, iw, ih};
