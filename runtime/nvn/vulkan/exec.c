@@ -1135,6 +1135,45 @@ void vk_full_barrier(VkCommandBuffer cb) {
     VkDependencyInfo di = {.sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO, .memoryBarrierCount = 1, .pMemoryBarriers = &mb};
     vkCmdPipelineBarrier2(cb, &di);
 }
+// (fase1-odin-60 item 3) The pass-start barrier, narrowed on the destination side only: everything before still
+// finishes and is made available (ALL_COMMANDS / MEMORY_WRITE), but what waits is named - the stages and accesses a
+// render pass and the work after it actually use - instead of ALL_COMMANDS, which a tiler driver may take as a full
+// flush. Contents, layouts and load/store are untouched; every other barrier site keeps the full one. Gate:
+// Turnip on an Adreno 7xx with synchronization2 and dynamic rendering (the Odin 2 Portal's shape; Mali/Xclipse
+// keep the full barrier). LARECOMP_NARROW_BARRIER=1, or LARECOMP_AB=<n>:narrowbar; off by default until the A/B.
+static uint64_t stat_narrow_barriers;
+static void vk_pass_barrier(VkCommandBuffer cb) {
+    static int env = -2;
+    if (env == -2) { const char *e = getenv("LARECOMP_NARROW_BARRIER"); env = e ? atoi(e) != 0 : -1; }
+    int ab = AB("narrowbar");
+    bool want = ab >= 0 ? ab == 1 : env == 1;
+#ifdef __ANDROID__
+    extern bool vk_adreno_7xx(const char *name);
+    want = want && g_vk.is_turnip && g_vk.sync2 && g_vk.dyn_render && vk_adreno_7xx(g_vk.props.deviceName);
+#else
+    want = false;
+#endif
+    if (!want) { vk_full_barrier(cb); return; }
+    stat_narrow_barriers++;
+    VkMemoryBarrier2 mb = {.sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER_2,
+                           .srcStageMask = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT,
+                           .srcAccessMask = VK_ACCESS_2_MEMORY_WRITE_BIT,
+                           .dstStageMask = VK_PIPELINE_STAGE_2_DRAW_INDIRECT_BIT | VK_PIPELINE_STAGE_2_VERTEX_INPUT_BIT |
+                                           VK_PIPELINE_STAGE_2_VERTEX_SHADER_BIT | VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT |
+                                           VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT |
+                                           VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT |
+                                           VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT |
+                                           VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT,
+                           .dstAccessMask = VK_ACCESS_2_INDIRECT_COMMAND_READ_BIT | VK_ACCESS_2_INDEX_READ_BIT |
+                                            VK_ACCESS_2_VERTEX_ATTRIBUTE_READ_BIT | VK_ACCESS_2_UNIFORM_READ_BIT |
+                                            VK_ACCESS_2_SHADER_READ_BIT | VK_ACCESS_2_SHADER_WRITE_BIT |
+                                            VK_ACCESS_2_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT |
+                                            VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_READ_BIT |
+                                            VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT |
+                                            VK_ACCESS_2_TRANSFER_READ_BIT | VK_ACCESS_2_TRANSFER_WRITE_BIT};
+    VkDependencyInfo di = {.sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO, .memoryBarrierCount = 1, .pMemoryBarriers = &mb};
+    vkCmdPipelineBarrier2(cb, &di);
+}
 
 static void ring_retire(void);
 void vc_flush(void);
@@ -2788,17 +2827,19 @@ const char *renderer_stats(void) {
         gcopy_grow_saved / 1048576.0, (unsigned long long)gcopy_grow_appends, (unsigned long long)gcopy_vtx_direct,
         (unsigned long long)gcopy_vtx_copied);
     LOG("[fase1-diag] binds layout=%llu sets=%llu offs_v=%llu offs_f=%llu offs_both=%llu ndyn=%llu first=%llu; "
-        "bind_partial=%llu gcopy collisions=%llu (%.2fMB recopied) active_full=%llu probe_hits=%llu; attachments color=%llu depth=%llu load=%llu clear=%llu store=%llu\n",
+        "bind_partial=%llu narrow_barriers=%llu gcopy collisions=%llu (%.2fMB recopied) active_full=%llu probe_hits=%llu; attachments color=%llu depth=%llu load=%llu clear=%llu store=%llu\n",
         (unsigned long long)stat_bind_reason[BIND_R_LAYOUT], (unsigned long long)stat_bind_reason[BIND_R_SETS],
         (unsigned long long)stat_bind_reason[BIND_R_OFFS_V], (unsigned long long)stat_bind_reason[BIND_R_OFFS_F],
         (unsigned long long)stat_bind_reason[BIND_R_OFFS_BOTH], (unsigned long long)stat_bind_reason[BIND_R_NDYN],
         (unsigned long long)stat_bind_reason[BIND_R_FIRST], (unsigned long long)stat_bind_partial,
+        (unsigned long long)stat_narrow_barriers,
         (unsigned long long)gcopy_collisions,
         gcopy_collision_bytes / 1048576.0, (unsigned long long)gcopy_active_full, (unsigned long long)gcopy_probe_hits,
         (unsigned long long)stat_att_color, (unsigned long long)stat_att_depth, (unsigned long long)stat_att_load,
         (unsigned long long)stat_att_clear, (unsigned long long)stat_att_store);
     memset(stat_bind_reason, 0, sizeof stat_bind_reason);
     stat_bind_partial = 0;
+    stat_narrow_barriers = 0;
     gcopy_collisions = gcopy_collision_bytes = gcopy_active_full = gcopy_probe_hits = 0;
     stat_att_load = stat_att_clear = stat_att_store = stat_att_color = stat_att_depth = 0;
     LOG("[pipeline-wait-diag] waits=%llu wait_ms=%.3f\n",  // (upstream's wait: a condition and job stealing, no spin)
@@ -3714,7 +3755,7 @@ static void begin_pass(void) {
     static int no_barrier = -1;  // (LARECOMP_VK_NO_PASS_BARRIER=1: none - unsafe, a measurement of what it costs)
     if (no_barrier < 0) no_barrier = getenv("LARECOMP_VK_NO_PASS_BARRIER") != NULL;
     extern int vk_ab(const char *what);
-    if (!no_barrier && AB("nobarrier") != 1) vk_full_barrier(cb);  // passes, copies and dispatches see each other's results
+    if (!no_barrier && AB("nobarrier") != 1) vk_pass_barrier(cb);  // passes, copies and dispatches see each other's results
     {
         NvnTexture *t0n = st.rt.ncolor ? st.rt.color[0] : NULL;
         dl_note("pass %d color %ux%u fmt %#x depth %p", st.rt.ncolor, t0n ? t0n->width : 0, t0n ? t0n->height : 0, t0n ? t0n->format : 0,
