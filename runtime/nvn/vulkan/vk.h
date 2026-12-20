@@ -22,6 +22,7 @@
 
 #include "../nvn.h"
 #include "../maxwell/shader.h"
+#include "vk_divisor.h"
 
 void vk_device_fault_report(void);
 #include "watchdog.h"
@@ -49,6 +50,7 @@ typedef struct {
     VkSemaphore timeline;      // value = last completed submission number
     VkCommandPool pool;        // render thread only
     bool custom_border, divisor, host_import, shader_int64;
+    VkDivisorCaps divisor_caps;  // (vk_divisor.h: KHR / EXT / none, max divisor, non-zero firstInstance)
     bool lsfg_features, null_descriptors;  // (frame generation, lsfg/: what its shaders need, device.c)
     bool dyn_render;              // VK_KHR_dynamic_rendering in use; without it, classic render passes (rpcompat.c)
     bool sync2;                   // synchronization2 in use; without it, Vulkan 1.0 barriers (device.c sync1_*)
@@ -66,7 +68,7 @@ typedef struct {
                                   // (exec.c resolve_feedback, fbl_*)
     bool fb_loop_barrier;         // ... with a barrier inside the pass before it (VK_KHR_dynamic_rendering_local_read);
                                   // false only with LARECOMP_FB_LOOP=2, a measurement of the ceiling (stale reads)
-    bool vb_compact;              // (not dyn_vi) vertex bindings numbered without gaps (exec.c vb_slot): Huawei Maleoon
+    bool vb_compact;              // (not dyn_vi) vertex bindings numbered without gaps (exec.c vb_slot): Huawei Maleoon, and drivers with 16 bindings (no ZERO_BINDING)
 #ifdef __ANDROID__
     bool pipe_cache_ctrl;         // Vulkan 1.3 pipelineCreationCacheControl enabled for inline warm pipeline hits
     bool map_placed;              // VK_EXT_map_memory_placed: the guest heap mapped as GPU memory (exec.c vk_heap_place)
@@ -74,6 +76,7 @@ typedef struct {
     bool mem_dmabuf;              // VK_EXT_external_memory_dma_buf: that file as a dma-buf, when the opaque one won't do
     uint64_t placed_align;
     bool exec_stats;              // (Android, LARECOMP_SHADER_STATS=1) the compiler's statistics of each pipeline, logged
+    bool is_turnip;               // Mesa Turnip driver (VK_DRIVER_ID_MESA_TURNIP, device.c)
     uint32_t api;                 // the device's Vulkan version as used: 1.3, or 1.1 / 1.2 with extensions (device.c)
 #endif
     // window
@@ -92,6 +95,8 @@ void vk_shader_build_report(const char *where);
 // colors / ds_format: the attachments' view formats (VK_FORMAT_UNDEFINED: an unused slot), as the pipelines get them
 bool vk_begin_rendering(VkCommandBuffer cb, const VkRenderingInfo *ri, const VkFormat *colors, VkFormat ds_format,
                         VkSampleCountFlagBits samples);
+bool vk_begin_rendering_ex(VkCommandBuffer cb, const VkRenderingInfo *ri, const VkFormat *colors, VkFormat ds_format,
+                           VkSampleCountFlagBits samples, bool inputs);
 void vk_end_rendering(VkCommandBuffer cb);
 bool vk_rendering_active(void);
 // The last passes this thread began, printed in a crash report (a crash in the driver's begin: #240, #301): on by
@@ -100,6 +105,9 @@ void vk_pass_ring_note(uint32_t dup_null, int nfeedback, int ninplace);
 void vk_pass_ring_dump(void);
 // A render pass a pipeline is made against (VK_NULL_HANDLE with dynamic rendering: VkPipelineRenderingCreateInfo then)
 VkRenderPass vk_rp_compat(uint32_t ncolor, const VkFormat *colors, VkFormat depth, VkFormat stencil, VkSampleCountFlagBits samples);
+VkRenderPass vk_rp_compat_ex(uint32_t ncolor, const VkFormat *colors, VkFormat depth, VkFormat stencil, VkSampleCountFlagBits samples,
+                             bool inputs);
+bool vk_feedback_input_att(void);  // (LARECOMP_FEEDBACK_INPUT_ATT=1, classic render passes only: rpcompat.c)
 void vk_rp_forget_view(VkImageView v);  // (a view destroyed: the framebuffers holding it go)
 void vk_rp_collect(uint64_t done_seq);
 
@@ -158,8 +166,9 @@ typedef struct TexBackend {
     int tp;              // runtime/nvn/texpatch.c: 0 not checked yet, -1 none, else known UI texture + 1
     uint32_t tp_gen;     // texpatch_generation() it was last uploaded with
     int reg;  // slot in textures.c's live list + 1 (a reboot destroys them all)
-    uint8_t check_suspect;  // (textures.c, the "tex check" helper: its sample differed - checked on the render thread at
-                            // the next use; __atomic builtins)
+    uint16_t view_slots[4];  // the view_tab slots this texture's views went into (textures.c views_forget)
+    uint8_t view_count;      // 0..4 of them; 5: more than that - views_forget scans the table
+    uint8_t check_suspect;  // (textures.c tcheck_main) helper thread found sample differing (__atomic builtins)
 } TexBackend;
 // (exec.c) the presented image in two steps, for a target that isn't the window image (vulkan/framegen.c)
 VkImageView vk_present_source(VkCommandBuffer cb, TexBackend *b, float vw, float vh, const float pv[8]);

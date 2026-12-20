@@ -354,6 +354,7 @@ void menu_apply_window_requests(void *win) {
 
 // ------------------------------------------------------------------ render thread
 static bool g_inited, g_init_failed;
+static bool g_fonts_again;  // (letters the fonts lack were seen: the atlas built anew before the next frame - #791)
 float g_menu_init_h;
 static ImGuiContext *g_ctx;  // ours: the start screen (back to it after a reboot) has its own context
 static ImFont *g_font, *g_font_big;
@@ -428,20 +429,14 @@ static void style_init(void) {
 }
 
 
-#ifdef __APPLE__
-static void init(id<MTLDevice> dev) {
-#else
-static void init(void) {
-#endif
+// The menu context's fonts (again: built anew for new letters - a cheat file's names, #791; the old atlas cleared)
+static void fonts_build(ImGuiIO &io, bool again) {
     extern float g_menu_init_h;  // (the target's height: the v2 fonts are baked for its density)
-    IMGUI_CHECKVERSION();
-    g_ctx = ImGui::CreateContext();
-    ImGui::SetCurrentContext(g_ctx);
-    ImGuiIO &io = ImGui::GetIO();
-    io.ConfigDebugHighlightIdConflicts = false;  // (a message for programmers: not over a player's menu)
-    io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard | ImGuiConfigFlags_NavEnableGamepad;
-    io.BackendFlags |= ImGuiBackendFlags_HasGamepad;
-    io.IniFilename = NULL;
+    (void)again;
+    g_font = g_font_big = g_menu_font = g_menu_font_big = NULL;
+#ifdef __ANDROID__
+    g_overlay_font = NULL;
+#endif
     ImFontConfig cfg;
     cfg.OversampleH = 2;
     const char *paths[] = {"/System/Library/Fonts/Avenir Next.ttc", "/System/Library/Fonts/Helvetica.ttc",
@@ -464,7 +459,7 @@ static void init(void) {
         i18n_merge_fonts(io.Fonts, 72);
     }
 #ifdef __ANDROID__
-    ui::add_fonts(io.Fonts, ui::px_per_dp(g_menu_init_h));  // (the menu's Karla faces: ui/ui_theme.mm)
+    ui::add_fonts(io.Fonts, ui::px_per_dp(g_menu_init_h), again);  // (the menu's Karla faces: ui/ui_theme.mm)
     for (const char *p : {"/system/fonts/RobotoStatic-Regular.ttf", "/system/fonts/Roboto-Regular.ttf"}) {
         if (FILE *f = fopen(p, "rb")) fclose(f);
         else continue;
@@ -479,7 +474,23 @@ static void init(void) {
         fprintf(stderr, "[ui] the menu's fonts didn't build: ImGui's default font instead\n");
         io.Fonts->Clear();
         g_font = g_font_big = g_menu_font = g_menu_font_big = io.Fonts->AddFontDefault();
-    }
+    } else io.Fonts->ClearInputData();  // (free per-face font file buffers once the atlas is built: CJK .ttc is ~20 MB each)
+}
+
+#ifdef __APPLE__
+static void init(id<MTLDevice> dev) {
+#else
+static void init(void) {
+#endif
+    IMGUI_CHECKVERSION();
+    g_ctx = ImGui::CreateContext();
+    ImGui::SetCurrentContext(g_ctx);
+    ImGuiIO &io = ImGui::GetIO();
+    io.ConfigDebugHighlightIdConflicts = false;  // (a message for programmers: not over a player's menu)
+    io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard | ImGuiConfigFlags_NavEnableGamepad;
+    io.BackendFlags |= ImGuiBackendFlags_HasGamepad;
+    io.IniFilename = NULL;
+    fonts_build(io, false);
     style_init();
 #ifdef __APPLE__
     ImGui_ImplMetal_Init(dev);
@@ -509,10 +520,14 @@ static void drain_events(ImGuiIO &io) {
         case QEvent::ANALOG: io.AddKeyAnalogEvent(q.key, q.value > 0.1f, q.value); break;
         // (a finger: ImGui's touch source - it gives the item a frame under the pointer before the press; a tab,
         // which needs to have been hovered the frame before (overlap), ignored quick taps as a mouse's clicks)
-        case QEvent::MOUSE_POS:
+        case QEvent::MOUSE_POS: {
+            // (the window's pixels; the menus are drawn at the window images' size, smaller with Output resolution's
+            // "Scaling to the screen: Display" - nvn/vulkan/device.c swap_size)
+            float k = g_screen_h_px > 0 && io.DisplaySize.y > 0 ? io.DisplaySize.y / (float)g_screen_h_px : 1.0f;
             io.AddMouseSourceEvent(q.touch ? ImGuiMouseSource_TouchScreen : ImGuiMouseSource_Mouse);
-            io.AddMousePosEvent(q.x, q.y);
+            io.AddMousePosEvent(q.x * k, q.y * k);
             break;
+        }
         case QEvent::MOUSE_BUTTON:
             io.AddMouseSourceEvent(q.touch ? ImGuiMouseSource_TouchScreen : ImGuiMouseSource_Mouse);
             io.AddMouseButtonEvent(q.button, q.down);
@@ -591,6 +606,9 @@ extern "C" void renderer_get_scene_scale(float *sx, float *sy);  // (vulkan/text
 extern "C" void renderer_get_scale(float *sx, float *sy);        // (the final image's)
 extern "C" int input_pad_family(void);  // runtime/hle/input.c
 extern "C" double output_scale_dynamic_factor(void);
+#ifdef __ANDROID__
+extern "C" bool vk_present_scaled(void);  // (vulkan/exec.c: the last present scaled the final image up - Scaling filter)
+#endif
 
 static void tab_display(void) {
     float scale = ImGui::GetFontSize() / 34;
@@ -759,6 +777,29 @@ static void tab_display(void) {
                "of its own, which is one more thing to build. For tests on other drivers. \"Measure and compare\", on "
                "the start screen, tests it on and off. Applies at once.");
 #endif
+    {   // Effects (settings.h; vulkan/effects.h): the game's post effects, each one drawn or left out. Folded by default
+        static bool fx_open;
+        opt_indent(1);
+        if (opt_action("Effects", fx_open ? "Hide" : "Show",
+                       "The game's light and blur effects, each one on or off: turned off, it isn't drawn - a plainer "
+                       "picture for less GPU work. For phones that can't keep up, Mali ones above all. Applies at once."))
+            fx_open = !fx_open;
+        if (fx_open) {
+            opt_toggle("Bloom", &g_settings.bloom, true,
+                       "The glow around bright things: the sun, fire, glowing eyes and lit Sheikah blue. Off: no glow.");
+            opt_toggle("Depth of field", &g_settings.depth_of_field, true,
+                       "The blur over faraway places. Off: the distance is as sharp as what's near.");
+            opt_toggle("Ambient occlusion", &g_settings.ambient_occlusion, true,
+                       "The soft darkening in corners, under rocks and where things meet the ground. Off: flatter, a "
+                       "little brighter.");
+            opt_toggle("Lamp and torch light", &g_settings.local_lights, true,
+                       "The light that lamps, torches and fires cast on what's around them. Off: the flames still glow, "
+                       "but don't light their surroundings.");
+            opt_toggle("Light shafts", &g_settings.light_shafts, true,
+                       "The beams of light through trees, clouds and openings.");
+        }
+        opt_indent(-1);
+    }
 #ifdef BOTW_UPSTREAM_LSFG  // (Amaral builds: ours, vulkan/framegen.c, has its own section)
     {   // Frame generation (vulkan/lsfg/lsfg_present.c): Lossless Scaling's LSFG with the player's own Lossless.dll
         const char *why = "";
@@ -868,10 +909,10 @@ static void tab_display(void) {
         if (opt_choice("Upscaler", &ui, ups, NUP, UP_DEFAULT, ud)) g_settings.upscaler = up_mode[ui];
     }
     {   // the final image's lines (nvn/output_scale.c): the screen's, or fewer, scaled up to it when presented
-        static const char *outs[] = {"Auto", "Screen", "1080p", "900p", "720p"};
-        static const int out_lines[] = {OUT_AUTO, 0, 1080, 900, 720};
+        static const char *outs[] = {"Auto", "Screen", "1080p", "900p", "720p", "540p"};
+        static const int out_lines[] = {OUT_AUTO, 0, 1080, 900, 720, 540};
         int oi = 1;
-        for (int i = 0; i < 5; i++) if (out_lines[i] == g_settings.out_lines) oi = i;
+        for (int i = 0; i < 6; i++) if (out_lines[i] == g_settings.out_lines) oi = i;
         float ox, oy;
         renderer_get_scale(&ox, &oy);
         char od[1280];
@@ -892,8 +933,54 @@ static void tab_display(void) {
 #else
         enum { OUT_DEFAULT = 1 };
 #endif
-        if (opt_choice("Output resolution", &oi, outs, 5, OUT_DEFAULT, od, false)) g_settings.out_lines = out_lines[oi];
+        if (opt_choice("Output resolution", &oi, outs, 6, OUT_DEFAULT, od, false)) g_settings.out_lines = out_lines[oi];
+#ifdef __ANDROID__
+        {   // who scales that image up to the screen (nvn/vulkan/device.c swap_size): the GPU's last pass, or the display
+            static const char *scalers[] = {"GPU", "Display"};
+            int si = g_settings.out_display ? 1 : 0;
+            if (g_settings.out_lines == 0) opt_disable_next();  // (Screen: nothing to scale)
+            if (opt_choice("Scaling to the screen", &si, scalers, 2, 0,
+                           "How Output resolution's image is scaled up to the screen. GPU: in the game's last pass, at "
+                           "the screen's resolution. Display: the screen's own hardware scales it, so the last pass and "
+                           "the menus are drawn with fewer pixels and the GPU has a little more room (about 3% on a "
+                           "Mali-G68 at 540p). The menus and touch controls look a little softer. Only applies when "
+                           "Output resolution has fewer lines than the screen.", false))
+                g_settings.out_display = si == 1;
+        }
+#endif
     }
+#ifdef __ANDROID__
+    {   // the GPU's resize of that image to the screen (nvn/vulkan/exec.c vk_present_draw): the present's own filter
+        static const char *filters[] = {"Nearest neighbor", "Bilinear", "Bicubic", "AMD FSR 1"};
+        static const int filter_id[] = {SCALE_FILTER_NEAREST, SCALE_FILTER_BILINEAR, SCALE_FILTER_BICUBIC, SCALE_FILTER_FSR1};
+        enum { NFILTER = sizeof filter_id / sizeof filter_id[0], FILTER_DEFAULT = 1 };  // (Bilinear: settings.c)
+        int fi = FILTER_DEFAULT;
+        for (int i = 0; i < NFILTER; i++) if (filter_id[i] == g_settings.scale_filter) fi = i;
+        const char *fd = "How the GPU resizes the final image - the 3D scene and the HUD - to the screen when Output "
+                         "resolution has fewer lines than it. Bilinear: smooth, the default. Bicubic: sharper edges and "
+                         "text, more GPU work: about 0.5 ms a frame on a Snapdragon 8 Elite at 2560 x 1440 from 720p, "
+                         "about 1 ms from 1080p (its Auto), but about 8 ms on a Mali-G68 at 1920 x 1080 (12.3 to 11.3 fps). "
+                         "Nearest neighbor: no smoothing, hard pixels, uneven at most sizes. AMD FSR 1: AMD FidelityFX's "
+                         "edge-aware upscaling and sharpening, the sharpest, two more passes over the whole screen: about 2 "
+                         "ms on a Snapdragon 8 Elite at 2560 x 1440 from 720p, about 4 ms from 1080p (its Auto), but about "
+                         "14 ms on a Mali-G68 at 1920 x 1080, where it lowers the frame rate (12.4 to 10.5 fps). The 3D "
+                         "scene's own upscale is the Upscaler's.";
+        // (BOTW 1.9.0, Native, Great Plateau, A/B in one run, 13/12: POCO F7 Ultra, Turnip, 720p output - the final
+        // draw 0.10 ms bilinear / 0.48 bicubic, EASU + RCAS 1.7 ms, 59 fps either way; Redmi Note 12 Pro+, Mali-G68
+        // r32p1, 720p output: bicubic +7.8 ms, FSR 1 +14 ms, nearest and bilinear within noise. 14/12, POCO, Output
+        // Auto = 1080p: bicubic ~1.1 ms (2400 x 1080 -> 3200 x 1440 unlocked: ~1.4), EASU + RCAS ~3.8 ms (5.5-6.4),
+        // GPU profile of single frames; the whole frame's GPU time in the A/B rose less (bicubic +0.04-0.23 ms, FSR 1
+        // +0.3-1.3 ms); 57-59 fps either way, CPU-bound. With frame generation each game frame is drawn twice.)
+        char fdm[2048];
+        if (!vk_present_scaled()) {  // (drawn 1:1: the present's bilinear, the choice kept)
+            snprintf(fdm, sizeof fdm, "%s\n\n%s", tr(fd), tr("Not used now: the final image already has your screen's resolution."));
+            fd = fdm;
+            opt_disable_next();
+        }
+        if (opt_choice("Scaling filter", &fi, filters, NFILTER, FILTER_DEFAULT, fd, false))
+            g_settings.scale_filter = filter_id[fi];
+    }
+#endif
     static const char *aa[] = {"Off", "SMAA", "FXAA"};
     opt_choice("Anti-aliasing", &g_settings.antialias, aa, 3, AA_OFF,
                "Smooths jagged edges of the game image before it is scaled to the window. SMAA: finds the edges and "
@@ -1060,6 +1147,9 @@ static void tab_audio(void) {
 
 // Cheats (runtime/cheats.h, coop_cheats.inc): 1.9.0 only, in game only, off at every start and in a co-op room
 extern "C" bool coop_net_on(void);
+#ifdef __ANDROID__
+extern "C" void cheats_import_draw(void);
+#endif
 static void tab_cheats(void) {
     opt_begin("##cheats", ImGui::GetFontSize() / 34);
     opt_page("Cheats", "Change the game's rules while you play. They turn off when the app closes.", "Experimental");
@@ -1098,9 +1188,13 @@ static void tab_cheats(void) {
         if (!usable) snprintf(d, sizeof d, tr("Can't run: %s"), why), opt_disable_next();
         else if (cheatvm_moved(i) == 2) snprintf(d, sizeof d, "%s", tr("Moved: the offsets inside objects it reaches through pointers were not checked."));
         ImGui::PushID(i);
+        if (i18n_want_glyphs(cheatvm_name(i))) g_fonts_again = true;  // (its letters: the fonts have only the menu's, #791)
         if (opt_toggle(cheatvm_name(i), &v, false, d)) cheatvm_set(i, v);
         ImGui::PopID();
     }
+#ifdef __ANDROID__  // (the system file picker: where the app's folder can't be copied into, #735, #728 - ui/mods_tab.mm)
+    cheats_import_draw();
+#endif
     opt_end();
 }
 
@@ -1462,11 +1556,19 @@ static void tabs_body(float scale, bool in_game, void (*prelaunch)(float)) {
         float tx = c0.x + crest + 17 * k, ty = A.y + ht + (inner - id_h) * 0.5f;
         text(wdl, F_APP, ImVec2(tx, ty), col::app_label, "BOTWRecompAndroid", 0, 0, 1.2f);
         text(wdl, F_HEADER, ImVec2(tx, ty + lab_h + 2 * k), col::text_primary, tr("Settings"), 0, 0, -0.7f);
+        // the project's Discord server at the right end, the session before it
+        float right_x = B.x - hx, sy = A.y + ht + inner * 0.5f;
+        {
+            float dh = fminf(40 * k, inner);
+            ImVec2 dsz = discord_size(dh);
+            if (discord_button(ImVec2(right_x - dsz.x, sy - dh * 0.5f), dh)) SDL_OpenURL(DISCORD_INVITE);
+            right_x -= dsz.x + 20 * k;
+        }
         if (!nar) {
             const char *sess = tr(in_game ? "Game in progress" : "Before playing");
-            float sw = text_size(F_SESSION, sess).x, sy = A.y + ht + inner * 0.5f;
-            text(wdl, F_SESSION, ImVec2(B.x - hx - sw, sy - size(F_SESSION) * 0.5f), col::session_text, sess);
-            wdl->AddCircleFilled(ImVec2(B.x - hx - sw - 8 * k - 3.5f * k, sy), 3.5f * k, col::status_online, 12);
+            float sw = text_size(F_SESSION, sess).x;
+            text(wdl, F_SESSION, ImVec2(right_x - sw, sy - size(F_SESSION) * 0.5f), col::session_text, sess);
+            wdl->AddCircleFilled(ImVec2(right_x - sw - 8 * k - 3.5f * k, sy), 3.5f * k, col::status_online, 12);
         }
         wdl->AddLine(ImVec2(wp.x, A.y + head_h), ImVec2(wp.x + ws.x, A.y + head_h), col::header_border, fmaxf(1, k));
     }
@@ -1758,6 +1860,17 @@ void menu_render(void *cmd, uint32_t target_w, uint32_t target_h) {
         ImGui::GetStyle().ScaleAllSizes(scale);
         style_scale = scale;
     }
+#ifdef __ANDROID__
+    // (new letters: the atlas built again and uploaded - the backend waits for the queue, which only this, the render
+    // thread, submits to, before it frees the old texture; once per cheat file with new letters)
+    if (g_fonts_again) {
+        g_fonts_again = false;
+        io.Fonts->Clear();
+        fonts_build(io, true);
+        ImGui_ImplVulkan_CreateFontsTexture();
+        LOG("[ui] menu fonts built again for new letters\n");
+    }
+#endif
 #ifdef __APPLE__
     ImGui_ImplMetal_NewFrame(rp);
 #else

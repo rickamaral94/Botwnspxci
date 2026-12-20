@@ -56,6 +56,8 @@ struct KThread {
     uint64_t cpu_seen;     // kernel_busiest_threads: its CPU time at the last look
     int hle_depth;         // kernel.c kernel_hle_enter: host functions the game has called and not returned from
     bool turn_owed;        // ... and a wait ended inside one: its core's turn is taken back on the way out
+    int turn_inh;           // kernel.c turn_inherit: a priority taken from a thread waiting for this one's mutex (0: none)
+    bool turn_yield;       // kernel.c: a thread of higher priority waits for this one's core (c0_m; read atomically)
 #endif
 };
 

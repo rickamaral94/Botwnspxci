@@ -31,7 +31,7 @@ def cut(start, end):
     return SRC[i:SRC.index(end, i)]
 
 
-ranges = cut('typedef struct { uint64_t lo, hi; bool store, learned; } GcRange;', '#define GA_RES ') + \
+ranges = cut('typedef struct { uint64_t lo, hi; bool store, learned; uint8_t age; } GcRange;', '#define GA_RES ') + \
     cut('#define GA_NRES ', '} GaRes;') + '} GaRes;\n'
 learn = cut('#define GL_LEGACY_MAX', '// Load-only arena copies')
 alias = cut('static bool view_overlaps_rt(', 'static bool is_attachment_entry(')
@@ -161,6 +161,7 @@ static void test_warm(void) {
 
 int main(int argc, char **argv) {
     const char *what = argc > 1 ? argv[1] : "";
+    setenv("LARECOMP_GL_JOIN", "0", 1);  /* (upstream 0.8.2's joining of near windows: each window here its own) */
     if (!strcmp(what, "learn")) test_learn(getenv("LARECOMP_GRES_LEGACY") != NULL);
     else if (!strcmp(what, "alias")) test_alias();
     else if (!strcmp(what, "warm")) test_warm();
