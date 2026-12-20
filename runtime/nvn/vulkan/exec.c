@@ -1142,6 +1142,7 @@ void vk_full_barrier(VkCommandBuffer cb) {
 // Turnip on an Adreno 7xx with synchronization2 and dynamic rendering (the Odin 2 Portal's shape; Mali/Xclipse
 // keep the full barrier). LARECOMP_NARROW_BARRIER=1, or LARECOMP_AB=<n>:narrowbar; off by default until the A/B.
 static uint64_t stat_narrow_barriers;
+static uint64_t stat_tile_defer, stat_tile_mrt_splits;  // (fase2 item 4, split_long_pass)
 static void vk_pass_barrier(VkCommandBuffer cb) {
     static int env = -2;
     if (env == -2) { const char *e = getenv("LARECOMP_NARROW_BARRIER"); env = e ? atoi(e) != 0 : -1; }
@@ -2827,7 +2828,7 @@ const char *renderer_stats(void) {
         gcopy_grow_saved / 1048576.0, (unsigned long long)gcopy_grow_appends, (unsigned long long)gcopy_vtx_direct,
         (unsigned long long)gcopy_vtx_copied);
     LOG("[fase1-diag] binds layout=%llu sets=%llu offs_v=%llu offs_f=%llu offs_both=%llu ndyn=%llu first=%llu; "
-        "bind_partial=%llu narrow_barriers=%llu gcopy collisions=%llu (%.2fMB recopied) active_full=%llu probe_hits=%llu; attachments color=%llu depth=%llu load=%llu clear=%llu store=%llu; rt_mutable_nolist=%llu rt_view_fallbacks=%llu\n",
+        "bind_partial=%llu narrow_barriers=%llu gcopy collisions=%llu (%.2fMB recopied) active_full=%llu probe_hits=%llu; attachments color=%llu depth=%llu load=%llu clear=%llu store=%llu; rt_mutable_nolist=%llu rt_view_fallbacks=%llu tile_defer=%llu tile_mrt_splits=%llu\n",
         (unsigned long long)stat_bind_reason[BIND_R_LAYOUT], (unsigned long long)stat_bind_reason[BIND_R_SETS],
         (unsigned long long)stat_bind_reason[BIND_R_OFFS_V], (unsigned long long)stat_bind_reason[BIND_R_OFFS_F],
         (unsigned long long)stat_bind_reason[BIND_R_OFFS_BOTH], (unsigned long long)stat_bind_reason[BIND_R_NDYN],
@@ -2837,12 +2838,14 @@ const char *renderer_stats(void) {
         gcopy_collision_bytes / 1048576.0, (unsigned long long)gcopy_active_full, (unsigned long long)gcopy_probe_hits,
         (unsigned long long)stat_att_color, (unsigned long long)stat_att_depth, (unsigned long long)stat_att_load,
         (unsigned long long)stat_att_clear, (unsigned long long)stat_att_store,
-        (unsigned long long)vk_rt_mutable_nolist(), (unsigned long long)vk_rt_view_fallbacks());
+        (unsigned long long)vk_rt_mutable_nolist(), (unsigned long long)vk_rt_view_fallbacks(),
+        (unsigned long long)stat_tile_defer, (unsigned long long)stat_tile_mrt_splits);
     memset(stat_bind_reason, 0, sizeof stat_bind_reason);
     stat_bind_partial = 0;
     stat_narrow_barriers = 0;
     gcopy_collisions = gcopy_collision_bytes = gcopy_active_full = gcopy_probe_hits = 0;
     stat_att_load = stat_att_clear = stat_att_store = stat_att_color = stat_att_depth = 0;
+    stat_tile_defer = stat_tile_mrt_splits = 0;
     LOG("[pipeline-wait-diag] waits=%llu wait_ms=%.3f\n",  // (upstream's wait: a condition and job stealing, no spin)
         (unsigned long long)stat_build_wait_count, (double)stat_build_wait_ns / 1e6);
     stat_build_wait_count = 0;
@@ -3999,7 +4002,7 @@ static void begin_pass(void) {
     memset(pass_cview_vk, 0, sizeof pass_cview_vk);
     for (uint32_t i = 0; i < pass_ncolor && i < 8; i++) pass_cview_vk[i] = ca[i].imageView;
 #ifdef __ANDROID__
-    if (mali_tile_stats) {
+    {   // (the pass's shape for the tile-aware split, split_long_pass: Mali's deferral and fase2's Turnip one)
         unsigned colors = 0, loads = 0;
         for (uint32_t i = 0; i < pass_ncolor; i++) {
             if (!ca[i].imageView) continue;
@@ -4008,7 +4011,7 @@ static void begin_pass(void) {
         }
         mali_mrt_pass = colors >= 3 && has_d;
         mali_pass_feedback = false;
-        if (mali_mrt_pass) {
+        if (mali_tile_stats && mali_mrt_pass) {
             atomic_fetch_add_explicit(&mali_tiles.mrt_passes, 1, memory_order_relaxed);
             atomic_fetch_add_explicit(&mali_tiles.mrt_color_loads, loads, memory_order_relaxed);
         }
@@ -12004,7 +12007,7 @@ static void draw_(CmdRec *r, bool indexed) {
     // agent, PR #3 comment 7665307566)
     if (g_vk.fb_loop && fbl_want) vkCmdSetAttachmentFeedbackLoopEnableEXT(cb, 0), fbl_cur = 0, stat_fbl_sets++;
 #ifdef __ANDROID__
-    if (mali_tile_split && draw_inplace_feedback) mali_pass_feedback = true;
+    if (draw_inplace_feedback) mali_pass_feedback = true;  // (split_long_pass: no deferral for a feedback pass)
 #endif
     if (g_debug_frame) pick_after_draw();
     pass_written |= draw_w;
@@ -13211,6 +13214,23 @@ static void split_long_pass(void) {
     if (mali_tile_split && mali_mrt_pass && !mali_pass_feedback && elapsed < 2 * split_ns) {
         atomic_fetch_add_explicit(&mali_tiles.deferrals, 1, memory_order_relaxed);
         return;
+    }
+    // (fase2-odin-60 item 4: the same deferral on Turnip + Adreno 7xx, where the G-buffer pass (~3250 draws) was
+    // cut every 3 ms of translation, each cut storing and reloading its tiles. LARECOMP_TILE_SPLIT=1, or the odd
+    // stretches of LARECOMP_AB=<n>:tilesplit; off by default. The cost it trades against is the GPU starting later
+    // on the pass - the A/B decides. Mali keeps its own policy above; Xclipse/stock keep the plain deadline.)
+    {
+        static int env = -2;
+        if (env == -2) { const char *e = getenv("LARECOMP_TILE_SPLIT"); env = e ? atoi(e) != 0 : -1; }
+        int ab = AB("tilesplit");
+        bool want = ab >= 0 ? ab == 1 : env == 1;
+        extern bool vk_adreno_7xx(const char *name);
+        if (want && g_vk.is_turnip && vk_adreno_7xx(g_vk.props.deviceName) && mali_mrt_pass && !mali_pass_feedback &&
+            elapsed < 2 * split_ns) {
+            stat_tile_defer++;
+            return;
+        }
+        if (mali_mrt_pass) stat_tile_mrt_splits++;
     }
     if (mali_tile_stats) {
         atomic_fetch_add_explicit(&mali_tiles.timed_splits, 1, memory_order_relaxed);
