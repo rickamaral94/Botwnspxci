@@ -164,6 +164,20 @@ float plat_max_refresh_hz(void) {
     return hz;
 }
 
+// BOTWRecompAndroidActivity.setPreferredDisplayRate: name the display mode when the frame-rate vote was ignored
+// (vulkan/device.c android_frame_rate; Odin 2 Portal stuck at 60 Hz). hz <= 0 clears it. Any thread.
+void plat_set_preferred_display_rate(float hz) {
+    JNIEnv *env = (JNIEnv *)SDL_GetAndroidJNIEnv();
+    jobject act = (jobject)SDL_GetAndroidActivity();
+    if (!env || !act) return;
+    jclass c = (*env)->GetObjectClass(env, act);
+    jmethodID m = (*env)->GetStaticMethodID(env, c, "setPreferredDisplayRate", "(F)V");
+    if (m) (*env)->CallStaticVoidMethod(env, c, m, (jfloat)hz);
+    if ((*env)->ExceptionCheck(env)) (*env)->ExceptionClear(env);
+    (*env)->DeleteLocalRef(env, c);
+    (*env)->DeleteLocalRef(env, act);
+}
+
 // BOTWRecompAndroidActivity.openLog / closeLog. openLog's descriptor stays the activity's (its ParcelFileDescriptor is
 // kept open there, so the provider hears of the close): the file here writes to a dup of it, closed before closeLog.
 static int log_java(const char *name, const char *sig, bool first) {

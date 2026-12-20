@@ -1790,6 +1790,51 @@ public class BOTWRecompAndroidActivity extends SDLActivity {
         }
     }
 
+    // Stronger than the ANativeWindow_setFrameRate vote (vulkan/device.c): on the Odin 2 Portal the vote for
+    // 120 Hz was ignored from 2026-12-19 (screen stayed 60 Hz, Frame rate 40 / 45 fell to 30), so after the vote
+    // fails the window names the display mode itself. Same physical resolution only; hz <= 0 clears it.
+    public static void setPreferredDisplayRate(final float hz) {
+        final BOTWRecompAndroidActivity a = self;
+        if (a == null) return;
+        a.runOnUiThread(() -> {
+            try {
+                android.view.WindowManager.LayoutParams lp = a.getWindow().getAttributes();
+                if (hz <= 0) {
+                    if (lp.preferredDisplayModeId != 0 || lp.preferredRefreshRate != 0) {
+                        lp.preferredDisplayModeId = 0;
+                        lp.preferredRefreshRate = 0;
+                        a.getWindow().setAttributes(lp);
+                        Log.i("BOTWRecompAndroid", "preferredDisplayMode cleared");
+                    }
+                    return;
+                }
+                android.view.Display d = a.getDisplay();
+                if (d == null) return;
+                android.view.Display.Mode cur = d.getMode();
+                android.view.Display.Mode best = null;
+                for (android.view.Display.Mode m : d.getSupportedModes())
+                    if (m.getPhysicalWidth() == cur.getPhysicalWidth()
+                            && m.getPhysicalHeight() == cur.getPhysicalHeight()
+                            && m.getRefreshRate() >= hz - 2
+                            && (best == null || m.getRefreshRate() < best.getRefreshRate()))
+                        best = m;
+                if (best == null) {
+                    Log.i("BOTWRecompAndroid", "no same-resolution mode >= " + hz + " Hz; preferred mode unchanged");
+                    return;
+                }
+                if (lp.preferredDisplayModeId == best.getModeId()) return;
+                lp.preferredDisplayModeId = best.getModeId();
+                lp.preferredRefreshRate = best.getRefreshRate();
+                a.getWindow().setAttributes(lp);
+                Log.i("BOTWRecompAndroid", "preferredDisplayMode " + best.getModeId() + " "
+                        + best.getPhysicalWidth() + "x" + best.getPhysicalHeight() + " @"
+                        + best.getRefreshRate() + " Hz (screen was " + cur.getRefreshRate() + " Hz)");
+            } catch (Throwable t) {
+                Log.w("BOTWRecompAndroid", "setPreferredDisplayRate: " + t);
+            }
+        });
+    }
+
     // Controls > Search for controller (ui/launcher.mm): the gamepads and joysticks Android itself lists, one per line as
     // "name<TAB>vendor:product (hex)<TAB>number of axes", so the app can tell "Android doesn't see one" from "Android
     // sees it and SDL doesn't". Also asks SDL's Java side to look at the devices again (a pad that came up after the

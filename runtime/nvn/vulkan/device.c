@@ -1693,7 +1693,8 @@ static void android_frame_rate(struct ANativeWindow *aw) {
     bool atleast = false;  // (a screen rate asked, not a content rate: the compatibility DEFAULT, as for generated frames)
     if (fps_mode_now() == 4 && vk_between_target() != 30) {
         // The screen's rate where 40 / 45 is even (120 / 90 Hz), not the 40 fps content: the AYN Odin 2 Portal's system
-        // kept 60 Hz for 40 fps content, so 30 ran (2026-12-20); asked for 120 Hz (frame generation's) it switched.
+        // kept 60 Hz for 40 fps content, so 30 ran (2026-12-20). The 120 Hz vote was ignored too (amaral.30 log);
+        // the escalation below names the display mode when the vote fails.
         want = vk_between_target() == 40 ? 120.0f : 90.0f, atleast = true;
     }
     // (Frame rate 120: the screen's 120 Hz - HyperOS keeps a game at 60 Hz until it asks, and FIFO then held the frames
@@ -1717,7 +1718,32 @@ static void android_frame_rate(struct ANativeWindow *aw) {
             want = (float)(base * mult), fg = true;
         }
     }
-    if (aw == asked_aw && want == asked) return;
+    if (aw == asked_aw && want == asked) {
+        // Escalation (fase3-odin-60): setFrameRate is a vote the platform may ignore (Odin 2 Portal from
+        // 2026-12-19: asked 120, screen stayed 60, 40 / 45 fell to 30). If 2 s after asking >= 90 Hz the screen
+        // is still far below, name the mode via preferredDisplayModeId, once per (window, want).
+        // LARECOMP_NO_PREFERRED_MODE=1 keeps the vote only, for A/B.
+        static struct ANativeWindow *esc_aw;
+        static float esc_want;
+        static uint64_t asked_since;
+        if (want < 90) {
+            if (esc_want >= 90) { extern void plat_set_preferred_display_rate(float); plat_set_preferred_display_rate(0); }
+            esc_aw = aw, esc_want = want, asked_since = 0;
+            return;
+        }
+        uint64_t now = SDL_GetTicksNS();
+        if (esc_aw != aw || esc_want != want) { esc_aw = aw, esc_want = want, asked_since = now; return; }
+        if (!asked_since || now - asked_since < 2000000000ull) return;
+        asked_since = 0;  // once; a new window or want re-arms above
+        double hz = vk_display_hz();
+        const char *off = getenv("LARECOMP_NO_PREFERRED_MODE");
+        if (hz > 0 && hz < want - 10 && !(off && off[0] == '1')) {
+            extern void plat_set_preferred_display_rate(float);
+            LOG("[vk] screen still %.0f Hz after asking %.0f: preferredDisplayModeId\n", hz, want);
+            plat_set_preferred_display_rate(want);
+        }
+        return;
+    }
     // (libnativewindow's, looked up, not linked. Android 12+: with the change strategy ALWAYS - the plain call changes
     // the refresh only when it's seamless, and 120 -> 90 Hz isn't on the POCO F7 Ultra: it stayed at 120)
     static int (*set_rate)(struct ANativeWindow *, float, int8_t);
