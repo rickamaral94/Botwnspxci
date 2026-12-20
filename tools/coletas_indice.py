@@ -2,7 +2,8 @@
 """Índice das coletas brutas do app (docs/logs/coletas-odin/*.txt): lê cada log e escreve INDICE.csv ao lado.
 
 Os campos vêm do próprio log, não de anotação manual:
-- arquivo, versão do app e versionCode, aparelho e Android (a primeira linha);
+- arquivo, versão do app e versionCode, aparelho e Android (a primeira linha); a frequência da tela no início (o primeiro
+  `[pace] display vsync`);
 - hora de início (o carimbo da primeira linha);
 - driver carregado e os 8 primeiros caracteres do sha256 do ELF (`[vk] driver file ...`);
 - a linha `[diag] run:` (LRZ, resolução interna, geração de quadros, taxa), a duração da medição e o A/B, quando houve;
@@ -39,9 +40,11 @@ for f in sorted(DIR.glob('*.txt')):
         'app': first(r'BOTWRecompAndroid (\S+)', head),
         'versionCode': first(r'versionCode (\d+)', head),
         'aparelho': first(r'\), ([^,]+), Android', head),
-        'android': first(r'(Android [^)]*\))', head),
+        'android': first(r', (Android [^)]*\))', head),
         'driver': first(r'\[vk\] driver file .*/drivers/([^/]+)/', t) or first(r'run: driver (\S+)', t),
         'driver_sha256': first(r'\[vk\] driver file .*sha256 ([0-9a-f]{8})', t),
+        # (the screen's refresh when the app started, from the first vsync measured: 120 Hz on 13-14/12, 60 Hz from 19/12)
+        'tela_inicio_hz': (lambda v: f'{1000 / float(v):.0f}' if v else '')(first(r'\[pace\] display vsync ([\d.]+) ms', t)),
         'medicao_s': first(r'performance diagnosis: (\d+) s', t),
         'lrz': first(r'LRZ (\w+)', run),
         'resolucao': first(r'internal resolution ([^|]+?) \|', run),

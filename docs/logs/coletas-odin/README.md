@@ -1,6 +1,6 @@
 # Coletas brutas do Odin 2 Portal
 
-Estes são os logs do app que Amaral enviou nas rodadas de 13/12 a 19/12/2026, sem edição. Ficam aqui para que este e outros projetos (ports Android de jogos com Turnip no Adreno 740, por exemplo) possam reler as medições e comparar com as suas.
+Estes são os logs do app que Amaral enviou nas rodadas de 13/12 a 20/12/2026, sem edição. Ficam aqui para que este e outros projetos (ports Android de jogos com Turnip no Adreno 740, por exemplo) possam reler as medições e comparar com as suas.
 
 - **Aparelho:** AYN Odin 2 Portal (QCS8550, Adreno 740), Android 13 da AYN, tela de 120 Hz.
 - **Jogo:** BOTW 1.8.2 no modo Recompilado, com controle.
@@ -29,6 +29,7 @@ Estes são os logs do app que Amaral enviou nas rodadas de 13/12 a 19/12/2026, s
 - **Taxa de quadros:** a linha `[diag] run:` escrevia "frame rate auto" também para "40 / 45", 20 e 120 fps; o erro foi corrigido depois da Amaral.28.
   - Para estas coletas, a taxa certa está nas linhas `[vk] Frame rate 40 / 45` e `[pace] frame rate set to`.
   - O `INDICE.csv` já lê as duas linhas.
+- **Taxa da tela no início (`tela_inicio_hz`):** sai da primeira linha `[pace] display vsync`. Todas as coletas de 13/12 e 14/12 começam com a tela a 120 Hz (8,333 ms). Todas a partir de 19/12 começam a 60 Hz (16,667 ms), mesmo quando o jogo pede 120. Algo no sistema do Odin mudou entre 14/12 e 19/12 (taxa da tela nas configurações ou o modo de jogo da AYN).
 - **Dados pessoais e arquivos do jogo:** os logs foram conferidos antes de entrar no repositório. Não há chaves, e-mails, endereços de rede nem arquivos do jogo; os caminhos são os do app (`/data/user/0/com.botwrecomp.android`, `Android/data/com.botwrecomp.android`).
 
 ## As coletas
@@ -47,5 +48,7 @@ Estes são os logs do app que Amaral enviou nas rodadas de 13/12 a 19/12/2026, s
 | `2026-12-19_2151_amaral27_1786f237-anterior` | .27, 5.9.19.2 | sessão anterior, "40 / 45" (aplicou 30) | — | idem |
 | `2026-12-19_2152_amaral27_b37ec47f` | .27, 5.9.19.2 | 60 s, geração desligada, "40 / 45" (aplicou 30: tela em 60 Hz) | 29,89 reais/s; GPU 21,78 ms | idem |
 | `2026-12-19_2206_amaral27_58276b97` | .27, 5.9.19.2 | 120 s no modo performance do sistema, A/B da fila | 29,88 reais/s; GPU 23,38 ms, 615–680 MHz | idem |
+| `2026-12-19_2304_amaral28_fd3ef1be-anterior` | .28, 5.9.19.2 | sessão anterior: reimportação do pacote e recompilação do código (642 s), "40 / 45" | a janela pede 120, a tela fica a 60 Hz | `2026-12-20-odin-amaral30.md` |
+| `2026-12-20_0309_amaral30_b007b74c` | .30, 5.9.19.2 | 60 s, geração desligada, "40 / 45" (aplicou 30: tela em 60 Hz) | 29,83 reais/s; GPU 25,76 ms; 23,3 cópias de feedback por quadro | `2026-12-20-odin-amaral30.md` |
 
 O `41720894` (19/12, 20:57) não entrou porque é o começo do mesmo arquivo do `098d8ccc` (conferido byte a byte). O `3095c295` também ficou de fora: é idêntico ao `b37ec47f`.

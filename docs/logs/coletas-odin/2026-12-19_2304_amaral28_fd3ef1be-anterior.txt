@@ -1,0 +1,75 @@
+23:04:17.960 BOTWRecompAndroid 0.8.2-amaral.28 (versionCode 69), AYN Odin2 Portal, Android 13 (API 33)
+23:04:17.961 [android] guest window 0x100000000-0x420000000
+23:04:17.961 [android] the last run ended: user requested (reason 10, status 0) at 2026-12-19 23:04:01, pss 0 MB, rss 0 MB: stop com.botwrecomp.android due to from pid 2985
+23:04:17.961 [android] boot count 147, previous session 147, uptime 9192 s; same system boot
+23:04:17.961 [android] ro.boot.bootreason: shutdown,userrequested
+23:04:17.961 [android] sys.boot.reason: shutdown,userrequested
+23:04:18.494 [paths] data: /storage/emulated/0/Android/data/com.botwrecomp.android/files/v182 (game version 182)
+23:04:18.495 [settings] center_world_map = '0' read
+23:04:18.624 [settings] center_world_map 0 after loading (aspect 1)
+23:04:18.624 [settings] loaded botwrecompandroid.ini
+23:04:18.624 [vk] Turnip LRZ on (settings)
+23:04:18.638 [launcher] banner: happy-holidays-2026.png 1120x630, link https://github.com/mamcjr/BOTWRecompAndroid
+23:04:18.686 [vk] driver /data/user/0/com.botwrecomp.android/files/drivers/turnip_amaral_27.0.0-devel_v5.9.19.2/libvulkan_freedreno.so: loaded through adrenotools
+23:04:18.720 [vk] driver file /data/user/0/com.botwrecomp.android/files/drivers/turnip_amaral_27.0.0-devel_v5.9.19.2/libvulkan_freedreno.so: sha256 b0f4028b02e9d59bf4861c297ee1d27489c181619c4106ae13fb13ce4796cf08 build-id 11fb57d50d48606b5ccfc7c78c837f97ed857e12 (8640504 bytes)
+23:04:18.724 [vk] gpu 0: Turnip Adreno (TM) 740 (api 1.4.368)
+23:04:18.724 [vk] using Turnip Adreno (TM) 740 (Vulkan 1.3)
+23:04:18.724 [vk-cap] instance divisor: VK_KHR_vertex_attribute_divisor - KHR listed (EXT too) (KHR listed, EXT listed, feature yes, max 4294967295, non-zero firstInstance yes)
+23:04:18.724 [vk-cap] memory export: fd yes, dma-buf yes, Android hardware buffer yes, placed maps yes, host import no
+23:04:18.724 [vk-cap] gpu Turnip Adreno (TM) 740 vendor 0x5143 device 0x43050a01 api 1.4.368 driver-id 18 name turnip Mesa driver info Mesa 27.0.0-devel (git-8e0f6be875)
+23:04:18.724 [vk-cap] storage16 1 timeline 1 mirror-clamp 1 scalar 1 dynamic-rendering 1 sync2 1 demote 1 terminate 1 maintenance4 1 int64 1 int8 1 storage8 1 uniform-storage8 1 BC 1 ASTC 1 timestamps 1
+23:04:18.724 [vk-cap] storage range 128 MB, storage offset alignment 4, memory types 0:0x7 1:0xf 2:0xb 3:0x11
+23:04:18.724 [vk-cap] maintenance5 on
+23:04:18.724 [vk-cap] dynamic vertex input: on (driver default)
+23:04:18.724 [vk-cap] vertex bindings: 32, by stream (dynamic vertex input)
+23:04:18.724 [vk-cap] attachment feedback loop: off (LARECOMP_FB_LOOP not set)
+23:04:18.724 [vk-cap] pipeline cache control: off (off by default)
+23:04:18.729 [gpufloor] KGSL: Turnip's kernel context 18 (2 descriptors; host DCVS: highest clock only, applied through the beat)
+23:04:18.729 [vk] Vulkan 1.3 device, 11 extensions
+23:04:18.729 [vk] RAM saving off (11265 MB; automatic)
+23:04:18.753 [vk-cache] cache/vk_pipelines-06863063-9c481f2288677f49-fp0.bin: 22959 KB
+23:04:18.753 [vk] swapchain: surface 1920x1080 transform 0x2, window 1920x1080, present mode 2, images 3-64
+23:04:18.754 [vk] no heap import: shader global memory through CPU copies
+23:04:18.771 [codemods] 0 mods in mods/: 0 patches for main, 0 modules
+23:04:18.771 [launcher] the game code needs building: /data/data/com.botwrecomp.android/files/v182/botwgame.so was built by another app version or for other code mods (its id f7eaac7e8bd6019a, wanted bd615d107b8528fe)
+23:04:18.814 [vk] GPU progress: a thread of its own waits on a fence per submission
+23:04:18.814 [vk] async: command lists translated on a render thread (1 frame ahead)
+23:04:18.823 [vk] transient ring: memory type 0 (device-local host-visible )
+23:04:18.825 [vk] Frame rate 40 / 45: the screen offers up to 120 Hz
+23:04:18.825 [vk] the window asks for 120 fps content (0)
+23:04:18.883 [pace] display vsync 16.667 ms
+23:04:20.062 [gpu-ts] submission 66 starts 2135.8 ms before the last end: that end left behind
+23:04:32.154 [android] memory pressure level 20: available 5522 MB / 11265 MB, low threshold 216 MB, low 0, process PSS 286 MB
+23:04:47.051 [vk] window surface made again (the app came back from the background)
+23:04:47.051 [vk] swapchain: surface 1920x1080 transform 0x2, window 1920x1080, present mode 2, images 3-64
+23:04:47.100 [gpu-ts] submission 451 starts 6325.2 ms before the last end: that end left behind
+23:04:48.723 [gpu-ts] submission 545 starts 1644.6 ms before the last end: that end left behind
+23:04:51.418 [android] memory pressure level 20: available 5537 MB / 11265 MB, low threshold 216 MB, low 0, process PSS 285 MB
+23:05:05.136 [vk] window surface made again (the app came back from the background)
+23:05:05.136 [vk] swapchain: surface 1920x1080 transform 0x2, window 1920x1080, present mode 2, images 3-64
+23:05:05.185 [gpu-ts] submission 704 starts 2609.9 ms before the last end: that end left behind
+23:05:09.510 [android] memory pressure level 20: available 5552 MB / 11265 MB, low threshold 216 MB, low 0, process PSS 285 MB
+23:05:17.447 [vk] window surface made again (the app came back from the background)
+23:05:17.448 [vk] swapchain: surface 1920x1080 transform 0x2, window 1920x1080, present mode 2, images 3-64
+23:05:19.698 [android] memory pressure level 20: available 5535 MB / 11265 MB, low threshold 216 MB, low 0, process PSS 253 MB
+23:05:22.369 [vk] window surface made again (the app came back from the background)
+23:05:22.369 [vk] swapchain: surface 1920x1080 transform 0x2, window 1920x1080, present mode 2, images 3-64
+23:05:33.343 [import] base: 01007EF00011E000 v0 (base.nsp, program base.nsp/861707001401bbce36c7e421efac76d4.nca, key revision 0, title key)
+23:05:33.343 [import] update: 01007EF00011E800 v1048576 (update.nsp, program update.nsp/b1caff6372d40ef58d009c4cdb730068.nca, key revision 2, title key)
+23:05:33.343 [import] exefs: 5 files; romfs: 41056 files, 15127525627 bytes
+23:05:33.360 [import] needs 16.9 GB, 103.2 GB free
+23:11:59.108 [import] the imported game files are in /storage/emulated/0/Android/data/com.botwrecomp.android/files/v182/extracted
+23:11:59.112 [launcher] package import: 0 
+23:11:59.131 [gamebuild] game version 182, hot functions: 0 (all at -O1); files with a function over 15000 labels: -O0
+23:11:59.138 [gamebuild] generator /data/app/~~xNaG6ZY2zEcfpHYGj9m7kw==/com.botwrecomp.android-6MEgSoCBdPGeV0eW-Xyw7g==/lib/arm64/libpymain.so /data/user/0/com.botwrecomp.android/files/gen/tools/gen.py, compiler /data/app/~~xNaG6ZY2zEcfpHYGj9m7kw==/com.botwrecomp.android-6MEgSoCBdPGeV0eW-Xyw7g==/lib/arm64/libzig.so cc, 8 jobs
+23:12:10.417 [perf] 3 CPU clusters, temperature from /sys/class/thermal/thermal_zone31/temp, GPU clock from /sys/class/kgsl/kgsl-3d0/gpuclk
+23:12:10.417 [gamebuild] up to 8 compilers (5510 MB available, thermal status 0, headroom -1.00, battery 26 degrees)
+23:22:40.723 [gamebuild] 0 of 163422 functions cold (optnone, or 0 files all cold at -O0), 0 giant (their files at -O0)
+23:22:40.723 [gamebuild] done in 642s
+23:30:01.087 [android] memory pressure level 20: available 7395 MB / 11265 MB, low threshold 216 MB, low 0, process PSS 254 MB
+23:43:24.230 [vk] window surface made again (the app came back from the background)
+23:43:24.230 [vk] swapchain: surface 1920x1080 transform 0x2, window 1920x1080, present mode 2, images 3-64
+02:27:15.795 [android] memory pressure level 20: available 6432 MB / 11265 MB, low threshold 216 MB, low 0, process PSS 260 MB
+03:08:41.709 [vk] window surface made again (the app came back from the background)
+03:08:41.710 [vk] swapchain: surface 1920x1080 transform 0x2, window 1920x1080, present mode 2, images 3-64
+03:08:47.576 [android] memory pressure level 20: available 6414 MB / 11265 MB, low threshold 216 MB, low 0, process PSS 265 MB
