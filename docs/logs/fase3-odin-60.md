@@ -34,8 +34,15 @@ DEFAULT, ALWAYS)` — um voto que a plataforma pode ignorar (troca não-seamless
 política do OEM). Não havia `preferredDisplayModeId` em lugar nenhum. Nos logs,
 a subida 60→120 pelo voto nunca foi demonstrada no Odin: em 13–14/12 a tela já
 entrava a ~119,5 Hz; desde 19/12 entra a ~59,8 e o voto é ignorado. Com 60 Hz,
-`between_for` trava 40/45 em 30 — os 29,83 são pacing, não GPU. Por que a tela
-passou a começar em 60 não está no código (sistema/por-app/economia da AYN).
+`between_for` trava 40/45 em 30 — os 29,83 são pacing, não GPU. Ricardo confirmou em 20/12 que no sistema da AYN a tela estava configurada em
+120 Hz — ou seja, quem derruba para 60 é o app, não a configuração do aparelho.
+Hipóteses no app, em ordem: (1) pedido anterior grudado na janela — framegen
+30×2 pede 60 (`vk_set_frame_rate(60)`) e ao desligar pede 0, mas a tela fica
+nos 60 e o voto de 120 seguinte é ignorado; (2) o voto inicial com want=0
+(modos 30/60) via `setFrameRate(0, DEFAULT, ALWAYS)` interpretado pela AYN como
+60; (3) o voto de 120 em si, fraco demais para troca não-seamless. Não há
+`preferredRefreshRate`/`preferredDisplayModeId` nem hint de SDL derrubando —
+o único mecanismo era o voto. A escalada ataca as três: nomeia o modo.
 
 Correção: escalada com atraso em `android_frame_rate` (device.c) — se 2 s após
 pedir ≥90 Hz a tela seguir >10 Hz abaixo, o Java
