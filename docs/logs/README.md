@@ -39,6 +39,7 @@ Histórico compartilhado por Amaral, Claude e Codex. Cada registro guarda o cen�
 | [Amaral.28, 20/12](2026-12-20-amaral28.md) | merge + host, APK 69 | Upstream 0.8.0–0.8.2-beta (85 commits): port do TOTK, cache de shaders do Mesa, Video > Effects, filtro de escala, turnos de núcleo por prioridade. A geração de quadros, o relatório por passe, o "Medir e comparar" e o 40 / 45 fps continuam; o thread de checagem de texturas, duplicado pelo port do upstream, ficou numa cópia só. Host: 17 + 7 testes novos passaram. Publicada como `v0.8.2-amaral.28` (CI compilou e assinou). |
 
 | [Fase 1 Odin 60, 19/12](fase1-odin-60.md) | branch fase1-odin-60 sobre amaral.28, host | Contadores `[fase1-diag]`, guest_copy com sondagem, dedupe 8 entradas, bind parcial e barreira estreita, tudo atrás de flag/A-B (off por padrão). Driver de referência: Turnip 19.2 (pré-release). Teste no Odin pendente; store DONT_CARE condicionado ao contador. |
+| [Fase 2 Odin 60, 19/12](fase2-odin-60.md) | branch fase2-odin-60 sobre a fase 1, host | FXAA na cena interna (postint), Shadow resolution no menu, contador de MUTABLE sem lista + RT_FIXED_ALL, split ciente de tile (tilesplit) e store DONT_CARE com prova intra-lista (storedc), tudo atrás de flag/A-B (off por padrão). Sem FP16 evitável no G-buffer. Teste no Odin pendente. |
 
 Os logs brutos do Odin 2 Portal (13/12 a 19/12) estão em [coletas-odin](coletas-odin/README.md), com um índice em CSV.
 

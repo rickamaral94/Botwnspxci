@@ -40,6 +40,8 @@ else
 fi
 
 run exec_caches python3 "$ROOT/tools/test_exec_caches.py"
+run store_dontcare python3 "$ROOT/tools/test_store_dontcare.py"
+run mali_tile_split python3 "$ROOT/tools/test_mali_tile_split.py"
 run tex_hash python3 "$ROOT/tools/test_tex_hash.py"
 run queue_thread python3 "$ROOT/tools/test_queue_thread.py"
 run lrz_track python3 "$ROOT/tools/test_lrz_track.py"

@@ -1,0 +1,83 @@
+# Fase 2 Odin — 60 nativos (branch fase2-odin-60)
+
+Base: fase1-odin-60 (amaral.29, versionCode 70). Driver de referência dos
+A/B: **Turnip 19.2 (pré-release publicada no Amaral-Adreno-Tools)**. Nada
+aqui muda o padrão, exceto a opção nova de menu (100% = como antes): cada
+item é flag/A-B, off por padrão. Pronta para virar amaral.30 quando o
+Ricardo pedir o bump e disparar o workflow de release.
+
+## Itens
+
+1. **Pós na resolução interna** — o FXAA do present rodava na imagem
+   final 1920x1080 (~0,55 ms nas coletas do Odin) embora a cena seja
+   1600x900. Com `LARECOMP_POST_INTERNAL=1` ou `LARECOMP_AB=<n>:postint`,
+   o `scene_upscale` aplica o FXAA na cena no tamanho dela, antes do
+   SGSR/FSR, e o present pula o FXAA daquele quadro. O HUD não recebe AA
+   (texto mais nítido). SMAA mantém o caminho antigo.
+2. **Sombras escaláveis** — menu Video > Shadow resolution
+   (100/75/50/25%, padrão 100) ou `LARECOMP_SHADOW_SCALE=<percent>`. As
+   cascatas do sol (depth quadrado em array, 896x896x3) entram no grupo
+   `RS_SHADOW` e são alocadas menores; amostragem normalizada e viewport
+   do passe escalado, então só a borda da sombra amolece. Trocar no menu
+   realoca na hora.
+3. **Bytes/px do G-buffer** — sem FP16 evitável: os formatos são do jogo,
+   mapeados 1:1, e rebaixar mudaria a semântica guest. O buraco restante
+   é imagem de cor sem a flag COMPRESSIBLE que vira attachment: MUTABLE
+   sem lista de formatos, sem UBWC no Turnip. Agora contado e logado
+   (`rt_mutable_nolist` e `rt_view_fallbacks` na linha `[fase1-diag]`);
+   `LARECOMP_RT_FIXED_ALL=1` também fixa essas, só Turnip + Adreno 7xx.
+   Se o contador der zero no Odin, o item está encerrado. Fusão
+   same-pixel via local-read: o fb_loop já mediu sem ganho no Odin e fica
+   desligado; input attachment em dynamic rendering fica para depois dos
+   números (precisa de usage novo + índices + checagens same-pixel).
+4. **Split ciente de tile** — o passe do G-buffer (~3250 draws) era
+   cortado a cada 3 ms de tradução, cada corte guardando e recarregando
+   os tiles. Com `LARECOMP_TILE_SPLIT=1` ou `LARECOMP_AB=<n>:tilesplit`,
+   passe MRT+depth sem feedback ganha um intervalo a mais para chegar na
+   própria fronteira (mesma política do Mali), só Turnip + Adreno 7xx.
+   Contadores `tile_defer`/`tile_mrt_splits` no `[fase1-diag]`. O custo
+   trocado é a GPU começar mais tarde no passe; o A/B decide.
+5. **Store DONT_CARE com prova intra-lista** — varredura da lista de
+   comandos: o attachment é desvinculado, nada que possa lê-lo roda (sem
+   draw/dispatch/cópia/downsample/resolve), ele é revinculado e limpo por
+   inteiro antes de qualquer draw. Aí o que o passe guarda nunca é lido.
+   `LARECOMP_STORE_DONTCARE=1` ou `LARECOMP_AB=<n>:storedc`, gate Turnip
+   + Adreno 7xx, off por padrão. Excluídos: write-back, apresentado,
+   multisample, view de nível/camada e passes com alias. Split dentro do
+   passe é suprimido (o passe reaberto carregaria os tiles descartados).
+   Limitação conhecida: o scissor do clear não é rastreado — clear com
+   scissor parcial tornaria a prova errada, por isso o A/B olha a imagem.
+   Contadores `store_dc=aplicados/candidatos` no `[fase1-diag]`. Teste
+   host da prova: `tools/test_store_dontcare.py`.
+
+Fora: push constants para CB pequeno — sem os contadores da fase 1 no
+aparelho (motivo dos binds), não há evidência de que o CB pequeno domine;
+fica preparado no plano, decide depois da coleta.
+
+## Testes no host
+
+`tools/run_host_tests.sh`: 6 passaram (diag, exec_caches, queue_thread,
+lrz_track, fullscreen_narrow, gamebuild_hot) mais os novos
+store_dontcare e mali_tile_split; as mesmas 3 falhas pré-existentes de
+ambiente da fase 1 (lsfg_extract, tex_hash/ThreadSanitizer, romfs_build
+sem o commit no clone). O APK compila no NDK/CI, não aqui.
+
+## Protocolo no Portal
+
+1. Build da branch, Turnip 19.2 pré-release, framegen desligado, taxa
+   40/45 conferindo 120 Hz no log. Teto real primeiro: "Medir
+   desempenho (60 s)" em área densa, mesma rota/save/driver. Anotar
+   reais/s, GPU média+p50, CPU main/render média+p95, 1% low e a linha
+   `[fase1-diag]` (agora com rt_mutable_nolist, tile_* e store_dc).
+2. Um A/B por vez, A/B/A na mesma sessão, 300 quadros por trecho:
+   `postint`, `tilesplit`, `storedc` e as flags da fase 1 (`gprobe`,
+   `bind1`, `narrowbar`). Shadow resolution pelo menu: 100 → 50 → 100 na
+   mesma cena. `LARECOMP_RT_FIXED_ALL=1` é de sessão (a imagem já nasce
+   assim): comparar sessões com o contador zerado e
+   `rt_view_fallbacks=0`.
+3. Olhar: água, cabelo, terreno e decalques, pernas do Link, menu/UI,
+   texto do HUD (postint), bordas de sombra (shadow_scale) e qualquer
+   artefato de tile (tilesplit/storedc).
+4. Coletar os logs em `docs/logs/coletas-odin/` como nas coletas
+   anteriores. É essa coleta que decide: push constants, input
+   attachment, e quais flags viram padrão.
