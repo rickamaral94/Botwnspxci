@@ -37,6 +37,7 @@ learn = cut('#define GL_LEGACY_MAX', '// Load-only arena copies')
 alias = cut('static bool view_overlaps_rt(', 'static bool is_attachment_entry(')
 wtypes = cut('typedef struct {\n    uint64_t vsh, fsh;', 'static bool warm_dirty;')
 wfuncs = cut('static uint32_t warm_slot(', 'static int warm_read(')
+gcopy = cut('#define GCOPY_TAB 4096', 'static uint16_t gcopy_active')
 
 HARNESS = r'''
 #include <pthread.h>
@@ -159,12 +160,44 @@ static void test_warm(void) {
     CHECK(found == 2);
 }
 
+/* ---- guest_copy probing (fase1-odin-60 item 1) */
+typedef struct { void *buf; uint64_t off; void *ptr; } VkSpan;
+@GCOPY@
+static void test_gcopy(void) {
+    uint32_t slot = 0;
+    memset(gcopy, 0, sizeof gcopy);
+    /* empty table: home is free, with and without probing */
+    CHECK(gcopy_find(100, 7, 0x1000, 64, false, false, &slot) == 0 && slot == 100);
+    CHECK(gcopy_find(100, 7, 0x1000, 64, false, true, &slot) == 0 && slot == 100);
+    gcopy[100] = (GcopySlot){0x1000, 64, 64, 7, 7, {0}};
+    /* exact hit at home */
+    CHECK(gcopy_find(100, 7, 0x1000, 64, false, true, &slot) == 1 && slot == 100);
+    /* another range hashing home: no probing evicts, probing takes the next slot */
+    CHECK(gcopy_find(100, 7, 0x2000, 64, false, false, &slot) == -1 && slot == 100);
+    CHECK(gcopy_find(100, 7, 0x2000, 64, false, true, &slot) == 0 && slot == 101);
+    gcopy[101] = (GcopySlot){0x2000, 64, 64, 7, 7, {0}};
+    /* and is found past home afterwards, even with a stale slot in between */
+    CHECK(gcopy_find(100, 7, 0x2000, 64, false, true, &slot) == 1 && slot == 101);
+    /* same address, another size: not a hit outside range mode; a growable prefix inside it */
+    CHECK(gcopy_find(100, 7, 0x1000, 128, false, true, &slot) == 0 && slot == 102);
+    CHECK(gcopy_find(100, 7, 0x1000, 128, true, true, &slot) == 1 && slot == 100);
+    /* a stale submission's slot is free again */
+    CHECK(gcopy_find(100, 8, 0x3000, 64, false, true, &slot) == 0 && slot == 100);
+    /* eight live strangers: eviction, home */
+    for (int i = 0; i < 8; i++) gcopy[200 + i] = (GcopySlot){0x10000 + (uint64_t)i * 0x1000, 64, 64, 7, 7, {0}};
+    CHECK(gcopy_find(200, 7, 0x99000, 64, false, true, &slot) == -1 && slot == 200);
+    /* wraparound at the table's end */
+    gcopy[GCOPY_TAB - 1] = (GcopySlot){0x5000, 64, 64, 7, 7, {0}};
+    CHECK(gcopy_find(GCOPY_TAB - 1, 7, 0x6000, 64, false, true, &slot) == 0 && slot == 0);
+}
+
 int main(int argc, char **argv) {
     const char *what = argc > 1 ? argv[1] : "";
     setenv("LARECOMP_GL_JOIN", "0", 1);  /* (upstream 0.8.2's joining of near windows: each window here its own) */
     if (!strcmp(what, "learn")) test_learn(getenv("LARECOMP_GRES_LEGACY") != NULL);
     else if (!strcmp(what, "alias")) test_alias();
     else if (!strcmp(what, "warm")) test_warm();
+    else if (!strcmp(what, "gcopy")) test_gcopy();
     else return 2;
     printf("%s%s: %s\n", what, getenv("LARECOMP_GRES_LEGACY") ? " (opt-in)" : "",
            failed ? "FAILED" : "ok");
@@ -178,7 +211,7 @@ def main():
     if not cc:
         print('no C compiler')
         return 1
-    src = HARNESS.replace('@RANGES@', ranges).replace('@LEARN@', learn).replace('@ALIAS@', alias).replace('@WTYPES@', wtypes).replace('@WFUNCS@', wfuncs)
+    src = HARNESS.replace('@RANGES@', ranges).replace('@LEARN@', learn).replace('@ALIAS@', alias).replace('@WTYPES@', wtypes).replace('@WFUNCS@', wfuncs).replace('@GCOPY@', gcopy)
     with tempfile.TemporaryDirectory() as d:
         c, exe = pathlib.Path(d, 'exec_caches.c'), pathlib.Path(d, 'exec_caches')
         c.write_text(src)
@@ -190,7 +223,7 @@ def main():
         if r.returncode:
             print(r.stderr)
             return 1
-        runs = [('learn', {}), ('learn', {'LARECOMP_GRES_LEGACY': '1'}), ('alias', {}), ('warm', {})]
+        runs = [('learn', {}), ('learn', {'LARECOMP_GRES_LEGACY': '1'}), ('alias', {}), ('warm', {}), ('gcopy', {})]
         bad = 0
         for what, env in runs:
             e = {k: v for k, v in os.environ.items() if k != 'LARECOMP_GRES_LEGACY'}

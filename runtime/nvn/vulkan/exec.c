@@ -1999,13 +1999,32 @@ static VkSpan copy_dedupe(int slot, const void *data, uint64_t size, uint64_t al
 
 // Guest memory copied once per submission: draws binding the same range share the copy.
 #define GCOPY_TAB 4096
-static struct { uint64_t addr, size, capacity, seq, tracked; VkSpan span; } gcopy[GCOPY_TAB];
+typedef struct { uint64_t addr, size, capacity, seq, tracked; VkSpan span; } GcopySlot;
+static GcopySlot gcopy[GCOPY_TAB];
+// (fase1-odin-60 item 1) Where a guest_copy range lives in the table: the home slot, or - with probing - the first
+// of up to 8 slots holding it, else the first empty/stale one, else home again (the eviction the table always did).
+// Returns 1: *slot holds this range (exact, or the range mode's growable prefix); 0: *slot is free to take;
+// -1: every probed slot is live with another range, *slot is home and taking it evicts that copy.
+static int gcopy_find(uint32_t home, uint64_t seq, uint64_t addr, uint64_t size, bool range, bool probe, uint32_t *slot) {
+    int steps = probe ? 8 : 1;
+    uint32_t empty = GCOPY_TAB;
+    for (int k = 0; k < steps; k++) {
+        uint32_t i = (home + (uint32_t)k) & (GCOPY_TAB - 1);
+        if (gcopy[i].seq != seq) { if (empty == GCOPY_TAB) empty = i; continue; }
+        if (gcopy[i].addr == addr && (range || gcopy[i].size == size)) { *slot = i; return 1; }
+    }
+    if (empty != GCOPY_TAB) { *slot = empty; return 0; }
+    *slot = home;
+    return -1;
+}
 static uint16_t gcopy_active[GCOPY_TAB];
 static int gcopy_nactive;
 static uint64_t gcopy_active_seq;
 static uint64_t gcopy_gen;  // bumped to drop every shared copy (guest memory written mid-list)
 static uint64_t gcopy_copied, gcopy_reused, gcopy_grow_saved, gcopy_grow_appends;
 static uint64_t gcopy_collisions, gcopy_collision_bytes, gcopy_active_full;  // (fase1 item 0: a live slot taken by another range)
+static uint64_t gcopy_probe_hits;  // (fase1 item 1: ranges found past their home slot, copies a collision would have redone)
+static int gcopy_probe_mode = -1;
 // (the vertex buffers bound straight from the game's memory on the GPU - Turnip's placed heap: the range reuse never
 // sees those, only copied ones; [guest-copy-diag] says how many of each, so an A/B shows whether it ran at all)
 static uint64_t gcopy_vtx_direct, gcopy_vtx_copied;
@@ -2021,6 +2040,8 @@ static void guest_copy_invalidate(uint64_t lo, uint64_t hi) {
         uint16_t s = gcopy_active[i];
         if (gcopy[s].seq == seq && gcopy[s].addr < hi && lo < gcopy[s].addr + gcopy[s].size) {
             gcopy[s].seq = 0;
+            gcopy[s].tracked = 0;  // (fase1 item 1: a later bind re-adds it - tracked==seq kept it off the list, so a
+                                   // second write in the same submission never invalidated the new copy)
             gcopy_active[i] = gcopy_active[--gcopy_nactive];
         }
     }
@@ -2039,11 +2060,25 @@ static VkSpan guest_copy(uint64_t addr, uint64_t size, bool vertex) {
         gcopy_range_mode = mode;
         LOG("[guest-copy] range reuse %s\n", gcopy_range_mode ? "on" : "off");
     }
+    {   // (fase1 item 1) LARECOMP_GCOPY_PROBE=1: linear probing past a collision instead of evicting the live copy;
+        // LARECOMP_AB=<n>:gprobe alternates it. Off by default until the Odin A/B says it pays.
+        static int probe_env = -2;
+        if (probe_env == -2) { const char *e = getenv("LARECOMP_GCOPY_PROBE"); probe_env = e ? atoi(e) != 0 : -1; }
+        int ab = AB("gprobe");
+        int probe = ab >= 0 ? ab == 1 : probe_env == 1;
+        if (gcopy_probe_mode != probe) {
+            if (gcopy_probe_mode >= 0) guest_copy_flush();  // live slots may sit past home under the old mode
+            gcopy_probe_mode = probe;
+            LOG("[guest-copy] probing %s\n", probe ? "on" : "off");
+        }
+    }
     uint64_t seq = vk_pending_seq() + (gcopy_gen << 40);
     uint64_t h = addr * 0x9E3779B97F4A7C15ull;
     if (!gcopy_range_mode) h ^= size * 0xC2B2AE3D27D4EB4Full;
     if (gcopy_active_seq != seq) { gcopy_active_seq = seq; gcopy_nactive = 0; }
-    uint32_t slot = (uint32_t)(h ^ (h >> 32)) & (GCOPY_TAB - 1);
+    uint32_t home = (uint32_t)(h ^ (h >> 32)) & (GCOPY_TAB - 1), slot = home;
+    int found = gcopy_find(home, seq, addr, size, gcopy_range_mode, gcopy_probe_mode == 1, &slot);
+    if (found == 1 && slot != home) gcopy_probe_hits++;
     if (gcopy[slot].seq == seq && gcopy[slot].addr == addr) {
         if (gcopy[slot].size == size || (gcopy_range_mode && gcopy[slot].size > size)) {
             gcopy_reused += size, cum_gcopy_reused += size;
@@ -2061,8 +2096,7 @@ static VkSpan guest_copy(uint64_t addr, uint64_t size, bool vertex) {
             return gcopy[slot].span;
         }
     }
-    if (gcopy[slot].seq == seq && (gcopy[slot].addr != addr || gcopy[slot].size != size))
-        gcopy_collisions++, gcopy_collision_bytes += size;  // (fase1 item 0: this copy evicts a live one)
+    if (found < 0) gcopy_collisions++, gcopy_collision_bytes += size;  // (fase1 item 0: this copy evicts a live one)
     // Keep a slot on the invalidation list once per submission, even if a write dropped its payload.
     if (gcopy[slot].tracked != seq && gcopy_nactive >= GCOPY_TAB) gcopy_active_full++;
     if (gcopy[slot].tracked != seq && gcopy_nactive < GCOPY_TAB) {
@@ -2079,6 +2113,8 @@ static VkSpan guest_copy(uint64_t addr, uint64_t size, bool vertex) {
     if (size) memcpy(s.ptr, (const void *)(uintptr_t)addr, size);
     stat_cb_copied += size;
     gcopy_copied += size;
+    if (gcopy[slot].tracked != seq) return s;  // (fase1 item 1: the invalidation list is full - an untracked cached
+                                               // copy would survive a guest write; hand this one out unshared)
     gcopy[slot].addr = addr; gcopy[slot].size = size; gcopy[slot].capacity = capacity;
     gcopy[slot].seq = seq; gcopy[slot].span = s;
     return s;
@@ -2744,16 +2780,16 @@ const char *renderer_stats(void) {
         gcopy_grow_saved / 1048576.0, (unsigned long long)gcopy_grow_appends, (unsigned long long)gcopy_vtx_direct,
         (unsigned long long)gcopy_vtx_copied);
     LOG("[fase1-diag] binds layout=%llu sets=%llu offs_v=%llu offs_f=%llu offs_both=%llu ndyn=%llu first=%llu; "
-        "gcopy collisions=%llu (%.2fMB recopied) active_full=%llu; attachments color=%llu depth=%llu load=%llu clear=%llu store=%llu\n",
+        "gcopy collisions=%llu (%.2fMB recopied) active_full=%llu probe_hits=%llu; attachments color=%llu depth=%llu load=%llu clear=%llu store=%llu\n",
         (unsigned long long)stat_bind_reason[BIND_R_LAYOUT], (unsigned long long)stat_bind_reason[BIND_R_SETS],
         (unsigned long long)stat_bind_reason[BIND_R_OFFS_V], (unsigned long long)stat_bind_reason[BIND_R_OFFS_F],
         (unsigned long long)stat_bind_reason[BIND_R_OFFS_BOTH], (unsigned long long)stat_bind_reason[BIND_R_NDYN],
         (unsigned long long)stat_bind_reason[BIND_R_FIRST], (unsigned long long)gcopy_collisions,
-        gcopy_collision_bytes / 1048576.0, (unsigned long long)gcopy_active_full,
+        gcopy_collision_bytes / 1048576.0, (unsigned long long)gcopy_active_full, (unsigned long long)gcopy_probe_hits,
         (unsigned long long)stat_att_color, (unsigned long long)stat_att_depth, (unsigned long long)stat_att_load,
         (unsigned long long)stat_att_clear, (unsigned long long)stat_att_store);
     memset(stat_bind_reason, 0, sizeof stat_bind_reason);
-    gcopy_collisions = gcopy_collision_bytes = gcopy_active_full = 0;
+    gcopy_collisions = gcopy_collision_bytes = gcopy_active_full = gcopy_probe_hits = 0;
     stat_att_load = stat_att_clear = stat_att_store = stat_att_color = stat_att_depth = 0;
     LOG("[pipeline-wait-diag] waits=%llu wait_ms=%.3f\n",  // (upstream's wait: a condition and job stealing, no spin)
         (unsigned long long)stat_build_wait_count, (double)stat_build_wait_ns / 1e6);
