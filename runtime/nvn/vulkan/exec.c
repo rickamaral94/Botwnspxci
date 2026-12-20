@@ -12591,7 +12591,7 @@ static VkPipeline post_pipeline(const char *fs, VkFormat fmt) {
 // output, 3, 4: FSR EASU / RCAS (or SGSR) of the presented image; 5, 6: the same of the 3D scene (scene_upscale);
 // 7-10 the frame generation's HUD mask (vk_fg_hud_*): the final image before the HUD, the mask at its size, the mask
 // in the window, a generated frame with the HUD; 11: the Color pass (upstream's 7, moved past the HUD mask's).
-enum { POST_IMAGES = 12 };
+enum { POST_IMAGES = 13 };  // 12: the scene anti-aliased at its internal size (fase2 postint, scene_upscale)
 static TexBackend *post_image(int i, uint32_t w, uint32_t h, VkFormat f) {
     static TexBackend img[POST_IMAGES];
     TexBackend *d = &img[i];
@@ -12694,10 +12694,24 @@ static int scale_filter_now(void) { return AB("sfilter") == 1 ? SCALE_FILTER_BIL
 
 // The view the present samples: the game image, or its anti-aliased / upscaled / color-graded version. ow x oh: the
 // whole image's size in the window (its crop is drawn into the viewport). *iw x *ih: the returned view's image size.
+// (fase2-odin-60 item 1: post at the internal resolution. The present FXAA ran on the final 1920x1080 image
+// (~0.55 ms in the Odin collections) although the 3D scene is 1600x900: with LARECOMP_POST_INTERNAL=1, or in the odd
+// stretches of LARECOMP_AB=<n>:postint, scene_upscale anti-aliases the scene at its own size before the upscale and
+// post_process skips its FXAA for that frame. The HUD is then not anti-aliased at all - sharper text, the point.
+// SMAA keeps the old path (three passes, RGBA8 intermediates). Off by default.)
+static uint64_t scene_aa_ns;  // when scene_upscale last anti-aliased the scene (post_process consumes it)
+static bool postint_on(void) {
+    static int env = -1;
+    if (env < 0) env = getenv("LARECOMP_POST_INTERNAL") ? atoi(getenv("LARECOMP_POST_INTERNAL")) != 0 : 0;
+    int ab = AB("postint");
+    return ab >= 0 ? ab == 1 : env;
+}
 static VkImageView post_process(VkCommandBuffer cb, TexBackend *b, double ow_d, double oh_d, uint32_t *iw_out, uint32_t *ih_out) {
     VkImageView v = raw_view(b);
     *iw_out = b->width, *ih_out = b->height;
     bool smaa = g_settings.antialias == AA_SMAA, fxaa = g_settings.antialias == AA_FXAA;
+    if (fxaa && scene_aa_ns && SDL_GetTicksNS() - scene_aa_ns < 100000000ull) fxaa = false;  // (fase2 postint: done on the scene)
+    scene_aa_ns = 0;
     uint32_t ow = (uint32_t)lround(ow_d), oh = (uint32_t)lround(oh_d);
     if (ow > 16384) ow = 16384;
     if (oh > 16384) oh = 16384;
@@ -12827,6 +12841,15 @@ static void scene_upscale(Prog *pr, CmdRec *r) {
         VkImageView in[3] = {vk_image_view(b, VK_IMAGE_VIEW_TYPE_2D, b->format, 0, 1, 0, 1, id, VK_IMAGE_ASPECT_COLOR_BIT)};
         TexBackend *o = post_image(6, ow, oh, b->format);
         gp_mark(cb, "scene upscale %ux%u -> %ux%u: %s", b->width, b->height, ow, oh, mode == UPSCALE_SGSR1 ? "sgsr1" : "easu");
+        if (postint_on() && g_settings.antialias == AA_FXAA) {  // (fase2 item 1: FXAA at the scene's internal size)
+            float aw = (float)b->width, ah = (float)b->height;
+            float am[8] = {1.0f / aw, 1.0f / ah, aw, ah};
+            TexBackend *aa = post_image(12, b->width, b->height, b->format);
+            post_pass(cb, "fxaa.frag", in, 1, aa, am, false);
+            in[0] = post_view(aa);
+            scene_aa_ns = SDL_GetTicksNS();
+            gp_mark(cb, "scene upscale: fxaa at internal %ux%u (postint)", b->width, b->height);
+        }
         if (mode == UPSCALE_SGSR1) {
             float ps[8] = {1.0f / iw, 1.0f / ih, iw, ih, (float)ow, (float)oh};
             post_pass(cb, "sgsr1.frag", in, 1, o, ps, false);
