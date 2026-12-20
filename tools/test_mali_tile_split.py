@@ -23,7 +23,11 @@ PRELUDE = r"""
 #define __ANDROID__ 1
 #define LOG(...) ((void)(0 && printf(__VA_ARGS__)))
 #define AB(what) ab
-static struct { bool dyn_render; } g_vk;
+static struct { bool dyn_render, is_turnip; struct { const char *deviceName; } props; } g_vk;  // (fase2: tilesplit gate)
+static bool pass_store_dontcare;
+static uint64_t stat_tile_defer, stat_tile_mrt_splits;
+enum { GP_LONG_PASS = 3 };
+static bool vk_adreno_7xx(const char *name) { (void)name; return false; }
 static bool mali_tile_stats, mali_tile_split;
 static bool mali_mrt_pass, mali_pass_feedback;
 static struct { _Atomic unsigned timed_splits, mrt_splits, deferrals; } mali_tiles;
@@ -37,6 +41,7 @@ static bool vk_driver_is_qualcomm(void) { return qualcomm; }
 static bool no_chunks_now(void) { return chunks_off; }
 static uint64_t SDL_GetTicksNS(void) { return now_ns; }
 static void renderer_submit(void) { submits++; }
+static void submit_profiled_split(int reason) { (void)reason; renderer_submit(); }
 """
 
 TEST = r"""
