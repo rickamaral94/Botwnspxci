@@ -55,3 +55,8 @@ Use este tópico para relacionar cada atualização do Turnip aos resultados no 
   - 0013/0014: menos de ~0,2 ms dos ~15 ms de CPU, abaixo do que o A/B separa.
   - 0012 e 0015: não se aplicam.
   - **Próximo passo (substitui o anterior):** sem A/B de desempenho. Se Amaral instalar a 5.9.19.2, basta uma volta curta na rota de sempre para checar regressão (imagem, travamento, device lost), registrando o sha256 e o build-id do ELF.
+- **Checagem no Odin (19/12, logs `d7dcd701` e `41720894`):** a 5.9.19.2 carregou com ELF sha256 `b0f4028b02e9d59bf4861c297ee1d27489c181619c4106ae13fb13ce4796cf08`, build-id `11fb57d50d48606b5ccfc7c78c837f97ed857e12`.
+  - Em jogo, ~1 min no total: 29,9 fps.
+  - Nenhum `VK_ERROR`, device lost ou mensagem de validação.
+  - Sem regressão de estabilidade. A imagem depende do relato de Amaral.
+  - Detalhes em [Amaral.27](2026-12-14-amaral27.md).
