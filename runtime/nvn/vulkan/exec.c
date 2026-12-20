@@ -91,6 +91,12 @@ static uint64_t stat_upload_bytes;
 static uint64_t stat_cb_bytes[2], stat_cb_n[2], stat_cb_copied, stat_cbwin;  // (LARECOMP_LOG_CBUF_BYTES: game constant buffers bound,
                                                                  // fixed [0] / dynamically indexed [1], and bytes copied)
 static uint64_t stat_pipe_binds, stat_set_binds, stat_set_binds_offs;  // (graphics draws: pipelines / descriptor sets bound; of those, the same sets with other dynamic offsets)
+// (fase1-odin-60, item 0: why a descriptor bind happened - layout / sets / only offsets (vertex, fragment, both) /
+// a different dynamic-offset count / first after a forget; and the passes' attachment load/store shape, the volume a
+// store/load DONT_CARE could ever take. Counters only, no behaviour; [fase1-diag] in renderer_stats)
+enum { BIND_R_LAYOUT, BIND_R_SETS, BIND_R_OFFS_V, BIND_R_OFFS_F, BIND_R_OFFS_BOTH, BIND_R_NDYN, BIND_R_FIRST, BIND_R_N };
+static uint64_t stat_bind_reason[BIND_R_N];
+static uint64_t stat_att_load, stat_att_clear, stat_att_store, stat_att_color, stat_att_depth;
 // LARECOMP_VK_PROF=1: render-thread time per category in the fps log (exec = whole command lists, draw = draw(),
 // sets = descriptor sets incl. cbuf copies, vtx = index scan + vertex copies, submit = vkQueueSubmit2)
 static int prof = -1;
@@ -1999,6 +2005,7 @@ static int gcopy_nactive;
 static uint64_t gcopy_active_seq;
 static uint64_t gcopy_gen;  // bumped to drop every shared copy (guest memory written mid-list)
 static uint64_t gcopy_copied, gcopy_reused, gcopy_grow_saved, gcopy_grow_appends;
+static uint64_t gcopy_collisions, gcopy_collision_bytes, gcopy_active_full;  // (fase1 item 0: a live slot taken by another range)
 // (the vertex buffers bound straight from the game's memory on the GPU - Turnip's placed heap: the range reuse never
 // sees those, only copied ones; [guest-copy-diag] says how many of each, so an A/B shows whether it ran at all)
 static uint64_t gcopy_vtx_direct, gcopy_vtx_copied;
@@ -2054,7 +2061,10 @@ static VkSpan guest_copy(uint64_t addr, uint64_t size, bool vertex) {
             return gcopy[slot].span;
         }
     }
+    if (gcopy[slot].seq == seq && (gcopy[slot].addr != addr || gcopy[slot].size != size))
+        gcopy_collisions++, gcopy_collision_bytes += size;  // (fase1 item 0: this copy evicts a live one)
     // Keep a slot on the invalidation list once per submission, even if a write dropped its payload.
+    if (gcopy[slot].tracked != seq && gcopy_nactive >= GCOPY_TAB) gcopy_active_full++;
     if (gcopy[slot].tracked != seq && gcopy_nactive < GCOPY_TAB) {
         gcopy_active[gcopy_nactive++] = (uint16_t)slot;
         gcopy[slot].tracked = seq;
@@ -2733,6 +2743,18 @@ const char *renderer_stats(void) {
         gcopy_range_mode > 0, gcopy_copied / 1048576.0, gcopy_reused / 1048576.0,
         gcopy_grow_saved / 1048576.0, (unsigned long long)gcopy_grow_appends, (unsigned long long)gcopy_vtx_direct,
         (unsigned long long)gcopy_vtx_copied);
+    LOG("[fase1-diag] binds layout=%llu sets=%llu offs_v=%llu offs_f=%llu offs_both=%llu ndyn=%llu first=%llu; "
+        "gcopy collisions=%llu (%.2fMB recopied) active_full=%llu; attachments color=%llu depth=%llu load=%llu clear=%llu store=%llu\n",
+        (unsigned long long)stat_bind_reason[BIND_R_LAYOUT], (unsigned long long)stat_bind_reason[BIND_R_SETS],
+        (unsigned long long)stat_bind_reason[BIND_R_OFFS_V], (unsigned long long)stat_bind_reason[BIND_R_OFFS_F],
+        (unsigned long long)stat_bind_reason[BIND_R_OFFS_BOTH], (unsigned long long)stat_bind_reason[BIND_R_NDYN],
+        (unsigned long long)stat_bind_reason[BIND_R_FIRST], (unsigned long long)gcopy_collisions,
+        gcopy_collision_bytes / 1048576.0, (unsigned long long)gcopy_active_full,
+        (unsigned long long)stat_att_color, (unsigned long long)stat_att_depth, (unsigned long long)stat_att_load,
+        (unsigned long long)stat_att_clear, (unsigned long long)stat_att_store);
+    memset(stat_bind_reason, 0, sizeof stat_bind_reason);
+    gcopy_collisions = gcopy_collision_bytes = gcopy_active_full = 0;
+    stat_att_load = stat_att_clear = stat_att_store = stat_att_color = stat_att_depth = 0;
     LOG("[pipeline-wait-diag] waits=%llu wait_ms=%.3f\n",  // (upstream's wait: a condition and job stealing, no spin)
         (unsigned long long)stat_build_wait_count, (double)stat_build_wait_ns / 1e6);
     stat_build_wait_count = 0;
@@ -2965,7 +2987,7 @@ static struct {
     VkBuffer ib; VkDeviceSize io; VkIndexType it;
     VkBuffer vb[17]; VkDeviceSize vo[17];
     VkPipelineLayout layout; VkDescriptorSet sets[2];  // (SS_SETS: the graphics sets bound and their layout,
-    uint32_t ndyn, dyn[64];                             // and their dynamic uniform buffer offsets)
+    uint32_t ndyn, ndv, dyn[64];                        // and their dynamic uniform buffer offsets (ndv: the vertex set's share)
     uint64_t vi_gen;
     uint32_t vi_mask;
 } ss;
@@ -3870,6 +3892,21 @@ static void begin_pass(void) {
     if (!vk_begin_rendering_ex(cb, &ri, pass_color, pass_depth != VK_FORMAT_UNDEFINED ? pass_depth : pass_stencil,
                                (VkSampleCountFlagBits)pass_samples, true))
         return;
+    {   // (fase1 item 0: the attachments this pass loads / clears / stores, by kind)
+        for (uint32_t i = 0; i < pass_ncolor && i < 8; i++) {
+            if (!ca[i].imageView) continue;
+            stat_att_color++;
+            stat_att_load += ca[i].loadOp == VK_ATTACHMENT_LOAD_OP_LOAD;
+            stat_att_clear += ca[i].loadOp == VK_ATTACHMENT_LOAD_OP_CLEAR;
+            stat_att_store += ca[i].storeOp == VK_ATTACHMENT_STORE_OP_STORE;
+        }
+        if (has_d) {
+            stat_att_depth++;
+            stat_att_load += da.loadOp == VK_ATTACHMENT_LOAD_OP_LOAD;
+            stat_att_clear += da.loadOp == VK_ATTACHMENT_LOAD_OP_CLEAR;
+            stat_att_store += da.storeOp == VK_ATTACHMENT_STORE_OP_STORE;
+        }
+    }
     lz_begin(has_d ? (const void *)st.rt.depth : NULL, has_d && da.loadOp == VK_ATTACHMENT_LOAD_OP_CLEAR, minw, minh, lz_iw, lz_ih);
     memset(pass_cview_vk, 0, sizeof pass_cview_vk);
     for (uint32_t i = 0; i < pass_ncolor && i < 8; i++) pass_cview_vk[i] = ca[i].imageView;
@@ -11641,8 +11678,22 @@ static void draw_(CmdRec *r, bool indexed) {
         // base written again and all 8 sets' descriptor cache dropped. How many of the binds are those)
         if (ss_on && (ss.known & SS_SETS) && ss.layout == pr->layout && ss.sets[0] == vset && ss.sets[1] == fset)
             stat_set_binds_offs++, cum_set_offs++;
+        {   // (fase1 item 0: the bind's reason, for the [fase1-diag] line)
+            int r = BIND_R_FIRST;
+            if (ss_on && (ss.known & SS_SETS)) {
+                if (ss.layout != pr->layout) r = BIND_R_LAYOUT;
+                else if (ss.sets[0] != vset || ss.sets[1] != fset) r = BIND_R_SETS;
+                else if (ss.ndyn != nd || ss.ndv != ndv) r = BIND_R_NDYN;
+                else {
+                    bool dv = ndv && memcmp(ss.dyn, dyn, ndv * sizeof dyn[0]);
+                    bool df = ndf && memcmp(ss.dyn + ndv, dyn + ndv, ndf * sizeof dyn[0]);
+                    r = dv && df ? BIND_R_OFFS_BOTH : dv ? BIND_R_OFFS_V : BIND_R_OFFS_F;
+                }
+            }
+            stat_bind_reason[r]++;
+        }
         ss.layout = pr->layout, ss.sets[0] = vset, ss.sets[1] = fset;
-        ss.ndyn = nd;
+        ss.ndyn = nd, ss.ndv = ndv;
         memcpy(ss.dyn, dyn, nd * sizeof dyn[0]);
         vkCmdBindDescriptorSets(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, pr->layout, 0, 2, sets, nd, dyn);
         stat_set_binds++, cum_set_binds++;
