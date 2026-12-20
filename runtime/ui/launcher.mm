@@ -2364,6 +2364,36 @@ static void prelaunch_tab(float sc) {
                                      "generation off) turned on and off every 10 s, so both share the clocks and the heat.";
                 if (opt_button("Measure performance (60 s)", meas_d, "Measure")) diag_request(60);
                 if (opt_button("Measure and compare (120 s)", NULL, "Measure")) diag_request_ab(120);
+                // (fase4-odin-60) the automatic A/B collection: press once, play the route, share the file
+                if (opt_button("Automatic A/B collection (7 min)",
+                               "In the next game session, after 5 s of gameplay, runs the whole A/B script by "
+                               "itself: a 30 s baseline, then A/B/A windows of 15 s for each flag under test "
+                               "(fblarge, narrowbar, bind1, gprobe, postint, tilesplit, storedc, sgsrcas), then "
+                               "the baseline again. Just play the same stretch the whole time; a line in the "
+                               "corner shows the window. In 40/45 mode it refuses to start on a 60 Hz screen. "
+                               "At the end it writes one collection file with a summary per window, next to the "
+                               "log, for you to send. Nothing leaves the phone by itself. Shadow resolution is "
+                               "not in it: test that in a separate session.",
+                               "Start"))
+                    diag_request_collect();
+            }
+            {   // (fase4) the collection under way: its window, and the way to stop it
+                char cmsg[1200];
+                int cst = diag_collect_state(cmsg, sizeof cmsg);
+                if (cst == 1 || cst == 2) {
+                    char line[1300];
+                    if (cst == 1)
+                        snprintf(line, sizeof line, "%s",
+                                 tr("Automatic A/B collection: waiting for 5 s of gameplay, out of the menus."));
+                    else
+                        snprintf(line, sizeof line, tr("Automatic A/B collection: %s."), cmsg);
+                    ui::notice(line);
+                    if (opt_button("Stop the collection", NULL, "Stop")) diag_collect_stop();
+                } else if (cst == 3) {
+                    char line[1300];
+                    snprintf(line, sizeof line, tr("Collection done: %s"), cmsg);
+                    ui::notice(line);
+                }
             }
             {   // (kept across restarts: main.c asks for the measurement as the game boots)
                 static const char *when[] = {"Off", "Next game", "Every start"};

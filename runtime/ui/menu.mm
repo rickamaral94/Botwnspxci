@@ -1906,13 +1906,20 @@ void menu_render(void *cmd, uint32_t target_w, uint32_t target_h) {
     {   // the performance measurement under way (runtime/diag.c): a small line in the corner, so it's clear when it runs
         char left[1100];
         int st = diag_status(left, sizeof left);
+        char cmsg[256];
+        int cst = diag_collect_state(cmsg, sizeof cmsg);  // (fase4: the window, discreetly, in the same corner)
+        if (cst == 1 || cst == 2) st = cst;
         if (st == 1 || st == 2) {
             ImGui::SetNextWindowPos(ImVec2(16 * scale, io.DisplaySize.y - 16 * scale), 0, ImVec2(0, 1));
             ImGui::SetNextWindowBgAlpha(0.45f);
             ImGui::Begin("##diag", NULL, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize |
                                             ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_NoNav | ImGuiWindowFlags_NoFocusOnAppearing);
             ImGui::SetWindowFontScale(0.6f);
-            if (st == 1) ImGui::TextUnformatted(tr("Performance measurement: waiting for 5 s of gameplay, out of the menus."));
+            if (cst == 1)
+                ImGui::TextUnformatted(tr("Automatic A/B collection: waiting for 5 s of gameplay, out of the menus."));
+            else if (cst == 2) ImGui::Text(tr("Automatic A/B collection: %s."), cmsg);
+            else if (st == 1)
+                ImGui::TextUnformatted(tr("Performance measurement: waiting for 5 s of gameplay, out of the menus."));
             else ImGui::Text(tr("Measuring performance: %s s left."), left);
             ImGui::End();
         }
