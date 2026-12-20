@@ -550,13 +550,24 @@ static void bc_decode(VkFormat bc, const uint8_t *blocks, uint32_t wb, uint32_t 
 //             HUD and menus are drawn sharp
 //   RS_SCENE  the 3D scene's targets (1600x900 docked, the game's dynamic sizes down to 1280x720, their fractions):
 //             the internal resolution (Video > Internal resolution)
-static float g_rs[3][2] = {{1, 1}, {1, 1}, {1, 1}};
+static float g_rs[4][2] = {{1, 1}, {1, 1}, {1, 1}, {1, 1}};
 void renderer_get_scale(float *sx, float *sy) { *sx = g_rs[RS_OUT][0]; *sy = g_rs[RS_OUT][1]; }
 void renderer_set_scale(float sx, float sy) { g_rs[RS_OUT][0] = sx; g_rs[RS_OUT][1] = sy; }
 void renderer_get_scene_scale(float *sx, float *sy) { *sx = g_rs[RS_SCENE][0]; *sy = g_rs[RS_SCENE][1]; }
 void renderer_set_scene_scale(float sx, float sy) { g_rs[RS_SCENE][0] = sx; g_rs[RS_SCENE][1] = sy; }
 uint64_t renderer_present_count(void);
+// (fase2-odin-60 item 2: shadow-map scale. Settings > Video > Shadow resolution, or LARECOMP_SHADOW_SCALE=<percent>
+// over it. Read fresh so the menu applies at once: rs_stale reallocates the cascades at the new size.)
+static float shadow_scale_now(void) {
+    static int env = -2;
+    if (env == -2) env = getenv("LARECOMP_SHADOW_SCALE") ? atoi(getenv("LARECOMP_SHADOW_SCALE")) : -1;
+    int n = env > 0 ? env : g_settings.shadow_scale;
+    if (n < 25) n = 25;
+    if (n > 100) n = 100;
+    return n / 100.0f;
+}
 static bool rs_stale(const TexBackend *b) {
+    if (b->rs_group == RS_SHADOW) g_rs[RS_SHADOW][0] = g_rs[RS_SHADOW][1] = shadow_scale_now();
     return b->rs_group && (b->sx != g_rs[b->rs_group][0] || b->sy != g_rs[b->rs_group][1]);
 }
 
@@ -568,6 +579,11 @@ static uint8_t tex_scale_group(const NvnTexture *t) {
     static int on = -1;
     if (on < 0) on = getenv("LARECOMP_NO_SCALE") == NULL;
     if (!on) return RS_NONE;
+    // (fase2 item 2: the sun's shadow cascades - a square depth array, 896x896x3 in BOTW. Always in the group, so
+    // changing Shadow resolution reallocates them; at 100% nothing changes. Sampled with normalized coordinates and
+    // drawn through the pass's scaled viewport, so a smaller map is only softer shadows.)
+    if (t->target == 4 && t->samples <= 1 && t->width == t->height && t->width >= 256 && renderer_format_is_depth(t->format))
+        return RS_SHADOW;
     if ((t->target != 1 && t->target != 4) || t->samples > 1 || !(t->flags & 9) || t->width < 32 || t->height < 16) return RS_NONE;
     float a = (float)t->width / (float)t->height;
     if (a < 1.74f || a > 1.81f) return RS_NONE;
@@ -767,6 +783,7 @@ static VkFormat resolve_tex_format(const NvnTexture *t, VkFormat *bc_vf_out, uin
 }
 
 static void create_image(NvnTexture *t, TexBackend *b) {
+    if (b->rs_group == RS_SHADOW) g_rs[RS_SHADOW][0] = g_rs[RS_SHADOW][1] = shadow_scale_now();
     b->scalable = b->rs_group != RS_NONE;
     b->sx = g_rs[b->rs_group][0];
     b->sy = g_rs[b->rs_group][1];

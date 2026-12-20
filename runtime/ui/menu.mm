@@ -770,6 +770,18 @@ static void tab_display(void) {
                "The game's shadows: of the sun, of Link and of everything around. Off: none are drawn - the picture is "
                "flatter and evenly lit, for a little less GPU work each frame; only worth it on a phone at its limit. "
                "Applies at once.");
+    if (g_settings.shadows) {  // (fase2-odin-60: shadow-map resolution, textures.c RS_SHADOW)
+        static const char *sc[] = {"100%", "75%", "50%", "25%"};
+        static const int sc_v[] = {100, 75, 50, 25};
+        int si = 0;
+        for (int i = 0; i < 4; i++) if (sc_v[i] == g_settings.shadow_scale) si = i;
+        opt_indent(1);
+        if (opt_choice("Shadow resolution", &si, sc, 4, 0,
+                       "The sun's shadow maps drawn at this share of their size. Lower: softer, blockier shadow edges "
+                       "for less GPU work each frame - 50% is a quarter of the pixels. Applies at once."))
+            g_settings.shadow_scale = sc_v[si];
+        opt_indent(-1);
+    }
 #ifdef __ANDROID__
     opt_toggle("Early depth test", &g_settings.early_z, false,
                "Draws that write no depth test it before their shader runs, even shaders that cut out leaves and grass "
