@@ -1091,7 +1091,7 @@ VkCommandBuffer vk_cmd(void) {
             if (q->pool) vkCmdWriteTimestamp2(s->main, VK_PIPELINE_STAGE_2_NONE, q->pool, CQ_MAX);  // (the start)
 #endif
         }
-        gp_mark(s->main, "(submission start; includes GPU idle before it)");
+        gp_mark(s->main, "(submission start: its work before the first pass)");
         if (prof && prof_qp) {
             vkCmdResetQueryPool(s->main, prof_qp, (uint32_t)cur_sub * 2, 2);
             vkCmdWriteTimestamp2(s->main, VK_PIPELINE_STAGE_2_NONE, prof_qp, (uint32_t)cur_sub * 2);
@@ -1516,6 +1516,9 @@ void vk_submit_extra(VkSemaphore wait, VkSemaphore signal, VkCommandBuffer extra
     }
 #endif
     if (s->ts) vkCmdWriteTimestamp2(s->main, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, prof_qp, (uint32_t)cur_sub * 2 + 1);
+    // (GPU per pass kind: a row runs to the next mark, the next submission's start - without this one the GPU's idle
+    // until then went to the submission's last pass: the Odin's "1 color 1920x1080 fmt 0x25" with 1 draw read 6-30 ms)
+    gp_mark(s->main, "(GPU idle between submissions)");
     VK_CHECK(vkEndCommandBuffer(s->main));
     cbs[n++] = (VkCommandBufferSubmitInfo){.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_SUBMIT_INFO, .commandBuffer = s->main};
     VkSemaphoreSubmitInfo sig[2] = {{.sType = VK_STRUCTURE_TYPE_SEMAPHORE_SUBMIT_INFO, .semaphore = g_vk.timeline,
