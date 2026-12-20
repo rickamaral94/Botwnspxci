@@ -163,6 +163,7 @@ typedef struct TexBackend {
     struct BcShadow *bc_shadow;  // (bc_vf) drawn into through a view of the block's size: the blocks (textures.c)
     VkFormat view_alt;  // (a render target made without MUTABLE_FORMAT: textures.c rt_formats) the one other format its
     bool fixed_fmt;     // views may have - its sRGB / UNORM twin, or none
+    bool mutable_nolist;  // (fase2 item 3) colour image with MUTABLE_FORMAT and no format list: no UBWC on Turnip
     int tp;              // runtime/nvn/texpatch.c: 0 not checked yet, -1 none, else known UI texture + 1
     uint32_t tp_gen;     // texpatch_generation() it was last uploaded with
     int reg;  // slot in textures.c's live list + 1 (a reboot destroys them all)
@@ -182,6 +183,8 @@ VkFormat vk_format(uint32_t nvn_format);
 bool vk_format_alpha_one(uint32_t nvn_format);
 bool renderer_texture_scalable(NvnTexture *t);
 uint8_t vk_texture_scale_group(NvnTexture *t);
+uint64_t vk_rt_mutable_nolist(void);  // (fase2 item 3) attachments created mutable without a format list
+uint64_t vk_rt_view_fallbacks(void);
 void vk_make_scalable_like(NvnTexture *t, NvnTexture *like);  // (a pass's attachment the size of a scaled one)
 void renderer_get_scene_scale(float *sx, float *sy);
 void renderer_set_scene_scale(float sx, float sy);

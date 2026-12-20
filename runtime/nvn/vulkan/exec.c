@@ -2827,7 +2827,7 @@ const char *renderer_stats(void) {
         gcopy_grow_saved / 1048576.0, (unsigned long long)gcopy_grow_appends, (unsigned long long)gcopy_vtx_direct,
         (unsigned long long)gcopy_vtx_copied);
     LOG("[fase1-diag] binds layout=%llu sets=%llu offs_v=%llu offs_f=%llu offs_both=%llu ndyn=%llu first=%llu; "
-        "bind_partial=%llu narrow_barriers=%llu gcopy collisions=%llu (%.2fMB recopied) active_full=%llu probe_hits=%llu; attachments color=%llu depth=%llu load=%llu clear=%llu store=%llu\n",
+        "bind_partial=%llu narrow_barriers=%llu gcopy collisions=%llu (%.2fMB recopied) active_full=%llu probe_hits=%llu; attachments color=%llu depth=%llu load=%llu clear=%llu store=%llu; rt_mutable_nolist=%llu rt_view_fallbacks=%llu\n",
         (unsigned long long)stat_bind_reason[BIND_R_LAYOUT], (unsigned long long)stat_bind_reason[BIND_R_SETS],
         (unsigned long long)stat_bind_reason[BIND_R_OFFS_V], (unsigned long long)stat_bind_reason[BIND_R_OFFS_F],
         (unsigned long long)stat_bind_reason[BIND_R_OFFS_BOTH], (unsigned long long)stat_bind_reason[BIND_R_NDYN],
@@ -2836,7 +2836,8 @@ const char *renderer_stats(void) {
         (unsigned long long)gcopy_collisions,
         gcopy_collision_bytes / 1048576.0, (unsigned long long)gcopy_active_full, (unsigned long long)gcopy_probe_hits,
         (unsigned long long)stat_att_color, (unsigned long long)stat_att_depth, (unsigned long long)stat_att_load,
-        (unsigned long long)stat_att_clear, (unsigned long long)stat_att_store);
+        (unsigned long long)stat_att_clear, (unsigned long long)stat_att_store,
+        (unsigned long long)vk_rt_mutable_nolist(), (unsigned long long)vk_rt_view_fallbacks());
     memset(stat_bind_reason, 0, sizeof stat_bind_reason);
     stat_bind_partial = 0;
     stat_narrow_barriers = 0;

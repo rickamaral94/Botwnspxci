@@ -862,11 +862,31 @@ static void create_image(NvnTexture *t, TexBackend *b) {
     VkFormat listed[2] = {vf, twin};
     VkImageFormatListCreateInfo fl = {.sType = VK_STRUCTURE_TYPE_IMAGE_FORMAT_LIST_CREATE_INFO, .viewFormatCount = 2,
                                       .pViewFormats = listed};
-    bool fixed = rt_list && !depthfmt && (t->flags & 8) && (!twin || g_vk.api >= VK_API_VERSION_1_2);
+    // (fase2-odin-60 item 3, bytes/px: the formats are the game's, mapped 1:1 - no avoidable FP16 to drop. What can
+    // still cost bandwidth is a colour image without NVN's COMPRESSIBLE flag that becomes an attachment: MUTABLE
+    // without a format list, so Turnip keeps UBWC off it. Counted and logged below; LARECOMP_RT_FIXED_ALL=1 also
+    // fixes those, on Turnip + Adreno 7xx only - a view in another format then falls back to the image's own
+    // (rt_view_fallbacks, in [fase1-diag]), so the count decides whether it may ever be the default.)
+    static int fixed_all = -1;
+    if (fixed_all < 0) {
+        extern bool vk_rt_format_list_auto(void);
+        fixed_all = getenv("LARECOMP_RT_FIXED_ALL") && atoi(getenv("LARECOMP_RT_FIXED_ALL")) && vk_rt_format_list_auto();
+        if (fixed_all) LOG("[vk] render targets: fixed formats for every colour image (LARECOMP_RT_FIXED_ALL)\n");
+    }
+    bool fixed = rt_list && !depthfmt && ((t->flags & 8) || fixed_all) && (!twin || g_vk.api >= VK_API_VERSION_1_2);
     b->fixed_fmt = fixed;
     b->view_alt = fixed ? twin : VK_FORMAT_UNDEFINED;
     if (!depthfmt && (!fixed || twin))
         flags |= VK_IMAGE_CREATE_MUTABLE_FORMAT_BIT;  // format views (NVN texture views, raw sRGB views)
+    b->mutable_nolist = !depthfmt && !fixed && (flags & VK_IMAGE_CREATE_MUTABLE_FORMAT_BIT) != 0;
+    if (b->mutable_nolist && (t->flags & 8) == 0) {
+        extern uint64_t rt_mutable_nolist_count;
+        rt_mutable_nolist_count++;
+        static int nlog;
+        if (nlog++ < 16)
+            LOG("[vk] mutable-no-list colour image %ux%u fmt %d flags %#x (no UBWC if it is an attachment; fase2 item 3)\n",
+                tw, th, vf, t->flags);
+    }
     if (type == VK_IMAGE_TYPE_2D && layers >= 6 && tw == th && samples == 1) flags |= VK_IMAGE_CREATE_CUBE_COMPATIBLE_BIT;
     if (type == VK_IMAGE_TYPE_3D && (usage & VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT))
         flags |= VK_IMAGE_CREATE_2D_ARRAY_COMPATIBLE_BIT;  // (its slices rendered to through 2D views: vk_view)
@@ -2035,6 +2055,8 @@ static int rt3d_mode(void) {
 // with the NVN component swizzle, converting between compatible types the way renderer.m does.
 static uint64_t rt_view_fallbacks;  // (views of a format-listed render target asked in another format: given its own)
 uint64_t vk_rt_view_fallbacks(void) { return rt_view_fallbacks; }
+uint64_t rt_mutable_nolist_count;  // (fase2 item 3, create_image)
+uint64_t vk_rt_mutable_nolist(void) { return rt_mutable_nolist_count; }
 static VkFormat view_format(VkFormat base_fmt, VkFormat bc_vf, uint8_t bc_astc_mode, VkImageAspectFlags aspect,
                             bool fixed_fmt, VkFormat view_alt, const NvnTexture *t, const NvnTextureView *v,
                             bool has_view, bool warn) {
