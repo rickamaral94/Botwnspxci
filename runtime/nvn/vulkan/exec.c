@@ -77,10 +77,13 @@ typedef VkSpan CbwinSpan;
 static void warm_stats(void);  // (the pipeline warm-up, below: renderer_stats's 10 s line)
 #endif
 
-// LARECOMP_AB (vk_ab, below): AB() costs no call while it is not set - it is asked per constant buffer and per pass
+// LARECOMP_AB (vk_ab, below): AB() costs no call while it is not set - it is asked per constant buffer and per pass.
+// (fase4-odin-60) While an automatic A/B collection records, AB() always asks vk_ab: diag.c's sequence forces
+// each listed flag's side per window (g_collect_active, one volatile read, as g_diag_armed).
 static int ab_n = -1;  // (LARECOMP_AB's frame count; 0: no A/B)
 int vk_ab(const char *what);
-#define AB(what) (ab_n == 0 ? -1 : vk_ab(what))
+extern volatile int g_collect_active;
+#define AB(what) (g_collect_active || ab_n != 0 ? vk_ab(what) : -1)
 static uint64_t hash_words(uint64_t h, const void *p, size_t n);
 
 static uint64_t stat_draws, stat_skipped, stat_passes, stat_dispatches, stat_wait_ns, stat_flushes, stat_feedback_copies;
@@ -118,6 +121,39 @@ static uint64_t cum_passes, cum_flushes, cum_dispatches, cum_pipe_binds, cum_set
 // c[]: draws, passes, flushes (submissions), dispatches, pipeline binds, descriptor set binds, of those only dynamic
 // offsets, in-place pass breaks, feedback copies, GPU waits ns, vkQueueSubmit2 ns, guest-copy bytes reused, then UP_N
 // ring byte counts (diag.c RC_*)
+// (fase4-odin-60) the [fase1-diag] counters as never-reset totals, for diag.c's per-window snapshots: the
+// interval counters renderer_stats prints and resets, folded into cum_f1 there, plus the current interval.
+// Order is diag.c f1_name's, then fb_large copies/draws. gcopy_* live further down (declared here).
+static uint64_t cum_f1[26];
+static uint64_t stat_narrow_barriers, stat_tile_defer, stat_tile_mrt_splits, stat_store_dc, stat_store_dc_cand;
+static uint64_t gcopy_collisions, gcopy_collision_bytes, gcopy_active_full, gcopy_probe_hits;
+int vk_fase1_counters(uint64_t *c, int n) {
+    extern uint64_t vk_rt_mutable_nolist(void), vk_rt_view_fallbacks(void);
+    uint64_t v[26] = {0};
+    for (int i = 0; i < BIND_R_N; i++) v[i] = cum_f1[i] + stat_bind_reason[i];
+    v[7] = cum_f1[7] + stat_bind_partial;
+    v[8] = cum_f1[8] + stat_narrow_barriers;
+    v[9] = cum_f1[9] + gcopy_collisions;
+    v[10] = cum_f1[10] + gcopy_collision_bytes / 1024;
+    v[11] = cum_f1[11] + gcopy_active_full;
+    v[12] = cum_f1[12] + gcopy_probe_hits;
+    v[13] = cum_f1[13] + stat_att_color;
+    v[14] = cum_f1[14] + stat_att_depth;
+    v[15] = cum_f1[15] + stat_att_load;
+    v[16] = cum_f1[16] + stat_att_clear;
+    v[17] = cum_f1[17] + stat_att_store;
+    v[18] = vk_rt_mutable_nolist();   // (already never-reset, textures.c)
+    v[19] = vk_rt_view_fallbacks();
+    v[20] = cum_f1[20] + stat_tile_defer;
+    v[21] = cum_f1[21] + stat_tile_mrt_splits;
+    v[22] = cum_f1[22] + stat_store_dc;
+    v[23] = cum_f1[23] + stat_store_dc_cand;
+    v[24] = cum_f1[24] + stat_fb_large_copies;
+    v[25] = cum_f1[25] + stat_fb_large_draws;
+    int m = n < 26 ? n : 26;
+    for (int i = 0; i < m; i++) c[i] = v[i];
+    return m;
+}
 int diag_frame_counters(uint64_t *c, int n) {
     uint64_t v[12 + UP_N] = {cum_draws, cum_passes, cum_flushes, cum_dispatches, cum_pipe_binds, cum_set_binds, cum_set_offs,
                              cum_breaks, cum_fbcopies, cum_wait, cum_submit_ns, cum_gcopy_reused};
@@ -1142,9 +1178,7 @@ void vk_full_barrier(VkCommandBuffer cb) {
 // flush. Contents, layouts and load/store are untouched; every other barrier site keeps the full one. Gate:
 // Turnip on an Adreno 7xx with synchronization2 and dynamic rendering (the Odin 2 Portal's shape; Mali/Xclipse
 // keep the full barrier). LARECOMP_NARROW_BARRIER=1, or LARECOMP_AB=<n>:narrowbar; off by default until the A/B.
-static uint64_t stat_narrow_barriers;
-static uint64_t stat_tile_defer, stat_tile_mrt_splits;  // (fase2 item 4, split_long_pass)
-static uint64_t stat_store_dc, stat_store_dc_cand;  // (fase2 item 5: store DONT_CARE applied / candidates seen)
+// (stat_narrow_barriers/stat_tile_*/stat_store_dc*: declared with vk_fase1_counters above)
 static bool pass_store_dontcare;  // (the open pass stores DONT_CARE somewhere: no split inside it, split_long_pass)
 static void vk_pass_barrier(VkCommandBuffer cb) {
     static int env = -2;
@@ -2073,8 +2107,7 @@ static int gcopy_nactive;
 static uint64_t gcopy_active_seq;
 static uint64_t gcopy_gen;  // bumped to drop every shared copy (guest memory written mid-list)
 static uint64_t gcopy_copied, gcopy_reused, gcopy_grow_saved, gcopy_grow_appends;
-static uint64_t gcopy_collisions, gcopy_collision_bytes, gcopy_active_full;  // (fase1 item 0: a live slot taken by another range)
-static uint64_t gcopy_probe_hits;  // (fase1 item 1: ranges found past their home slot, copies a collision would have redone)
+// (gcopy_collisions/gcopy_collision_bytes/gcopy_active_full/gcopy_probe_hits: declared with vk_fase1_counters above)
 static int gcopy_probe_mode = -1;
 // (the vertex buffers bound straight from the game's memory on the GPU - Turnip's placed heap: the range reuse never
 // sees those, only copied ones; [guest-copy-diag] says how many of each, so an A/B shows whether it ran at all)
@@ -2845,6 +2878,11 @@ const char *renderer_stats(void) {
         (unsigned long long)stat_tile_defer, (unsigned long long)stat_tile_mrt_splits,
         (unsigned long long)stat_store_dc, (unsigned long long)stat_store_dc_cand,
         (unsigned long long)stat_fb_large_copies, (unsigned long long)stat_fb_large_draws);
+    {   // (fase4: fold the interval into the never-reset totals before clearing, vk_fase1_counters)
+        uint64_t cur[26];
+        vk_fase1_counters(cur, 26);
+        for (int i = 0; i < 26; i++) if (i != 18 && i != 19) cum_f1[i] = cur[i];
+    }
     memset(stat_bind_reason, 0, sizeof stat_bind_reason);
     stat_bind_partial = 0;
     stat_narrow_barriers = 0;
@@ -2860,7 +2898,7 @@ const char *renderer_stats(void) {
 #endif
     gcopy_copied = gcopy_reused = gcopy_grow_saved = gcopy_grow_appends = gcopy_vtx_direct = gcopy_vtx_copied = 0;
     stat_feedback_copies = stat_feedback_reads = stat_inplace_breaks = stat_upload_bytes = stat_build_wait_ns = stat_pipe_binds = stat_set_binds = stat_set_binds_offs = 0;
-    stat_fb_large_copies = stat_fb_large_draws = 0;
+    stat_fb_large_copies = stat_fb_large_draws = 0;  // (already folded into cum_f1 above)
     if (getenv("LARECOMP_LOG_CBUF_BYTES")) {
         LOG("[cbuf] fixed %llu x %.1f KB, dynamic %llu x %.1f KB; copied %.1f MB; in place, patched %llu\n",
             (unsigned long long)stat_cb_n[0], stat_cb_n[0] ? stat_cb_bytes[0] / 1024.0 / stat_cb_n[0] : 0,
@@ -13324,6 +13362,11 @@ void renderer_save_texture_tex(TexBackend *b, const char *path) {
 // SNAP_LARGE fresh copies in the odd stretches, in place in the even ones: feedback_snap_large_on), chunk (submissions
 // every 0.5 ms of translation instead of LARECOMP_VK_CHUNK_US). -1: not under test.
 int vk_ab(const char *what) {
+    {   // (fase4) the automatic collection's sequence over the env A/B, while it records
+        extern int diag_collect_ab(const char *what);
+        int c = diag_collect_ab(what);
+        if (c != -2) return c;
+    }
     int n = ab_n;
     static char w[32];
     if (n < 0) {

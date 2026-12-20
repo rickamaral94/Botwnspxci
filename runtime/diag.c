@@ -54,7 +54,7 @@ static _Atomic uint32_t g_session;
 static _Atomic int g_state;                       // 0 none, 1 waiting for gameplay, 2 recording, 3 reporting, 4 done
 static _Atomic uint64_t win_t0 = ~0ull, win_t1 = ~0ull;
 static int g_seconds;
-static char g_done_msg[160];
+static char g_done_msg[1200];
 
 // ---------------------------------------------------------------- per-thread records
 #define DEPTH 16
@@ -254,7 +254,7 @@ void diag_pop_(void) {
 }
 
 // ---------------------------------------------------------------- frames
-#define FMAX 16384
+#define FMAX 65536  // (fase4: a 420 s collection at 120 shown a second)
 static uint64_t f_interval[FMAX], f_acquire[FMAX], f_present[FMAX], f_gpu[FMAX], f_comp[FMAX];
 static uint64_t f_shown[FMAX], f_last_shown;  // (the intervals between images as the compositor showed them)
 static uint8_t f_shown_flags[FMAX];  // (1, and 4 with the compared feature on)
@@ -303,6 +303,150 @@ static uint64_t f_next_ab;
 static uint64_t ab_cl_sum[2][CL];
 static int ab_cl_samples[2];
 static uint64_t f_last_rcpu, f_last_mcpu;
+
+void diag_request(int seconds);
+// ---------------------------------------------------------------- automatic A/B collection (fase4-odin-60)
+// One request, the whole scripted sequence while the player just plays the route: baseline, A/B/A per flag,
+// baseline again. Fixed windows; the first 2 s of each are warm-up (flagged, left out of the summary) so a
+// switch's transition never contaminates a side. Every real frame is tagged with its window (RfRow.win), the
+// [fase1-diag] counters are snapshotted at each boundary, and the report ends with a summary per window plus
+// one collection file beside it, named as the collections in docs/logs/coletas-odin/. Nothing is sent anywhere.
+// Shadows are not in the sequence (changing their resolution reallocates the target): a manual session, as before.
+#define COLLECT_WARM_NS 2000000000ull
+static const char *const collect_flags[] = {"fblarge", "narrowbar", "bind1", "gprobe",
+                                            "postint", "tilesplit", "storedc", "sgsrcas"};
+#define COLLECT_NFLAGS ((int)(sizeof collect_flags / sizeof collect_flags[0]))
+#define COLLECT_NWIN (2 + 3 * COLLECT_NFLAGS)  // baseline + A/B/A per flag + baseline
+// window w: 0 and COLLECT_NWIN-1 the baselines (30 s, no flag); else flag (w-1)/3, side (w-1)%3 (0 A, 1 B, 2 A), 15 s
+static int collect_win_secs(int w) { return w == 0 || w == COLLECT_NWIN - 1 ? 30 : 15; }
+static const char *collect_win_flag(int w) { return w == 0 || w == COLLECT_NWIN - 1 ? NULL : collect_flags[(w - 1) / 3]; }
+static int collect_win_side(int w) { return w == 0 || w == COLLECT_NWIN - 1 ? -1 : (w - 1) % 3 == 1 ? 1 : 0; }
+static int collect_total_secs(void) {
+    int t = 0;
+    for (int w = 0; w < COLLECT_NWIN; w++) t += collect_win_secs(w);
+    return t;
+}
+volatile int g_collect_active;          // (exec.c AB(): a collection is recording)
+static _Atomic int g_collect_want;      // requested, waiting for gameplay (diag state 1)
+static _Atomic int g_collect_stop_req;  // (the menu, any thread; diag_present acts on it)
+static int g_collect_win = -1;          // the window recording now (-1: none)
+static uint64_t g_collect_win_t0;       // its start (now_fn)
+static int g_collect_done_win;          // windows finished (the summary's reach; a stop ends it early)
+static bool g_collect_partial;          // stopped early
+static char g_collect_gate[160];        // the 120 Hz gate's reading, for the report
+#define F1_N 24  // (vulkan/exec.c vk_fase1_counters, in this order)
+static const char *const f1_name[F1_N] = {
+    "bind_layout", "bind_sets", "bind_offs_v", "bind_offs_f", "bind_offs_both", "bind_ndyn", "bind_first",
+    "bind_partial", "narrow_barriers", "gcopy_collisions", "gcopy_collision_kb", "gcopy_active_full",
+    "gcopy_probe_hits", "att_color", "att_depth", "att_load", "att_clear", "att_store", "rt_mutable_nolist",
+    "rt_view_fallbacks", "tile_defer", "tile_mrt_splits", "store_dc", "store_dc_cand"};
+// (fb_large is its own pair, after these: exec.c appends copies/draws - see vk_fase1_counters)
+static uint64_t g_collect_snap[COLLECT_NWIN + 1][F1_N + 2];
+static bool g_collect_snap_ok;
+#if defined(__ANDROID__) && !defined(DIAG_TESTING)
+extern int vk_fase1_counters(uint64_t *c, int n);
+#endif
+static void collect_snapshot(int boundary) {
+    if (boundary < 0 || boundary > COLLECT_NWIN) return;
+#if defined(__ANDROID__) && !defined(DIAG_TESTING)
+    g_collect_snap_ok = vk_fase1_counters(g_collect_snap[boundary], F1_N + 2) == F1_N + 2;
+#else
+    memset(g_collect_snap[boundary], 0, sizeof g_collect_snap[boundary]);
+#endif
+}
+static void collect_win_label(int w, char *buf, size_t n) {
+    const char *f = collect_win_flag(w);
+    if (!f) snprintf(buf, n, "baseline%s", w == 0 ? "" : " (final)");
+    else snprintf(buf, n, "%s %s", f, collect_win_side(w) ? "B (on)" : "A (off)");
+}
+static void collect_win_begin(int w, uint64_t now) {
+    char label[64];
+    collect_win_label(w, label, sizeof label);
+    g_collect_win = w, g_collect_win_t0 = now;
+    collect_snapshot(w);
+    LOG("[collect] window %d/%d START %s (%d s, first 2 s warm-up)\n", w + 1, COLLECT_NWIN, label, collect_win_secs(w));
+}
+static void collect_win_end(int w) {
+    char label[64];
+    collect_win_label(w, label, sizeof label);
+    collect_snapshot(w + 1);
+    g_collect_done_win = w + 1;
+    LOG("[collect] window %d/%d END %s\n", w + 1, COLLECT_NWIN, label);
+}
+void diag_request_collect(void) {
+    int st = atomic_load(&g_state);
+    if (st == 1 || st == 2 || st == 3) return;
+    atomic_store(&g_collect_stop_req, 0);
+    g_collect_win = -1, g_collect_done_win = 0, g_collect_partial = false, g_collect_gate[0] = 0;
+    diag_request(collect_total_secs());
+    atomic_store(&g_collect_want, 1);  // (after: diag_request clears it; the 5 s gameplay wait covers the gap)
+    LOG("[collect] automatic A/B collection requested: %d windows, %d s of gameplay\n", COLLECT_NWIN, collect_total_secs());
+}
+void diag_collect_stop(void) {
+    if (atomic_load(&g_collect_want) && atomic_load(&g_state) == 1) {  // still waiting: cancel outright
+        atomic_store(&g_collect_want, 0);
+        atomic_store(&g_state, 0);
+        g_diag_armed = 0;
+        snprintf(g_done_msg, sizeof g_done_msg, "collection cancelled");
+        atomic_store(&g_state, 4);
+        LOG("[collect] cancelled while waiting for gameplay\n");
+        return;
+    }
+    if (g_collect_active) atomic_store(&g_collect_stop_req, 1);
+}
+int diag_collect_state(char *msg, size_t n) {
+    if (msg && n) msg[0] = 0;
+    if (g_collect_active) {
+        if (msg && n) {
+            char label[64];
+            collect_win_label(g_collect_win < 0 ? 0 : g_collect_win, label, sizeof label);
+            uint64_t end = g_collect_win_t0 + (uint64_t)collect_win_secs(g_collect_win < 0 ? 0 : g_collect_win) * 1000000000ull;
+            uint64_t now = now_fn();
+            snprintf(msg, n, "window %d/%d %s, %d s left", g_collect_win + 1, COLLECT_NWIN, label,
+                     end > now ? (int)((end - now) / 1000000000ull) + 1 : 0);
+        }
+        return 2;
+    }
+    if (atomic_load(&g_collect_want)) return 1;
+    if (g_collect_done_win > 0 || g_collect_gate[0]) {
+        if (msg && n) snprintf(msg, n, "%s", g_done_msg);
+        return 3;
+    }
+    return 0;
+}
+int diag_collect_ab(const char *what) {
+    if (!g_collect_active) return -2;
+    if (!what) return -1;
+    int w = g_collect_win;
+    const char *f = w >= 0 ? collect_win_flag(w) : NULL;
+    for (int i = 0; i < COLLECT_NFLAGS; i++)
+        if (!strcmp(what, collect_flags[i])) return f && !strcmp(what, f) ? collect_win_side(w) : 0;
+    return -1;  // not in the sequence: no override, and the env A/B stays ignored while collecting
+}
+// (diag_present, the recording's first frame) the 120 Hz gate: in the 40/45 mode a 60 Hz screen paces the game
+// to 30 and contaminates every window (the amaral.30 baseline), so the collection refuses to start there.
+// Returns false when it aborted (the state is done, the reason in g_done_msg and the log).
+static bool collect_gate(void) {
+    double hz = 0;
+    int mode = -1;
+#if defined(__ANDROID__) && !defined(DIAG_TESTING)
+    { extern double vk_display_hz(void); hz = vk_display_hz(); }
+    { extern int fps_mode_now(void); mode = fps_mode_now(); }
+#endif
+    snprintf(g_collect_gate, sizeof g_collect_gate, "screen %.0f Hz, frame-rate mode %d%s", hz, mode,
+             mode == 4 ? " (40/45)" : "");
+    LOG("[collect] gate: %s\n", g_collect_gate);
+    if (mode == 4 && hz > 0 && hz < 90) {
+        snprintf(g_done_msg, sizeof g_done_msg,
+                 "collection aborted: screen at %.0f Hz in 40/45 mode (needs 120 Hz) - send this log", hz);
+        LOG("[collect] ABORT: %s\n", g_done_msg);
+        atomic_store(&g_collect_want, 0);
+        g_diag_armed = 0;
+        atomic_store(&g_state, 4);
+        return false;
+    }
+    return true;
+}
 // Another thread's CPU clock by its tid (Linux: the per-thread scheduler clock, as pthread_getcpuclockid makes it)
 static uint64_t tid_cpu(int tid) {
     struct timespec ts;
@@ -323,8 +467,8 @@ static const char *const rc_name[RC_N] = {"draws", "passes", "flushes", "dispatc
                                           "inplace_breaks", "feedback_copies", "gpu_wait_us", "submit_us", "guest_reused_kb",
                                           "up_cb_kb", "up_vertex_kb", "up_index_kb", "up_gmem_kb", "up_cbwin_kb", "up_texture_kb",
                                           "up_other_kb"};
-#define RF_MAX 8192
-typedef struct { uint32_t dt_us, rcpu_us, mcpu_us, gpu_us; uint32_t c[RC_N]; uint8_t flags; } RfRow;  // flags: 1 play, 4 A/B on, 8 warm-up
+#define RF_MAX 32768  // (fase4: a 420 s collection at 40 real frames a second)
+typedef struct { uint32_t dt_us, rcpu_us, mcpu_us, gpu_us; uint32_t c[RC_N]; uint8_t flags, win; } RfRow;  // flags: 1 play, 4 A/B on, 8 warm-up; win: the collection window (255: none)
 static RfRow *rf_rows;
 static int rf_nrows, rf_ncounters;  // (rf_ncounters: how many of c[] the runtime fills; 0: none)
 static uint64_t rf_lt, rf_lrcpu, rf_lmcpu, rf_lgpu, rf_lc[RC_N];
@@ -346,6 +490,7 @@ void diag_request_ab(int seconds) {
 
 void diag_request(int seconds) {
     if (atomic_load(&g_state) == 1 || atomic_load(&g_state) == 2 || atomic_load(&g_state) == 3) return;
+    atomic_store(&g_collect_want, 0);
     memset(ab_cl_sum, 0, sizeof ab_cl_sum), memset(ab_cl_samples, 0, sizeof ab_cl_samples);
     ab_on_frames = ab_on_active = 0, memset(ab_real, 0, sizeof ab_real), memset(ab_ns, 0, sizeof ab_ns), ab_t = 0, rf_n = rf_ns = 0;
     gpu_mhz_min = gpu_mhz_max = 0, gpu_mhz_sum = 0, gpu_mhz_n = 0;
@@ -425,6 +570,12 @@ void diag_real_frame(void) {
                 r->c[i] = rf_u32(d);
             }
             r->flags = (uint8_t)((diag_in_gameplay() ? 1 : 0) | (g_diag_ab == 1 ? 4 : 0) | (ab_warm ? 8 : 0));
+            r->win = 255;
+            if (g_collect_active && g_collect_win >= 0) {  // (fase4: the window, its side, its warm-up)
+                r->win = (uint8_t)g_collect_win;
+                if (collect_win_side(g_collect_win) == 1) r->flags |= 4;
+                if (now - g_collect_win_t0 < COLLECT_WARM_NS) r->flags |= 8;
+            }
         }
         rf_lt = now, rf_lrcpu = rcpu, rf_lmcpu = mcpu, rf_lgpu = gpu;
         memcpy(rf_lc, c, sizeof rf_lc);
@@ -448,6 +599,7 @@ void diag_present(uint64_t acquire_ns, uint64_t present_ns) {
         if (!since) since = now;
         if (now - since < 5000000000ull) return;
         since = 0;
+        if (atomic_load(&g_collect_want) && !collect_gate()) return;  // (fase4: 60 Hz in 40/45 aborts, state done)
         {   // (what a move costs: two clock reads and the bookkeeping, for the overhead line)
             uint64_t a = clock_now();
             for (int i = 0; i < 1000; i++) (void)now_fn();
@@ -468,6 +620,11 @@ void diag_present(uint64_t acquire_ns, uint64_t present_ns) {
         f_last_rcpu = thread_cpu(), f_last_mcpu = tid_cpu(atomic_load(&g_main_tid));
         atomic_store(&g_state, 2);
         LOG("[diag] recording %d s from here%s\n", g_seconds, g_ab_want ? " (the compared feature alternating every 10 s)" : "");
+        if (atomic_load(&g_collect_want)) {
+            atomic_store(&g_collect_want, 0);
+            g_collect_active = 1;
+            collect_win_begin(0, now);
+        }
         return;
     }
     if (st != 2) return;
@@ -556,7 +713,24 @@ void diag_present(uint64_t acquire_ns, uint64_t present_ns) {
         int n = atomic_load(&g_nslots);
         for (int i = 0; i < n && i < SLOTS; i++) if (g_slots[i].live) arm_timer(g_slots[i].timer, on);
     }
+    if (g_collect_active) {  // (fase4: the sequence's windows, on the render thread like the rest of diag)
+        if (atomic_load(&g_collect_stop_req)) {
+            atomic_store(&g_collect_stop_req, 0);
+            g_collect_partial = true;
+            if (g_collect_win >= 0) collect_win_end(g_collect_win);
+            g_collect_active = 0;
+            atomic_store(&win_t1, now);  // (the report below, with the windows finished so far)
+            LOG("[collect] stopped early: %d of %d windows\n", g_collect_done_win, COLLECT_NWIN);
+        } else if (g_collect_win >= 0 &&
+                   now >= g_collect_win_t0 + (uint64_t)collect_win_secs(g_collect_win) * 1000000000ull) {
+            int w = g_collect_win;
+            collect_win_end(w);
+            if (w + 1 < COLLECT_NWIN) collect_win_begin(w + 1, now);
+            else g_collect_active = 0;
+        }
+    }
     if (now >= atomic_load(&win_t1)) {
+        g_collect_active = 0;
         int n = atomic_load(&g_nslots);
         for (int i = 0; i < n && i < SLOTS; i++) if (g_slots[i].live) arm_timer(g_slots[i].timer, false);
         g_diag_ab = -1;  // (the feature back to its normal state)
@@ -858,6 +1032,126 @@ static void rf_csv(const char *path) {
     LOG("[diag] %d real frames -> %s\n", rf_nrows, path);
 }
 
+
+// (fase4) the collection's summary: one line per window from the tagged real frames (gameplay, warm-up left
+// out), the [fase1-diag] counters' delta across the window, and the same text in one collection file beside
+// the report, named as docs/logs/coletas-odin/ names them, ready to upload or share. Nothing is sent anywhere.
+static char g_collect_file[1200];
+static double collect_pct(const uint32_t *v, int n, double p) {
+    if (n <= 0) return 0;
+    uint64_t *c = malloc(sizeof *c * (size_t)n);
+    if (!c) return 0;
+    for (int i = 0; i < n; i++) c[i] = v[i];
+    double r = percentile(c, n, p);
+    free(c);
+    return r;
+}
+static void collect_report(const char *ctx) {
+    if (!g_collect_done_win && !g_collect_gate[0]) return;
+    char *text = NULL;
+    size_t text_n = 0;
+    FILE *m = open_memstream(&text, &text_n);
+    if (!m) return;
+    time_t tnow = time(NULL);
+    struct tm tm;
+    localtime_r(&tnow, &tm);
+    const char *ver = "";
+#if defined(__ANDROID__) && !defined(DIAG_TESTING)
+    { extern const char *launcher_app_version(void) __attribute__((weak));
+      if (launcher_app_version) ver = launcher_app_version(); }
+#endif
+    fprintf(m, "===== automatic A/B collection (fase4-odin-60): %d of %d windows%s\n", g_collect_done_win,
+            COLLECT_NWIN, g_collect_partial ? ", stopped early" : "");
+    fprintf(m, "when: %04d-%02d-%02d %02d:%02d local | app %s | gate: %s\n", tm.tm_year + 1900, tm.tm_mon + 1,
+            tm.tm_mday, tm.tm_hour, tm.tm_min, ver[0] ? ver : "?", g_collect_gate[0] ? g_collect_gate : "n/a");
+    fprintf(m, "run: %s\n", ctx);
+    fprintf(m, "windows: baseline 30 s, A/B/A 15 s per flag (first 2 s warm-up, left out), baseline 30 s; "
+               "listed flags forced off outside their B window, env A/B ignored; shadows manual only\n");
+    uint32_t *dt = malloc(sizeof *dt * (size_t)(rf_nrows ? rf_nrows : 1));
+    uint32_t *gpu = malloc(sizeof *gpu * (size_t)(rf_nrows ? rf_nrows : 1));
+    uint32_t *rc = malloc(sizeof *rc * (size_t)(rf_nrows ? rf_nrows : 1));
+    uint32_t *mc = malloc(sizeof *mc * (size_t)(rf_nrows ? rf_nrows : 1));
+    for (int w = 0; w < g_collect_done_win; w++) {
+        char label[64];
+        collect_win_label(w, label, sizeof label);
+        int n = 0;
+        double sum_dt = 0, sum_gpu = 0, sum_rc = 0, sum_mc = 0, ctr[RC_N] = {0};
+        for (int i = 0; i < rf_nrows; i++) {
+            const RfRow *r = &rf_rows[i];
+            if (r->win != w || !(r->flags & 1) || (r->flags & 8)) continue;
+            dt[n] = r->dt_us, gpu[n] = r->gpu_us, rc[n] = r->rcpu_us, mc[n] = r->mcpu_us, n++;
+            sum_dt += r->dt_us, sum_gpu += r->gpu_us, sum_rc += r->rcpu_us, sum_mc += r->mcpu_us;
+            for (int c = 0; c < RC_N; c++) ctr[c] += r->c[c];
+        }
+        if (!n) { fprintf(m, "[collect] %2d/%d %-18s no gameplay frames\n", w + 1, COLLECT_NWIN, label); continue; }
+        // 1% low: the slowest 1% of real frames, as the fps their mean interval makes
+        double p99 = collect_pct(dt, n, 99), slow_sum = 0;
+        int slow_n = 0;
+        for (int i = 0; i < n; i++) if (dt[i] >= p99) slow_sum += dt[i], slow_n++;
+        fprintf(m, "[collect] %2d/%d %-18s %5d frames | %.2f real/s, 1%% low %.1f | GPU mean %.2f p50 %.2f ms | "
+                   "CPU main mean %.2f p95 %.2f, render mean %.2f p95 %.2f ms\n",
+                w + 1, COLLECT_NWIN, label, n, sum_dt > 0 ? n * 1e6 / sum_dt : 0,
+                slow_n && slow_sum > 0 ? slow_n * 1e6 / slow_sum : 0, sum_gpu / n / 1e3,
+                collect_pct(gpu, n, 50) / 1e3, sum_mc / n / 1e3, collect_pct(mc, n, 95) / 1e3, sum_rc / n / 1e3,
+                collect_pct(rc, n, 95) / 1e3);
+        fprintf(m, "           per frame: draws %.0f passes %.0f set_binds %.0f (offsets %.0f) feedback_copies %.2f "
+                   "guest_reused %.0f KB uploads %.0f KB\n",
+                ctr[RC_DRAWS] / n, ctr[RC_PASSES] / n, ctr[RC_SETS] / n, ctr[RC_OFFS] / n, ctr[RC_FBCOPY] / n,
+                ctr[RC_REUSED] / n,
+                (ctr[RC_UP] + ctr[RC_UP + 1] + ctr[RC_UP + 2] + ctr[RC_UP + 3] + ctr[RC_UP + 4] + ctr[RC_UP + 5] +
+                 ctr[RC_UP + 6]) / n);
+        if (g_collect_snap_ok) {
+            fprintf(m, "           [fase1-diag] delta:");
+            for (int c = 0; c < F1_N; c++) {
+                uint64_t d = g_collect_snap[w + 1][c] >= g_collect_snap[w][c]
+                                 ? g_collect_snap[w + 1][c] - g_collect_snap[w][c] : 0;
+                if (d) fprintf(m, " %s=%llu", f1_name[c], (unsigned long long)d);
+            }
+            uint64_t fb = g_collect_snap[w + 1][F1_N] >= g_collect_snap[w][F1_N]
+                              ? g_collect_snap[w + 1][F1_N] - g_collect_snap[w][F1_N] : 0;
+            uint64_t fbd = g_collect_snap[w + 1][F1_N + 1] >= g_collect_snap[w][F1_N + 1]
+                               ? g_collect_snap[w + 1][F1_N + 1] - g_collect_snap[w][F1_N + 1] : 0;
+            fprintf(m, " fb_large=%llu/%llu\n", (unsigned long long)fb, (unsigned long long)fbd);
+        }
+    }
+    free(dt), free(gpu), free(rc), free(mc);
+    fclose(m);
+    // into the log/report, line by line, and into the one collection file
+    for (char *line = text, *nl; line && *line; line = nl ? nl + 1 : NULL) {
+        nl = strchr(line, '\n');
+        if (nl) *nl = 0;
+        out("%s", line);
+    }
+    const char *path = diag_report_path();
+    g_collect_file[0] = 0;
+    if (path && text) {
+        const char *slash = strrchr(path, '/');
+        int dir = slash ? (int)(slash - path) : 0;
+        char vtag[48] = "coleta";
+        const char *am = strstr(ver, "amaral.");
+        if (am) snprintf(vtag, sizeof vtag, "amaral%s", am + 7);
+        else if (ver[0]) {
+            snprintf(vtag, sizeof vtag, "%s", ver);
+            for (char *q = vtag; *q; q++) if (*q == '/' || *q == ' ') *q = '-';
+        }
+        snprintf(g_collect_file, sizeof g_collect_file, "%.*s/%04d-%02d-%02d_%02d%02d_%s_coleta-ab.txt", dir, path,
+                 tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday, tm.tm_hour, tm.tm_min, vtag);
+        FILE *f = fopen(g_collect_file, "w");
+        if (f) {
+            // (the memstream text had its newlines cut above for out(): write it back line by line)
+            for (char *line = text; line < text + text_n;) {
+                size_t len = strlen(line);
+                fwrite(line, 1, len, f);
+                fputc('\n', f);
+                line += len + 1;
+            }
+            fclose(f);
+            LOG("[collect] collection file: %s\n", g_collect_file);
+        } else g_collect_file[0] = 0;
+    }
+    free(text);
+}
+
 static void *report_main(void *arg) {
     (void)arg;
     struct timespec ts = {0, 300000000};
@@ -878,6 +1172,7 @@ static void *report_main(void *arg) {
         vk_diag_context(ctx, sizeof ctx);
 #endif
         out("run: %s", ctx);
+        collect_report(ctx);
 #if defined(__ANDROID__) && !defined(DIAG_TESTING)
         {   // (vulkan/exec.c: programs and pipelines made in play, the draws that waited for them, the warm-up)
             extern void vk_warm_summary(char *out, size_t n);
@@ -1122,7 +1417,7 @@ static void *report_main(void *arg) {
     for (int i = 0; i < ns && i < SLOTS; i++)
         if (g_slots[i].live) { timer_delete(g_slots[i].timer); g_slots[i].live = false; free(g_slots[i].ring); g_slots[i].ring = NULL; }
     atomic_store(&g_nslots, 0);
-    snprintf(g_done_msg, sizeof g_done_msg, "%s", path ? path : "log");
+    snprintf(g_done_msg, sizeof g_done_msg, "%s", g_collect_file[0] ? g_collect_file : path ? path : "log");
     g_diag_armed = 0;
     g_ab_want = 0;
     atomic_store(&g_state, 4);

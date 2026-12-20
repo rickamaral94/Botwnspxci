@@ -57,6 +57,19 @@ extern int g_diag_ab_what;
 // The measurement's state for the menu: 0 none, 1 waiting for gameplay, 2 recording, 3 done; msg: a line to show
 int diag_status(char *msg, size_t n);
 
+// (fase4-odin-60) Automatic A/B collection: one request runs the whole scripted sequence in game - a baseline,
+// then A/B/A windows per flag (fblarge, narrowbar, bind1, gprobe, postint, tilesplit, storedc, sgsrcas), then
+// the baseline again - tagging every real frame with its window and writing one collection file with a summary
+// per window beside the report. Nothing leaves the device. Shadows stay out (reallocation): manual only.
+void diag_request_collect(void);
+void diag_collect_stop(void);  // (the menu: cancel while waiting, end early while recording - the report still comes)
+// 0 off, 1 waiting for gameplay, 2 recording, 3 done/aborted; msg: the current window's label, or the done line
+int diag_collect_state(char *msg, size_t n);
+// (vulkan/exec.c vk_ab) while collecting: 0/1 for a listed flag (its A/B side), -1 for anything else (the env
+// A/B is ignored); -2 when no collection is recording (vk_ab falls through to LARECOMP_AB)
+int diag_collect_ab(const char *what);
+extern volatile int g_collect_active;  // (exec.c AB(): read per pass, like g_diag_armed)
+
 // ---- supplied by the runtime (kernel.c, exec.c, platform), or by the tests
 bool diag_thread_identity(uint64_t *id, uint32_t *handle, int *prio);  // the calling thread's KThread, if any
 uint64_t diag_gpu_busy_total_ns(void);                                 // GPU busy time so far (exec.c)
