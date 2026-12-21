@@ -29,7 +29,7 @@ Estes são os logs do app que Amaral enviou nas rodadas de 13/12 a 20/12/2026, s
 - **Taxa de quadros:** a linha `[diag] run:` escrevia "frame rate auto" também para "40 / 45", 20 e 120 fps; o erro foi corrigido depois da Amaral.28.
   - Para estas coletas, a taxa certa está nas linhas `[vk] Frame rate 40 / 45` e `[pace] frame rate set to`.
   - O `INDICE.csv` já lê as duas linhas.
-- **Taxa da tela no início (`tela_inicio_hz`):** sai da primeira linha `[pace] display vsync`. Todas as coletas de 13/12 e 14/12 começam com a tela a 120 Hz (8,333 ms). Todas a partir de 19/12 começam a 60 Hz (16,667 ms), mesmo quando o jogo pede 120. Algo no sistema do Odin mudou entre 14/12 e 19/12 (taxa da tela nas configurações ou o modo de jogo da AYN).
+- **Taxa da tela no início (`tela_inicio_hz`):** sai da primeira linha `[pace] display vsync`. Todas as coletas de 13/12 e 14/12 começam com a tela a 120 Hz (8,333 ms). Todas a partir de 19/12 começam a 60 Hz (16,667 ms), mesmo quando o jogo pede 120. Na `b35db973` (.32) a tela passa a 120 Hz 35 s depois; a coluna mostra só o início. Algo no sistema do Odin mudou entre 14/12 e 19/12 (taxa da tela nas configurações ou o modo de jogo da AYN).
 - **Dados pessoais e arquivos do jogo:** os logs foram conferidos antes de entrar no repositório. Não há chaves, e-mails, endereços de rede nem arquivos do jogo; os caminhos são os do app (`/data/user/0/com.botwrecomp.android`, `Android/data/com.botwrecomp.android`).
 
 ## As coletas
@@ -50,5 +50,6 @@ Estes são os logs do app que Amaral enviou nas rodadas de 13/12 a 20/12/2026, s
 | `2026-12-19_2206_amaral27_58276b97` | .27, 5.9.19.2 | 120 s no modo performance do sistema, A/B da fila | 29,88 reais/s; GPU 23,38 ms, 615–680 MHz | idem |
 | `2026-12-19_2304_amaral28_fd3ef1be-anterior` | .28, 5.9.19.2 | sessão anterior: reimportação do pacote e recompilação do código (642 s), "40 / 45" | a janela pede 120, a tela fica a 60 Hz | `2026-12-20-odin-amaral30.md` |
 | `2026-12-20_0309_amaral30_b007b74c` | .30, 5.9.19.2 | 60 s, geração desligada, "40 / 45" (aplicou 30: tela em 60 Hz) | 29,83 reais/s; GPU 25,76 ms; 23,3 cópias de feedback por quadro | `2026-12-20-odin-amaral30.md` |
+| `2026-12-20_2209_amaral32_b35db973` | .32, 5.9.19.2 | coleta automática A/B de 420 s, "40 / 45" (abortada no portão de 120 Hz) | a tela foi a 120 Hz (vsync 8,333 ms), mas o app leu 60 e ficou em 30; 29,97 reais/s; 0 cópias de feedback | `2026-12-20-odin-amaral32.md` |
 
 O `41720894` (19/12, 20:57) não entrou porque é o começo do mesmo arquivo do `098d8ccc` (conferido byte a byte). O `3095c295` também ficou de fora: é idêntico ao `b37ec47f`.
