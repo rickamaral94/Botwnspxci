@@ -1646,14 +1646,14 @@ static void android_create_surface(struct ANativeWindow *aw) {
 // its 120 Hz when asked for 45 fps content (2026-11-03): the screen's own rate decides, read once a second.
 static int between_for(float hz) { return hz > 110 ? 40 : hz > 80 ? 45 : hz > 50 ? 30 : 45; }
 
+double vk_display_hz(void);
 int vk_between_fps(void) {
     static int fps = 45;
     static uint64_t next;
     uint64_t now = SDL_GetTicksNS();
     if (now >= next) {
         next = now + 1000000000ull;
-        const SDL_DisplayMode *m = SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(window));
-        float hz = m ? m->refresh_rate : 0;
+        float hz = (float)vk_display_hz();  // (the panel's real rate, not SDL's stale mode: below)
         int f = between_for(hz);
         if (f != fps) LOG("[vk] Frame rate 40 / 45: %d fps on a %.0f Hz screen\n", f, hz);
         fps = f;
@@ -1676,10 +1676,25 @@ static int vk_between_target(void) {
     return fps > 0 ? fps : vk_between_fps();
 }
 
-// (hle/benchmark.c) the screen's refresh rate now
+// (hle/benchmark.c, diag.c's collection gate, vk_between_fps) the screen's refresh rate now. The panel's real
+// rate from Java (Display.getMode), not SDL's current mode: on the Odin 2 Portal SDL stayed at 60 Hz after
+// preferredDisplayModeId switched the panel to 120 (amaral.32 log 2026-12-20: vsync 8.333 ms from 22:09:54 to
+// the end, SDL still 60), so 40 / 45 fell to 30 and the collection gate aborted on a 120 Hz screen. SDL is the
+// fallback when Java has no answer; a disagreement is logged once per pair.
 double vk_display_hz(void) {
+    extern float plat_display_hz(void);
+    float real = plat_display_hz();
     const SDL_DisplayMode *m = SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(window));
-    return m ? m->refresh_rate : 0;
+    float sdl = m ? m->refresh_rate : 0;
+    if (real > 0) {
+        static float logged_real, logged_sdl;
+        if (sdl > 0 && (real > sdl + 2 || sdl > real + 2) && (real != logged_real || sdl != logged_sdl)) {
+            logged_real = real, logged_sdl = sdl;
+            LOG("[vk] screen %.0f Hz (SDL mode says %.0f Hz; the panel's rate wins)\n", real, sdl);
+        }
+        return real;
+    }
+    return sdl;
 }
 
 // ... and while it's set the window says so (40 or 45 fps content): a system that can switch to a rate where it's even
@@ -1719,27 +1734,35 @@ static void android_frame_rate(struct ANativeWindow *aw) {
         }
     }
     if (aw == asked_aw && want == asked) {
-        // Escalation (fase3-odin-60): setFrameRate is a vote the platform may ignore (Odin 2 Portal from
-        // 2026-12-19: asked 120, screen stayed 60, 40 / 45 fell to 30). If 2 s after asking >= 90 Hz the screen
-        // is still far below, name the mode via preferredDisplayModeId, once per (window, want).
-        // LARECOMP_NO_PREFERRED_MODE=1 keeps the vote only, for A/B.
+        // Escalation (fase3-odin-60, reaplicável na fase5): setFrameRate is a vote the platform may ignore
+        // (Odin 2 Portal from 2026-12-19: asked 120, screen stayed 60, 40 / 45 fell to 30). If 2 s after asking
+        // >= 90 Hz the panel is still far below, name the mode via preferredDisplayModeId. It re-arms if the
+        // panel later falls back (new surface, system override) - at most 3 escalations per (window, want),
+        // 5 s apart, never a loop. LARECOMP_NO_PREFERRED_MODE=1 keeps the vote only, for A/B.
         static struct ANativeWindow *esc_aw;
         static float esc_want;
-        static uint64_t asked_since;
+        static uint64_t asked_since, last_esc;
+        static int esc_n;
         if (want < 90) {
             if (esc_want >= 90) { extern void plat_set_preferred_display_rate(float); plat_set_preferred_display_rate(0); }
-            esc_aw = aw, esc_want = want, asked_since = 0;
+            esc_aw = aw, esc_want = want, asked_since = 0, esc_n = 0;
             return;
         }
         uint64_t now = SDL_GetTicksNS();
-        if (esc_aw != aw || esc_want != want) { esc_aw = aw, esc_want = want, asked_since = now; return; }
-        if (!asked_since || now - asked_since < 2000000000ull) return;
-        asked_since = 0;  // once; a new window or want re-arms above
+        if (esc_aw != aw || esc_want != want) {
+            esc_aw = aw, esc_want = want, asked_since = now, esc_n = 0, last_esc = 0;
+            return;
+        }
+        if (esc_n >= 3 || now - last_esc < 5000000000ull) return;
         double hz = vk_display_hz();
+        if (hz <= 0 || hz >= want - 10) { asked_since = now; return; }  // (on rate: a later fall starts fresh)
+        if (!asked_since) asked_since = now;
+        if (now - asked_since < 2000000000ull) return;
+        asked_since = now, last_esc = now, esc_n++;
         const char *off = getenv("LARECOMP_NO_PREFERRED_MODE");
-        if (hz > 0 && hz < want - 10 && !(off && off[0] == '1')) {
+        if (!(off && off[0] == '1')) {
             extern void plat_set_preferred_display_rate(float);
-            LOG("[vk] screen still %.0f Hz after asking %.0f: preferredDisplayModeId\n", hz, want);
+            LOG("[vk] screen still %.0f Hz after asking %.0f: preferredDisplayModeId (%d/3)\n", hz, want, esc_n);
             plat_set_preferred_display_rate(want);
         }
         return;

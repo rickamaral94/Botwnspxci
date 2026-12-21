@@ -164,6 +164,23 @@ float plat_max_refresh_hz(void) {
     return hz;
 }
 
+// The refresh rate the screen is really in now (BOTWRecompAndroidActivity.currentRefreshRate): SDL's current
+// mode stayed at 60 Hz on the Odin after preferredDisplayModeId switched the panel to 120 (amaral.32 log).
+// 0 unknown. Any thread.
+float plat_display_hz(void) {
+    JNIEnv *env = (JNIEnv *)SDL_GetAndroidJNIEnv();
+    jobject act = (jobject)SDL_GetAndroidActivity();
+    if (!env || !act) return 0;
+    float hz = 0;
+    jclass c = (*env)->GetObjectClass(env, act);
+    jmethodID m = (*env)->GetStaticMethodID(env, c, "currentRefreshRate", "()F");
+    if (m) hz = (*env)->CallStaticFloatMethod(env, c, m);
+    if ((*env)->ExceptionCheck(env)) { (*env)->ExceptionClear(env); hz = 0; }
+    (*env)->DeleteLocalRef(env, c);
+    (*env)->DeleteLocalRef(env, act);
+    return hz;
+}
+
 // BOTWRecompAndroidActivity.setPreferredDisplayRate: name the display mode when the frame-rate vote was ignored
 // (vulkan/device.c android_frame_rate; Odin 2 Portal stuck at 60 Hz). hz <= 0 clears it. Any thread.
 void plat_set_preferred_display_rate(float hz) {

@@ -1790,6 +1790,22 @@ public class BOTWRecompAndroidActivity extends SDLActivity {
         }
     }
 
+    // The refresh rate the screen is really in now (vulkan/device.c vk_display_hz): SDL's current display mode
+    // stayed at 60 Hz on the Odin 2 Portal after preferredDisplayModeId switched the panel to 120 Hz
+    // (amaral.32 log 2026-12-20: vsync 8.333 ms, SDL still 60, so 40 / 45 fell to 30 and the collection gate
+    // aborted). Display.getMode() follows the switch. 0: unknown.
+    public static float currentRefreshRate() {
+        BOTWRecompAndroidActivity a = self;
+        if (a == null) return 0;
+        try {
+            android.view.Display d = a.getDisplay();
+            return d == null ? 0 : d.getMode().getRefreshRate();
+        } catch (Throwable t) {
+            Log.w("BOTWRecompAndroid", "currentRefreshRate: " + t);
+            return 0;
+        }
+    }
+
     // Stronger than the ANativeWindow_setFrameRate vote (vulkan/device.c): on the Odin 2 Portal the vote for
     // 120 Hz was ignored from 2026-12-19 (screen stayed 60 Hz, Frame rate 40 / 45 fell to 30), so after the vote
     // fails the window names the display mode itself. Same physical resolution only; hz <= 0 clears it.
@@ -1822,13 +1838,16 @@ public class BOTWRecompAndroidActivity extends SDLActivity {
                     Log.i("BOTWRecompAndroid", "no same-resolution mode >= " + hz + " Hz; preferred mode unchanged");
                     return;
                 }
-                if (lp.preferredDisplayModeId == best.getModeId()) return;
+                boolean again = lp.preferredDisplayModeId == best.getModeId();
                 lp.preferredDisplayModeId = best.getModeId();
                 lp.preferredRefreshRate = best.getRefreshRate();
+                // Set even when the id is already there: a re-ask after the panel fell back (new surface, system
+                // override) must reach WindowManager again, not die on the equality check.
                 a.getWindow().setAttributes(lp);
                 Log.i("BOTWRecompAndroid", "preferredDisplayMode " + best.getModeId() + " "
                         + best.getPhysicalWidth() + "x" + best.getPhysicalHeight() + " @"
-                        + best.getRefreshRate() + " Hz (screen was " + cur.getRefreshRate() + " Hz)");
+                        + best.getRefreshRate() + " Hz (screen was " + cur.getRefreshRate() + " Hz"
+                        + (again ? ", reapplied" : "") + ")");
             } catch (Throwable t) {
                 Log.w("BOTWRecompAndroid", "setPreferredDisplayRate: " + t);
             }
