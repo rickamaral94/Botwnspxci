@@ -54,5 +54,6 @@ Estes são os logs do app que Amaral enviou nas rodadas de 13/12 a 22/12/2026, s
 | `2026-12-20_2209_amaral32_b35db973` | .32, 5.9.19.2 | coleta automática A/B de 420 s, "40 / 45" (abortada no portão de 120 Hz) | a tela foi a 120 Hz (vsync 8,333 ms), mas o app leu 60 e ficou em 30; 29,97 reais/s; 0 cópias de feedback | `2026-12-20-odin-amaral32.md` |
 | `2026-12-21_2221_amaral33_3870a0fd` | .33, 5.9.19.2 | coleta automática A/B completa, 420 s, "40 / 45" | **40 fps nativos**: 39,63 reais/s, p50 25,0 ms; GPU 23,23 ms; A/B por opção no log | `2026-12-21-odin-amaral33.md` |
 | `2026-12-22_0637_amaral34_dd0017df` | .34, 5.9.19.2 | coleta focada de 240 s: narrowbar, storedc e os dois, ida e volta | 39,78 reais/s, GPU 20,82 ms; com o ajuste pelos draws da cena, nenhuma das duas opções tem efeito | `2026-12-22-odin-amaral34.md` |
+| `2026-12-22_1803_amaral35_6c71f7d6` | .35, 5.9.19.2 | coleta de escala com a câmera fixa, 180 s: sombras 75/50, resolução 90/80/70%, ida e volta | sombras −0,15 ms; resolução 90% −1,5, 80% −2,5, 70% −2,2; p95 25,3 ms | `2026-12-22-odin-amaral35.md` |
 
 O `41720894` (19/12, 20:57) não entrou porque é o começo do mesmo arquivo do `098d8ccc` (conferido byte a byte). O `3095c295` também ficou de fora: é idêntico ao `b37ec47f`.
