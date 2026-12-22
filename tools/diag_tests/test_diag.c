@@ -493,6 +493,80 @@ static void test_collect_scale_stop(void) {
     if (system(cmd)) {}
 }
 
+// The draw-cost collection (fase8): base / descprobe / cbdedupe / bind1 / effects off / all three, then
+// the same six in reverse (12 windows of 15 s, camera still), the older flags forced off, the effects
+// toggles restored at the end, and the pooled summary against base.
+static void test_collect_draw(void) {
+    char dir[] = "/tmp/diag_collect_draw_XXXXXX";
+    if (!mkdtemp(dir)) { CHECK(0); return; }
+    char rp[256];
+    snprintf(rp, sizeof rp, "%s/perf-diag.txt", dir);
+    g_rpath = rp;
+    memset(g_ctr, 0, sizeof g_ctr);
+    g_settings.bloom = g_settings.depth_of_field = g_settings.ambient_occlusion = true;
+    g_settings.local_lights = g_settings.light_shafts = true;
+    diag_test_set_clock(fake_now);
+    fake_ns = 1300000000000ull;
+    diag_request_collect_draw();
+    CHECK(diag_collect_state(NULL, 0) == 1);
+    static const char *others[] = {"fblarge", "narrowbar", "gprobe", "postint", "tilesplit", "storedc", "sgsrcas"};
+    int cond_frames[6] = {0}, runs[16], nruns = 0, last_cond = -1;
+    for (int f = 0; f < 30 * 190; f++) {  // 5 s waiting + 180 s of windows, at 30 real frames a second
+        fake_ns += 33333333;
+        g_ctr[0] += 3100, g_ctr[1] += 163;  // draws, passes (the amaral.35 fixed camera)
+        g_gpu_total_ns += 22000000;
+        diag_real_frame();
+        diag_present(100000, 200000);
+        if (g_collect_active) {
+            CHECK(g_collect_draw_active);
+            int mask = diag_collect_ab("descprobe") | (diag_collect_ab("cbdedupe") << 1) |
+                       (diag_collect_ab("bind1") << 2);
+            int cond = !g_settings.bloom ? 4 : mask == 7 ? 5 : mask == 4 ? 3 : mask == 2 ? 2 : mask == 1 ? 1 : 0;
+            CHECK(mask == 0 || mask == 1 || mask == 2 || mask == 4 || mask == 7);
+            if (cond == 4) CHECK(!g_settings.depth_of_field && !g_settings.ambient_occlusion &&
+                                 !g_settings.local_lights && !g_settings.light_shafts);
+            cond_frames[cond]++;
+            if (cond != last_cond && nruns < 16) runs[nruns++] = cond;
+            last_cond = cond;
+            for (int i = 0; i < 7; i++) CHECK(diag_collect_ab(others[i]) == 0);
+            CHECK(diag_collect_ab("nobarrier") == -1);
+        }
+    }
+    // forward then reverse; the two adjacent "all three" windows are one run
+    static const int want_runs[] = {0, 1, 2, 3, 4, 5, 4, 3, 2, 1, 0};
+    CHECK(nruns == 11 && !memcmp(runs, want_runs, sizeof want_runs));
+    for (int c = 0; c < 6; c++) CHECK(cond_frames[c] > 850 && cond_frames[c] < 950);
+    CHECK(!g_collect_active && !g_collect_draw_active);
+    CHECK(g_settings.bloom && g_settings.depth_of_field && g_settings.ambient_occlusion &&
+          g_settings.local_lights && g_settings.light_shafts);  // restored, never saved
+    struct timespec ts = {1, 0};
+    nanosleep(&ts, NULL);  // (the report's thread)
+    char msg[512];
+    CHECK(diag_collect_state(msg, sizeof msg) == 3);
+    CHECK(strstr(msg, "_coleta-draws.txt") != NULL);
+    FILE *f = fopen(msg, "r");
+    CHECK(f != NULL);
+    int windows = 0, conditions = 0;
+    bool all = false, fx = false, per_frame = false;
+    if (f) {
+        char line[2048];
+        while (fgets(line, sizeof line, f)) {
+            if (strstr(line, "[collect]") && strstr(line, "real/s") && !strstr(line, "condition")) windows++;
+            if (strstr(line, "[collect] condition")) conditions++;
+            if (strstr(line, "condition all three")) all = true;
+            if (strstr(line, "condition effects off")) fx = true;
+            if (strstr(line, "per frame: draws 3100 passes 163")) per_frame = true;
+        }
+        fclose(f);
+    }
+    CHECK(windows == 12 && conditions == 6 && all && fx && per_frame);
+    g_rpath = NULL;
+    diag_test_set_clock(NULL);
+    char cmd[512];
+    snprintf(cmd, sizeof cmd, "rm -rf %s", dir);
+    if (system(cmd)) {}
+}
+
 int main(void) {
     test_percentiles();
     test_accounting();
@@ -504,6 +578,7 @@ int main(void) {
     test_collect_focus();
     test_collect_scale();
     test_collect_scale_stop();
+    test_collect_draw();
     if (fails) { fprintf(stderr, "%d failed\n", fails); return 1; }
     fprintf(stderr, "all passed\n");
     return 0;

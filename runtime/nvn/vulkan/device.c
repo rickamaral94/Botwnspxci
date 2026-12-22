@@ -2995,7 +2995,7 @@ void vk_diag_context(char *buf, size_t n) {
     int m = g_settings.res_mode;
     if (m >= 0 && m <= 8) snprintf(rs, sizeof rs, "%s", res[m]);
     else if (m == RES_DYNAMIC) snprintf(rs, sizeof rs, "Dynamic (now %.2f)", output_scale_dynamic_factor());
-    else snprintf(rs, sizeof rs, "%s", m == RES_Q75 ? ".75x" : m == RES_Q50 ? ".50x" : m == RES_Q25 ? ".25x" : "?");
+    else snprintf(rs, sizeof rs, "%s", m == RES_Q80 ? ".80x" : m == RES_Q75 ? ".75x" : m == RES_Q50 ? ".50x" : m == RES_Q25 ? ".25x" : "?");
     int fm = g_settings.fps_mode;  // (all six: 40 / 45, 20 and 120 read "auto" before 2026-12-20)
     snprintf(buf, n, "driver %s | LRZ %s | internal resolution %s | frame generation %s | frame rate %s | sync lag %s",
              g_vk_driver_desc, g_lrz_at_start ? "on" : "off", rs, fg ? (mult == 4 ? "4x" : mult == 3 ? "3x" : "2x") : "off",

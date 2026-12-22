@@ -124,12 +124,19 @@ static uint64_t cum_passes, cum_flushes, cum_dispatches, cum_pipe_binds, cum_set
 // (fase4-odin-60) the [fase1-diag] counters as never-reset totals, for diag.c's per-window snapshots: the
 // interval counters renderer_stats prints and resets, folded into cum_f1 there, plus the current interval.
 // Order is diag.c f1_name's, then fb_large copies/draws. gcopy_* live further down (declared here).
-static uint64_t cum_f1[26];
+static uint64_t cum_f1[40];
+// (fase8-odin-60) never-reset counters for the draw-cost collection: descriptor-set cache outcome, the
+// descprobe/cbdedupe flags' hits, pass sizes, and the render thread's CPU time by category (prof_* folded
+// in renderer_stats before its reset; vk_fase1_counters adds the current interval)
+static uint64_t f8_set_hits, f8_set_miss, f8_desc_probe_hits, f8_cb_dedupe_hits, f8_cb_dedupe_bytes;
+static uint64_t f8_pass_empty, f8_pass_1draw, f8_pass_le4draw;
+static uint32_t f8_pass_draws;  // draws recorded in the open pass (vk_end_pass_at classifies it)
+static uint64_t f8_cpu_us[6];   // draw, sets, vtx, tex, pre, submit (microseconds, prof_* folded)
 static uint64_t stat_narrow_barriers, stat_tile_defer, stat_tile_mrt_splits, stat_store_dc, stat_store_dc_cand;
 static uint64_t gcopy_collisions, gcopy_collision_bytes, gcopy_active_full, gcopy_probe_hits;
 int vk_fase1_counters(uint64_t *c, int n) {
     extern uint64_t vk_rt_mutable_nolist(void), vk_rt_view_fallbacks(void);
-    uint64_t v[26] = {0};
+    uint64_t v[40] = {0};
     for (int i = 0; i < BIND_R_N; i++) v[i] = cum_f1[i] + stat_bind_reason[i];
     v[7] = cum_f1[7] + stat_bind_partial;
     v[8] = cum_f1[8] + stat_narrow_barriers;
@@ -148,9 +155,23 @@ int vk_fase1_counters(uint64_t *c, int n) {
     v[21] = cum_f1[21] + stat_tile_mrt_splits;
     v[22] = cum_f1[22] + stat_store_dc;
     v[23] = cum_f1[23] + stat_store_dc_cand;
-    v[24] = cum_f1[24] + stat_fb_large_copies;
-    v[25] = cum_f1[25] + stat_fb_large_draws;
-    int m = n < 26 ? n : 26;
+    v[24] = f8_set_hits;
+    v[25] = f8_set_miss;
+    v[26] = f8_desc_probe_hits;
+    v[27] = f8_cb_dedupe_hits;
+    v[28] = f8_cb_dedupe_bytes / 1024;
+    v[29] = f8_pass_empty;
+    v[30] = f8_pass_1draw;
+    v[31] = f8_pass_le4draw;
+    v[32] = f8_cpu_us[0] + prof_draw / 1000;
+    v[33] = f8_cpu_us[1] + prof_sets / 1000;
+    v[34] = f8_cpu_us[2] + prof_vtx / 1000;
+    v[35] = f8_cpu_us[3] + prof_tex / 1000;
+    v[36] = f8_cpu_us[4] + prof_pre / 1000;
+    v[37] = f8_cpu_us[5] + prof_submit / 1000;
+    v[38] = cum_f1[38] + stat_fb_large_copies;
+    v[39] = cum_f1[39] + stat_fb_large_draws;
+    int m = n < 40 ? n : 40;
     for (int i = 0; i < m; i++) c[i] = v[i];
     return m;
 }
@@ -2805,6 +2826,14 @@ bool renderer_origin_lower_left(void) { return nvn_window_origin() == 0; }
 // (LARECOMP_VK_PROF) called once per presented frame: frames over 50 ms are logged with where their time went.
 // present_ns: time in backend_present's acquire/blit/present.
 void vk_prof_frame(uint64_t frame, uint64_t present_ns) {
+    // (fase8) the draw-cost collection clocks the render thread by category while it records; outside it,
+    // LARECOMP_VK_PROF alone decides, as before. Toggling at present keeps a frame's categories whole.
+    {
+        static int prof_env = -1;
+        if (prof_env < 0) prof_env = getenv("LARECOMP_VK_PROF") != NULL;
+        extern volatile int g_collect_draw_active;
+        prof = prof_env || g_collect_draw_active;
+    }
     if (!prof) return;
     static uint64_t last_t, l_exec, l_wait, l_draws, l_subs;
     uint64_t now = SDL_GetTicksNS();
@@ -2879,9 +2908,9 @@ const char *renderer_stats(void) {
         (unsigned long long)stat_store_dc, (unsigned long long)stat_store_dc_cand,
         (unsigned long long)stat_fb_large_copies, (unsigned long long)stat_fb_large_draws);
     {   // (fase4: fold the interval into the never-reset totals before clearing, vk_fase1_counters)
-        uint64_t cur[26];
-        vk_fase1_counters(cur, 26);
-        for (int i = 0; i < 26; i++) if (i != 18 && i != 19) cum_f1[i] = cur[i];
+        uint64_t cur[40];
+        vk_fase1_counters(cur, 40);
+        for (int i = 0; i < 40; i++) if (i != 18 && i != 19) cum_f1[i] = cur[i];
     }
     memset(stat_bind_reason, 0, sizeof stat_bind_reason);
     stat_bind_partial = 0;
@@ -2992,8 +3021,16 @@ const char *renderer_stats(void) {
         pthread_mutex_unlock(&wait_tab_lock);
         prof_views_created = 0;
         prof_tex_checks = prof_tex_samples = prof_tex_full = prof_tex_full_bytes = prof_tex_dyn = 0;
+        // (fase8) fold the category times into the never-reset totals before clearing them
+        f8_cpu_us[0] += prof_draw / 1000, f8_cpu_us[1] += prof_sets / 1000, f8_cpu_us[2] += prof_vtx / 1000;
+        f8_cpu_us[3] += prof_tex / 1000, f8_cpu_us[4] += prof_pre / 1000, f8_cpu_us[5] += prof_submit / 1000;
         prof_exec = prof_draw = prof_sets = prof_vtx = prof_submit = prof_pre = prof_key = prof_dyn = prof_tex = prof_up = prof_gpu = 0;
     }
+    // (fase8: if prof turned off with the collection before this ran, its leftover category times still fold
+    // exactly once - the prof block above already folded and zeroed them when it ran)
+    f8_cpu_us[0] += prof_draw / 1000, f8_cpu_us[1] += prof_sets / 1000, f8_cpu_us[2] += prof_vtx / 1000;
+    f8_cpu_us[3] += prof_tex / 1000, f8_cpu_us[4] += prof_pre / 1000, f8_cpu_us[5] += prof_submit / 1000;
+    prof_draw = prof_sets = prof_vtx = prof_tex = prof_pre = prof_submit = 0;
     stat_draws = stat_skipped = stat_passes = stat_dispatches = stat_dchained = stat_flushes = stat_wait_ns = 0;
     {
         extern void vk_texture_trace_tick(void);
@@ -3641,6 +3678,11 @@ void vk_end_pass(void) { vk_end_pass_at(0); }
 static void vk_end_pass_at(int line) {
     if (!in_pass) return;
     if (prof && line < 4096) prof_end_line[line]++;
+    // (fase8) pass sizes: how much of the frame is tiny passes, each paying begin/end and tile store/load
+    if (!f8_pass_draws) f8_pass_empty++;
+    else if (f8_pass_draws == 1) f8_pass_1draw++;
+    else if (f8_pass_draws <= 4) f8_pass_le4draw++;
+    f8_pass_draws = 0;
     gp_current = NULL;
     vk_end_rendering(vk_cmd());
     in_pass = false;
@@ -7395,6 +7437,38 @@ static VkDescriptorBufferInfo cbuf_info(int stage, ShaderInfo *si, int k, uint32
     stat_cb_n[dk]++, stat_cb_bytes[dk] += size;
     if (dk && ct_on()) LOG("[ct] dyncbuf stage %d k %d addr %llx size %llx (bound %llx) fs %016llx\n", stage, k, (unsigned long long)r.addr,
                            (unsigned long long)size, (unsigned long long)r.size, (unsigned long long)g_cur_fs_hash);
+    // (fase8) cbdedupe: identical constant-buffer contents share one snapshot copy within the submission,
+    // keyed by the content itself - many draws bind the same constants from different guest addresses, and
+    // each copy also makes its descriptor set new. Keyed by content, a guest write cannot stale it: new
+    // contents hash elsewhere. Small buffers only (the hash+compare must cost less than the copy); off by
+    // default (AB cbdedupe, or LARECOMP_CB_DEDUPE=1) until the fixed-camera collection says it pays.
+    {
+        static int dedupe_env = -2;
+        if (dedupe_env == -2) { const char *e = getenv("LARECOMP_CB_DEDUPE"); dedupe_env = e ? atoi(e) != 0 : -1; }
+        int ab = AB("cbdedupe");
+        if ((ab >= 0 ? ab == 1 : dedupe_env == 1) && size >= 16 && size <= 2048) {
+            static struct { uint64_t seq, size, h; uint8_t data[2048]; VkSpan span; } tab[512];
+            const uint8_t *src = (const uint8_t *)(uintptr_t)r.addr;
+            uint64_t h = 1469598103934665603ull ^ size;
+            for (uint64_t i = 0; i < size; i++) h = (h ^ src[i]) * 1099511628211ull;
+            uint64_t seq = vk_pending_seq();
+            uint32_t home = (uint32_t)(h ^ (h >> 32)) & 511, slot = home;
+            for (uint32_t i = 0; i < 4; i++) {
+                uint32_t s2 = (home + i) & 511;
+                if (tab[s2].seq == seq && tab[s2].size == size && tab[s2].h == h && !memcmp(tab[s2].data, src, size)) {
+                    f8_cb_dedupe_hits++;
+                    f8_cb_dedupe_bytes += size;
+                    return ubo_span(tab[s2].span, size);
+                }
+                if (tab[s2].seq != seq) { slot = s2; break; }
+                slot = s2;  // (all four live with other contents: evict the last probed)
+            }
+            VkSpan sp = transient_copy_src(UP_CB, src, size, 256);
+            tab[slot].seq = seq, tab[slot].size = size, tab[slot].h = h, tab[slot].span = sp;
+            memcpy(tab[slot].data, src, size);
+            return ubo_span(sp, size);
+        }
+    }
     return ubo_span(guest_copy(r.addr, size, false), size);
 }
 
@@ -9722,8 +9796,31 @@ static VkDescriptorSet stage_set_fast(Prog *p, VkDescriptorSetLayout layout, uin
     uint32_t slot = (uint32_t)(h1 ^ (h1 >> 32)) & 4095;
     if (!cache_off && ds_set_cache[slot].seq == seq && ds_set_cache[slot].h1 == h1 && ds_set_cache[slot].h2 == h2) {
         prof_set_hits++;
+        f8_set_hits++;
         return ds_set_cache[slot].ds;
     }
+    // (fase8) descprobe: linear probing past a collision instead of evicting the live set, as gprobe does
+    // for guest copies - a miss writes a whole descriptor set through the driver. Off by default (AB
+    // descprobe, or LARECOMP_DESC_PROBE=1) until the fixed-camera collection says it pays. The probe only
+    // reads slots of this submission; a set found past home is this submission's, written above.
+    {
+        static int probe_env = -2;
+        if (probe_env == -2) { const char *e = getenv("LARECOMP_DESC_PROBE"); probe_env = e ? atoi(e) != 0 : -1; }
+        int ab = AB("descprobe");
+        if (!cache_off && (ab >= 0 ? ab == 1 : probe_env == 1)) {
+            for (uint32_t i = 1; i < 4; i++) {
+                uint32_t s2 = (slot + i) & 4095;
+                if (ds_set_cache[s2].seq == seq && ds_set_cache[s2].h1 == h1 && ds_set_cache[s2].h2 == h2) {
+                    prof_set_hits++;
+                    f8_set_hits++;
+                    f8_desc_probe_hits++;
+                    return ds_set_cache[s2].ds;
+                }
+                if (ds_set_cache[s2].seq != seq) { slot = s2; break; }  // (a free slot: write there, evicting nobody)
+            }
+        }
+    }
+    f8_set_miss++;
     return stage_set_miss(layout, p, plan, val, n, seq, h1, h2, slot);
 }
 #endif
@@ -12164,6 +12261,7 @@ static void draw_(CmdRec *r, bool indexed) {
     pass_written |= draw_w;
     stat_draws++;
     cum_draws++;
+    f8_pass_draws++;  // (fase8: the open pass's size, classified at its end)
 }
 
 static void debug_draw(Prog *pr, CmdRec *r, bool indexed) {

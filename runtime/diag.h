@@ -73,6 +73,12 @@ void diag_request_collect_focus(void);
 // output_scale's forced scene share; the originals are restored when it ends, is stopped or aborts, and
 // nothing is saved. The listed flags stay forced off; no default changes.
 void diag_request_collect_scale(void);
+// (fase8-odin-60) Draw-cost collection with a fixed camera: base, descprobe, cbdedupe, bind1, Video >
+// Effects off, all three flags together, then the same six in reverse order (12 windows of 15 s). The
+// effects toggles are restored when it ends, is stopped or aborts, and nothing is saved. The older listed
+// flags stay forced off; no default changes.
+void diag_request_collect_draw(void);
+extern volatile int g_collect_draw_active;  // (exec.c: per-category CPU timing while the draw collection records)
 void diag_collect_stop(void);  // (the menu: cancel while waiting, end early while recording - the report still comes)
 // 0 off, 1 waiting for gameplay, 2 recording, 3 done/aborted; msg: the current window's label, or the done line
 int diag_collect_state(char *msg, size_t n);

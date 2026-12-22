@@ -30,6 +30,7 @@ int main(void) {
     unsetenv("LARECOMP_DYN_BUDGET_MS");
     check(1, OUT_AUTO, true, 1950, 900, 2340, 1080);
     check(RES_MATCH, 1080, true, 2340, 1080, 2340, 1080);
+    check(RES_Q80, 1080, true, 1872, 864, 2340, 1080);  // (fase8) 80% of Match's scene, final image untouched
     check(2, 0, true, 3900, 1800, 3120, 1440);
     check(2, 1080, true, 3900, 1800, 2340, 1080);
     check(2, 0, false, 3200, 1800, 2560, 1440);
