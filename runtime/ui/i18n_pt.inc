@@ -760,6 +760,10 @@
 // Automatic A/B collection (fase4-odin-60, launcher.mm/menu.mm, runtime/diag.c)
 {"Automatic A/B collection (7 min)",
  "Coleta automática A/B (7 min)"},
+{"Focused A/B collection: narrowbar + storedc (4 min)",
+ "Coleta A/B focada: narrowbar + storedc (4 min)"},
+{"In the next game session, after 5 s of gameplay, runs eight 30 s windows by itself: both flags off, narrowbar, storedc, both together, then the same four in reverse order. The other flags stay off and no default changes. Just play the same stretch the whole time; a line in the corner shows the window. In 40/45 mode it refuses to start on a 60 Hz screen. At the end it writes one focused collection file, with each window's hitches and worst frames and each condition pooled against off, next to the log, for you to send. Nothing leaves the phone by itself.",
+ "Na próxima sessão de jogo, depois de 5 s jogando, roda sozinho oito janelas de 30 s: as duas flags desligadas, narrowbar, storedc, as duas juntas, e depois as mesmas quatro na ordem inversa. As outras flags ficam desligadas e nenhum padrão muda. É só jogar o mesmo trecho o tempo todo; uma linha no canto mostra a janela. No modo 40/45 ele se recusa a começar com a tela em 60 Hz. No fim grava um arquivo de coleta focada único, com os hitches e piores quadros de cada janela e cada condição agrupada contra o desligado, junto ao log, para você enviar. Nada sai do aparelho sozinho."},
 {"Start",
  "Iniciar"},
 {"Stop the collection",

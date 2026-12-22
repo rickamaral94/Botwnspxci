@@ -189,10 +189,11 @@ static void test_real_frames(void) {
     int rows = 0, fast = 0, slowr = 0;
     if (f) {
         char line[1024];
-        CHECK(fgets(line, sizeof line, f) && strstr(line, "frame_us") && strstr(line, "up_cb_kb"));
+        CHECK(fgets(line, sizeof line, f) && strstr(line, "window,t_ms") && strstr(line, "frame_us") && strstr(line, "up_cb_kb"));
         while (fgets(line, sizeof line, f)) {
-            unsigned fr, g, a, w, dt, rc, mc, gp, dr, ps;
-            if (sscanf(line, "%u,%u,%u,%u,%u,%u,%u,%u,%u,%u", &fr, &g, &a, &w, &dt, &rc, &mc, &gp, &dr, &ps) == 10) {
+            unsigned fr, win, tms, g, a, w, dt, rc, mc, gp, dr, ps;
+            if (sscanf(line, "%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u", &fr, &win, &tms, &g, &a, &w, &dt, &rc, &mc,
+                       &gp, &dr, &ps) == 12) {
                 rows++;
                 if (dr == 5000 && dt > 33000 && dt < 34000) fast++;
                 if (dr == 9000 && ps == 300 && dt > 66000 && dt < 67000) slowr++;
@@ -284,6 +285,71 @@ static void test_collect(void) {
     if (system(cmd)) {}
 }
 
+// The focused collection (fase6): off / narrowbar / storedc / both, then the exact reverse, 30 s windows;
+// the other listed flags forced off throughout, one injected hitch in the worst-frames line, each condition
+// pooled in the summary and the focused collection file beside the report
+static void test_collect_focus(void) {
+    char dir[] = "/tmp/diag_collect_focus_XXXXXX";
+    if (!mkdtemp(dir)) { CHECK(0); return; }
+    char rp[256];
+    snprintf(rp, sizeof rp, "%s/perf-diag.txt", dir);
+    g_rpath = rp;
+    memset(g_ctr, 0, sizeof g_ctr);
+    diag_test_set_clock(fake_now);
+    fake_ns = 900000000000ull;
+    diag_request_collect_focus();
+    CHECK(diag_collect_state(NULL, 0) == 1);
+    static const char *others[] = {"fblarge", "bind1", "gprobe", "postint", "tilesplit", "sgsrcas"};
+    int mask_frames[4] = {0}, runs[16], nruns = 0, last_mask = -1;
+    for (int f = 0; f < 30 * 250; f++) {  // 5 s waiting + 240 s of windows, at 30 real frames a second
+        fake_ns += 33333333;
+        if (f == 4000) fake_ns += 100000000;  // one injected hitch, for the worst-frames line
+        g_ctr[0] += 3400, g_ctr[1] += 190;    // draws, passes
+        diag_real_frame();
+        diag_present(100000, 200000);
+        if (g_collect_active) {
+            int mask = diag_collect_ab("narrowbar") | (diag_collect_ab("storedc") << 1);
+            CHECK(mask >= 0 && mask < 4);
+            if (mask >= 0 && mask < 4) mask_frames[mask]++;
+            if (mask != last_mask && nruns < 16) runs[nruns++] = mask;
+            last_mask = mask;
+            for (int i = 0; i < 6; i++) CHECK(diag_collect_ab(others[i]) == 0);
+            CHECK(diag_collect_ab("nobarrier") == -1);
+        }
+    }
+    // forward then reverse; the two adjacent "both" windows are one run of mask 3
+    static const int want_runs[] = {0, 1, 2, 3, 2, 1, 0};
+    CHECK(nruns == 7 && !memcmp(runs, want_runs, sizeof want_runs));
+    for (int mask = 0; mask < 4; mask++) CHECK(mask_frames[mask] > 1700 && mask_frames[mask] < 1900);
+    CHECK(!g_collect_active);
+    struct timespec ts = {1, 0};
+    nanosleep(&ts, NULL);  // (the report's thread)
+    char msg[512];
+    CHECK(diag_collect_state(msg, sizeof msg) == 3);
+    CHECK(strstr(msg, "_coleta-focada.txt") != NULL);
+    FILE *f = fopen(msg, "r");
+    CHECK(f != NULL);
+    int windows = 0, conditions = 0;
+    bool both = false, hitch = false, gate = false;
+    if (f) {
+        char line[2048];
+        while (fgets(line, sizeof line, f)) {
+            if (strstr(line, "[collect]") && strstr(line, "real/s") && !strstr(line, "condition")) windows++;
+            if (strstr(line, "[collect] condition")) conditions++;
+            if (strstr(line, "condition narrowbar+storedc")) both = true;
+            if (strstr(line, "hitches:") && strstr(line, "worst:") && strstr(line, "draws 3400")) hitch = true;
+            if (strstr(line, "gate:")) gate = true;
+        }
+        fclose(f);
+    }
+    CHECK(windows == 8 && conditions == 4 && both && hitch && gate);
+    g_rpath = NULL;
+    diag_test_set_clock(NULL);
+    char cmd[512];
+    snprintf(cmd, sizeof cmd, "rm -rf %s", dir);
+    if (system(cmd)) {}
+}
+
 int main(void) {
     test_percentiles();
     test_accounting();
@@ -292,6 +358,7 @@ int main(void) {
     test_ab();
     test_real_frames();
     test_collect();
+    test_collect_focus();
     if (fails) { fprintf(stderr, "%d failed\n", fails); return 1; }
     fprintf(stderr, "all passed\n");
     return 0;

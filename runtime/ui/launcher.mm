@@ -2376,6 +2376,18 @@ static void prelaunch_tab(float sc) {
                                "not in it: test that in a separate session.",
                                "Start"))
                     diag_request_collect();
+                // (fase6-odin-60) focused validation of narrowbar/storedc, separately and together
+                if (opt_button("Focused A/B collection: narrowbar + storedc (4 min)",
+                               "In the next game session, after 5 s of gameplay, runs eight 30 s windows by "
+                               "itself: both flags off, narrowbar, storedc, both together, then the same four "
+                               "in reverse order. The other flags stay off and no default changes. Just play "
+                               "the same stretch the whole time; a line in the corner shows the window. In "
+                               "40/45 mode it refuses to start on a 60 Hz screen. At the end it writes one "
+                               "focused collection file, with each window's hitches and worst frames and each "
+                               "condition pooled against off, next to the log, for you to send. Nothing leaves "
+                               "the phone by itself.",
+                               "Start"))
+                    diag_request_collect_focus();
             }
             {   // (fase4) the collection under way: its window, and the way to stop it
                 char cmsg[1200];

@@ -62,6 +62,10 @@ int diag_status(char *msg, size_t n);
 // the baseline again - tagging every real frame with its window and writing one collection file with a summary
 // per window beside the report. Nothing leaves the device. Shadows stay out (reallocation): manual only.
 void diag_request_collect(void);
+// (fase6-odin-60) Focused validation of the two promising flags from the amaral.33 collection: off,
+// narrowbar, storedc and both together, then the same four in reverse order (30 s windows, 240 s total).
+// The other listed flags stay forced off; no default changes.
+void diag_request_collect_focus(void);
 void diag_collect_stop(void);  // (the menu: cancel while waiting, end early while recording - the report still comes)
 // 0 off, 1 waiting for gameplay, 2 recording, 3 done/aborted; msg: the current window's label, or the done line
 int diag_collect_state(char *msg, size_t n);
