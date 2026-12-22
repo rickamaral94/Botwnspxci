@@ -1,6 +1,6 @@
 # Coletas brutas do Odin 2 Portal
 
-Estes são os logs do app que Amaral enviou nas rodadas de 13/12 a 20/12/2026, sem edição. Ficam aqui para que este e outros projetos (ports Android de jogos com Turnip no Adreno 740, por exemplo) possam reler as medições e comparar com as suas.
+Estes são os logs do app que Amaral enviou nas rodadas de 13/12 a 21/12/2026, sem edição. Ficam aqui para que este e outros projetos (ports Android de jogos com Turnip no Adreno 740, por exemplo) possam reler as medições e comparar com as suas.
 
 - **Aparelho:** AYN Odin 2 Portal (QCS8550, Adreno 740), Android 13 da AYN, tela de 120 Hz.
 - **Jogo:** BOTW 1.8.2 no modo Recompilado, com controle.
@@ -51,5 +51,6 @@ Estes são os logs do app que Amaral enviou nas rodadas de 13/12 a 20/12/2026, s
 | `2026-12-19_2304_amaral28_fd3ef1be-anterior` | .28, 5.9.19.2 | sessão anterior: reimportação do pacote e recompilação do código (642 s), "40 / 45" | a janela pede 120, a tela fica a 60 Hz | `2026-12-20-odin-amaral30.md` |
 | `2026-12-20_0309_amaral30_b007b74c` | .30, 5.9.19.2 | 60 s, geração desligada, "40 / 45" (aplicou 30: tela em 60 Hz) | 29,83 reais/s; GPU 25,76 ms; 23,3 cópias de feedback por quadro | `2026-12-20-odin-amaral30.md` |
 | `2026-12-20_2209_amaral32_b35db973` | .32, 5.9.19.2 | coleta automática A/B de 420 s, "40 / 45" (abortada no portão de 120 Hz) | a tela foi a 120 Hz (vsync 8,333 ms), mas o app leu 60 e ficou em 30; 29,97 reais/s; 0 cópias de feedback | `2026-12-20-odin-amaral32.md` |
+| `2026-12-21_2221_amaral33_3870a0fd` | .33, 5.9.19.2 | coleta automática A/B completa, 420 s, "40 / 45" | **40 fps nativos**: 39,63 reais/s, p50 25,0 ms; GPU 23,23 ms; A/B por opção no log | `2026-12-21-odin-amaral33.md` |
 
 O `41720894` (19/12, 20:57) não entrou porque é o começo do mesmo arquivo do `098d8ccc` (conferido byte a byte). O `3095c295` também ficou de fora: é idêntico ao `b37ec47f`.
