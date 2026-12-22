@@ -8,13 +8,21 @@
 #include <time.h>
 
 #include "diag.h"
+#include "settings.h"        // (fase7: the scale collection alternates g_settings.shadow_scale)
+#include "nvn/output_scale.h"  // (fase7: its forced scene share, stubbed below)
 
 static int fails;
 #define CHECK(c) do { if (!(c)) { fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #c); fails++; } } while (0)
 
 // ---- what the runtime supplies
 bool diag_thread_identity(uint64_t *id, uint32_t *handle, int *prio) { (void)id, (void)handle, (void)prio; return false; }
-uint64_t diag_gpu_busy_total_ns(void) { return 0; }
+static uint64_t g_gpu_total_ns;  // (test_collect_scale drives it: the rows' GPU time)
+uint64_t diag_gpu_busy_total_ns(void) { return g_gpu_total_ns; }
+// (fase7) what the runtime supplies for the scale collection: the settings and output_scale's forced share
+Settings g_settings;
+static double g_share_override;
+void output_scale_set_scene_share_override(double share) { g_share_override = share > 0 ? share : 0; }
+double output_scale_scene_share_override(void) { return g_share_override; }
 bool diag_in_gameplay(void) { return true; }
 bool diag_sampler_allowed(void) { return true; }
 const char *diag_function_name(uint64_t pc, uint64_t *offset) { (void)pc, (void)offset; return NULL; }
@@ -350,6 +358,141 @@ static void test_collect_focus(void) {
     if (system(cmd)) {}
 }
 
+
+// The scale collection (fase7): base / shadow 75 / shadow 50 / res 90 / 80 / 70, then the same six in
+// reverse (12 windows of 15 s), shadows through g_settings.shadow_scale and the resolution through the
+// forced scene share, every listed flag forced off, the originals restored at the end, and the pooled
+// summary's draws-adjusted GPU recovering the injected condition effects. The injected GPU is
+// 9.06 ms + 3.55 ms per 1000 draws (the amaral.34 fit) plus a per-condition effect, with the draws
+// breathing frame to frame as a still camera's scene does.
+static void test_collect_scale(void) {
+    char dir[] = "/tmp/diag_collect_scale_XXXXXX";
+    if (!mkdtemp(dir)) { CHECK(0); return; }
+    char rp[256];
+    snprintf(rp, sizeof rp, "%s/perf-diag.txt", dir);
+    g_rpath = rp;
+    memset(g_ctr, 0, sizeof g_ctr);
+    g_gpu_total_ns = 0;
+    memset(&g_settings, 0, sizeof g_settings);
+    g_settings.shadow_scale = 25;   // (not the base: the restore has something to prove)
+    g_settings.shadows = false;     // (forced on while collecting, restored after)
+    g_settings.res_mode = RES_DYNAMIC;  // (never touched: the forced share sits over it)
+    g_share_override = 0;
+    diag_test_set_clock(fake_now);
+    fake_ns = 1300000000000ull;
+    diag_request_collect_scale();
+    CHECK(diag_collect_state(NULL, 0) == 1);
+    static const char *flags[] = {"fblarge", "narrowbar", "bind1", "gprobe",
+                                  "postint", "tilesplit", "storedc", "sgsrcas"};
+    // the condition the applied values name, or -1 (the player's own, before/after)
+    int runs[16], nruns = 0, last_cond = -2, cond_frames[6] = {0};
+    for (int f = 0; f < 30 * 195; f++) {  // 5 s waiting + 180 s of windows, at 30 real frames a second
+        fake_ns += 33333333;
+        int draws = 3400 + (int)((f * 37) % 11) * 60;  // 3400..4000, breathing
+        g_ctr[0] += (uint64_t)draws, g_ctr[1] += 190;
+        double effect_ms = g_settings.shadow_scale == 75 ? -1.0 : g_settings.shadow_scale == 50 ? -2.0
+                           : g_share_override == 0.9 ? -1.5 : g_share_override == 0.8 ? -3.0
+                           : g_share_override == 0.7 ? -4.5 : 0;
+        g_gpu_total_ns += (uint64_t)((9.06 + 3.55 * draws / 1000.0 + effect_ms) * 1e6);
+        diag_real_frame();
+        diag_present(100000, 200000);
+        if (g_collect_active) {
+            CHECK(g_settings.shadows);  // (forced on: a base window with them off would measure nothing)
+            for (int i = 0; i < 8; i++) CHECK(diag_collect_ab(flags[i]) == 0);
+            CHECK(diag_collect_ab("nobarrier") == -1);
+            int cond = g_settings.shadow_scale == 75 ? 1 : g_settings.shadow_scale == 50 ? 2
+                       : g_share_override == 0.9 ? 3 : g_share_override == 0.8 ? 4
+                       : g_share_override == 0.7 ? 5 : 0;
+            cond_frames[cond]++;
+            if (cond != last_cond && nruns < 16) runs[nruns++] = cond;
+            last_cond = cond;
+        }
+    }
+    // forward then reverse; the two adjacent res-70 windows are one run of condition 5
+    static const int want_runs[] = {0, 1, 2, 3, 4, 5, 4, 3, 2, 1, 0};
+    CHECK(nruns == 11 && !memcmp(runs, want_runs, sizeof want_runs));
+    for (int c = 0; c < 6; c++) CHECK(cond_frames[c] > 850 && cond_frames[c] < 950);
+    CHECK(!g_collect_active);
+    // the originals back, exactly: shadow scale, shadows off again, no forced share, res_mode untouched
+    CHECK(g_settings.shadow_scale == 25 && !g_settings.shadows && g_share_override == 0 &&
+          g_settings.res_mode == RES_DYNAMIC);
+    struct timespec ts = {1, 0};
+    nanosleep(&ts, NULL);  // (the report's thread)
+    char msg[512];
+    CHECK(diag_collect_state(msg, sizeof msg) == 3);
+    CHECK(strstr(msg, "_coleta-escala.txt") != NULL);
+    FILE *fp = fopen(msg, "r");
+    CHECK(fp != NULL);
+    int windows = 0, conditions = 0;
+    double slope = 0, adj_shadow50 = 0, adj_res70 = 0;
+    bool saved = false, gate = false;
+    if (fp) {
+        char line[2048];
+        while (fgets(line, sizeof line, fp)) {
+            if (strstr(line, "[collect]") && strstr(line, "real/s") && !strstr(line, "condition")) windows++;
+            if (strstr(line, "[collect] condition")) conditions++;
+            const char *q;
+            if ((q = strstr(line, "within-condition slope")) != NULL) sscanf(q, "within-condition slope %lf", &slope);
+            if (strstr(line, "condition shadow 50") && (q = strstr(line, "adjusted")) != NULL)
+                sscanf(q, "adjusted %*f (%lf)", &adj_shadow50);
+            if (strstr(line, "condition res 70%") && (q = strstr(line, "adjusted")) != NULL)
+                sscanf(q, "adjusted %*f (%lf)", &adj_res70);
+            if (strstr(line, "saved: shadow_scale=25 shadows=0")) saved = true;
+            if (strstr(line, "gate:")) gate = true;
+        }
+        fclose(fp);
+    }
+    CHECK(windows == 12 && conditions == 6 && saved && gate);
+    // the adjustment recovers the injected slope and effects, draws breathing notwithstanding
+    CHECK(slope > 3.2 && slope < 3.9);
+    CHECK(adj_shadow50 < -1.65 && adj_shadow50 > -2.35);
+    CHECK(adj_res70 < -4.15 && adj_res70 > -4.85);
+    g_rpath = NULL;
+    diag_test_set_clock(NULL);
+    char cmd[512];
+    snprintf(cmd, sizeof cmd, "rm -rf %s", dir);
+    if (system(cmd)) {}
+}
+
+// Stopping the scale collection early restores the originals too (here: inside the shadow-75 window)
+static void test_collect_scale_stop(void) {
+    char dir[] = "/tmp/diag_collect_scale_stop_XXXXXX";
+    if (!mkdtemp(dir)) { CHECK(0); return; }
+    char rp[256];
+    snprintf(rp, sizeof rp, "%s/perf-diag.txt", dir);
+    g_rpath = rp;
+    memset(&g_settings, 0, sizeof g_settings);
+    g_settings.shadow_scale = 100, g_settings.shadows = true, g_settings.res_mode = RES_MATCH;
+    g_share_override = 0;
+    diag_test_set_clock(fake_now);
+    fake_ns = 1700000000000ull;
+    diag_request_collect_scale();
+    bool stopped = false;
+    for (int f = 0; f < 30 * 40; f++) {
+        fake_ns += 33333333;
+        g_ctr[0] += 3400, g_ctr[1] += 190;
+        diag_real_frame();
+        diag_present(100000, 200000);
+        if (!stopped && g_collect_active && g_settings.shadow_scale == 75) {
+            diag_collect_stop();  // (the menu's stop, mid-window)
+            stopped = true;
+        }
+    }
+    CHECK(stopped && !g_collect_active);
+    CHECK(g_settings.shadow_scale == 100 && g_settings.shadows && g_share_override == 0 &&
+          g_settings.res_mode == RES_MATCH);
+    struct timespec ts = {1, 0};
+    nanosleep(&ts, NULL);
+    char msg[512];
+    CHECK(diag_collect_state(msg, sizeof msg) == 3);
+    CHECK(strstr(msg, "_coleta-escala.txt") != NULL);
+    g_rpath = NULL;
+    diag_test_set_clock(NULL);
+    char cmd[512];
+    snprintf(cmd, sizeof cmd, "rm -rf %s", dir);
+    if (system(cmd)) {}
+}
+
 int main(void) {
     test_percentiles();
     test_accounting();
@@ -359,6 +502,8 @@ int main(void) {
     test_real_frames();
     test_collect();
     test_collect_focus();
+    test_collect_scale();
+    test_collect_scale_stop();
     if (fails) { fprintf(stderr, "%d failed\n", fails); return 1; }
     fprintf(stderr, "all passed\n");
     return 0;

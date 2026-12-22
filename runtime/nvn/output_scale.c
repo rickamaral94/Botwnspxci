@@ -12,6 +12,10 @@
 //                  can (each change reallocates the render targets: a short hitch, so it changes rarely, with hysteresis)
 // Test overrides: LARECOMP_SCALE=<f> (the scene's height = 900 x f), LARECOMP_WIDE_TEST=<f> (a window of that shape -
 // its aspect over 16:9 - in the middle of the real one, as if the screen were that).
+// (fase7-odin-60) The scale collection's forced scene share (output_scale_set_scene_share_override) sits over
+// Internal resolution, Dynamic and LARECOMP_SCALE while set, and Dynamic can aim at an opt-in GPU budget
+// (LARECOMP_DYN_BUDGET_MS, output_scale_dyn_budget_ms) instead of the frame-rate mode's: neither changes any
+// default.
 #include <math.h>
 #include <stdlib.h>
 
@@ -38,6 +42,23 @@ static double g_dyn_last_raise = -100;
 extern uint64_t diag_gpu_busy_total_ns(void);
 static uint64_t g_dyn_gpu_t0;
 #endif
+
+double output_scale_dyn_budget_ms(void) {
+    const char *e = getenv("LARECOMP_DYN_BUDGET_MS");
+    if (!e || !*e) return 0;
+    char *end = NULL;
+    double v = strtod(e, &end);
+    if (end == e || (end && *end) || !isfinite(v) || v < 5.0 || v > 50.0) return 0;  // (invalid: no budget)
+    return v;
+}
+
+// (fase7) the collection's forced share of the Match-display scene size; 0: none. Written and read on the
+// render thread (diag_present applies it, output_scale runs per presented frame).
+static double g_scene_share_override;
+void output_scale_set_scene_share_override(double share) {
+    g_scene_share_override = isfinite(share) && share > 0 ? fmin(fmax(share, 0.25), 1.0) : 0;
+}
+double output_scale_scene_share_override(void) { return g_scene_share_override; }
 
 static void dyn_window_start(void) {
     g_dyn_dt_sum = g_dyn_gpu_sum = 0;
@@ -79,19 +100,27 @@ static void dyn_update(double now, double gpu_ms) {
     // out of the frame's budget too - the real frame has to leave it room, or it misses its slot and the screen shows
     // an image twice (vulkan/framegen.c)
     double want_gpu = want;
+    // (fase7) opt-in budget: Dynamic aims at this GPU time instead of the frame-rate mode's (15.5 ms aims at
+    // 60 from 40/45). The frame time stops being the criterion - in 40/45 it sits at ~25 ms by pacing, which
+    // would lower the scale however little GPU the frame took - so with a budget the GPU time alone decides,
+    // with its own hysteresis below. Unset, everything here is exactly as before.
+    double budget = output_scale_dyn_budget_ms();
+    if (budget > 0) want_gpu = budget;
 #ifdef __ANDROID__
     {
         extern double fg_gpu_ms_per_real(void);
         double fg = fg_gpu_ms_per_real();
-        if (fg > 0) want_gpu = fmax(want * 0.5, want - fg);
+        if (fg > 0) want_gpu = fmax(want_gpu * 0.5, want_gpu - fg);
     }
 #endif
     // With the GPU's time: slow frames lower the scale only while the GPU is busy most of them - else the CPU holds
     // them, and a smaller image doesn't help (on the POCO 36 ms frames with 25 ms of GPU kept lowering it)
-    bool slow = avg_gpu >= 0 ? avg_gpu > want_gpu * 0.87 || (avg_dt > want * 1.08 && avg_gpu > want_gpu * 0.7)
-                             : avg_dt > want * 1.04;
+    bool slow = budget > 0 ? (avg_gpu >= 0 ? avg_gpu > want_gpu : avg_dt > want_gpu * 1.04)
+                : avg_gpu >= 0 ? avg_gpu > want_gpu * 0.87 || (avg_dt > want * 1.08 && avg_gpu > want_gpu * 0.7)
+                               : avg_dt > want * 1.04;
     if (slow) {
-        g_dyn = fmax(0.5, g_dyn - (avg_dt > want * 1.3 ? 0.1 : 0.05));
+        bool far = budget > 0 ? avg_gpu > want_gpu * 1.3 : avg_dt > want * 1.3;
+        g_dyn = fmax(0.5, g_dyn - (far ? 0.1 : 0.05));
         g_dyn_good = 0;
         if (now - g_dyn_last_raise < 3.0) g_dyn_probe_wait = fmin(g_dyn_probe_wait * 2, 60.0);  // raised too eagerly
     } else if (g_dyn < 1.0) {
@@ -99,7 +128,9 @@ static void dyn_update(double now, double gpu_ms) {
         // with GPU timing: raise when there is clear headroom; without (Vulkan): probe upwards now and then
         // (with it too, a raise that had to be taken back soon waits longer before the next: g_dyn_probe_wait - the
         // POCO swung 0.55 <-> 0.70 every couple of seconds, each change reallocating the targets)
-        bool room = avg_gpu >= 0 ? avg_gpu < want_gpu * 0.63 && g_dyn_good >= 4 && now >= g_dyn_probe_at
+        // (with a budget the raise band is 85% of it, not 63%: 63% of 15.5 is 9.8 ms, a headroom the scene
+        // never shows, so the factor would only ever fall; the good-window and probe gates still apply)
+        bool room = avg_gpu >= 0 ? avg_gpu < want_gpu * (budget > 0 ? 0.85 : 0.63) && g_dyn_good >= 4 && now >= g_dyn_probe_at
                                  : now >= g_dyn_probe_at && g_dyn_good >= 2 * (int)g_dyn_probe_wait;
         if (room) { g_dyn = fmin(1.0, g_dyn + 0.05); g_dyn_good = 0; g_dyn_last_raise = now; g_dyn_probe_at = now + g_dyn_probe_wait; }
     }
@@ -165,7 +196,12 @@ void output_scale(double dw, double dh, bool reshape_allowed, double now, double
     // the Switch's
     double hs;
     int mode = g_settings.res_mode;
-    if (forced > 0) hs = forced;
+    if (g_scene_share_override > 0) {
+        // (fase7) a share of the Match-display scene size itself, so 90% is 90% of the base window on any
+        // screen - the Q shares below are of the display and can cap at Match on a taller one. Dynamic is
+        // not updated while this holds: its factor resumes untouched when the override clears.
+        hs = h * 1080.0 / SCENE_LINES * g_scene_share_override;
+    } else if (forced > 0) hs = forced;
     else if (mode >= 1 && mode <= 8) hs = mode;
     else {
         hs = h * 1080.0 / SCENE_LINES;  // Match display

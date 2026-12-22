@@ -44,6 +44,7 @@ Histórico compartilhado por Amaral, Claude e Codex. Cada registro guarda o cen�
 | [Fase 4 Odin 60, 20/12](fase4-odin-60.md) | branch fase4-odin-60 sobre a fase 3, host | Coleta automática de A/B no aparelho: baseline + A/B/A por flag + baseline (26 janelas, 420 s), portão 120 Hz, resumo por janela e arquivo único no padrão de coletas-odin/. Teste host verde; sem release. |
 | [Fase 5 Odin 60, 21/12](fase5-odin-60.md) | branch fase5-odin-60 sobre a fase 4, publicada amaral.33 | Leitura da taxa real do painel (Display.getMode) em vez do modo SDL preso em 60 Hz; coleta completa no Odin: 120 Hz, 26/26 janelas, 39,63 quadros reais/s, GPU 23,23 ms; narrowbar e storedc promissores, cena variou entre janelas. |
 | [Fase 6 Odin 60, 21/12](fase6-odin-60.md) | branch fase6-odin-60 sobre a fase 5, host | Coleta focada narrowbar/storedc separados e combinados (8 janelas de 30 s, ida e volta), hitches e piores quadros por janela, condições agrupadas contra o desligado; nenhum padrão alterado. Teste host verde; snapshot amaral.34. |
+| [Fase 7 Odin 60, 22/12](fase7-odin-60.md) | branch fase7-odin-60 sobre a fase 6, host | Coleta de escala com câmera fixa: base/sombras 75/50/resolução 90/80/70% ida e volta (12 janelas de 15 s), GPU agrupada bruta e ajustada por draws, originais restaurados; Dynamic com orçamento opt-in `LARECOMP_DYN_BUDGET_MS` mirando 60; nenhum padrão alterado. Teste host verde; snapshot amaral.35. |
 
 Os logs brutos do Odin 2 Portal (13/12 a 19/12) estão em [coletas-odin](coletas-odin/README.md), com um índice em CSV.
 

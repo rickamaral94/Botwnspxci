@@ -2388,6 +2388,19 @@ static void prelaunch_tab(float sc) {
                                "the phone by itself.",
                                "Start"))
                     diag_request_collect_focus();
+                // (fase7-odin-60) shadows + internal resolution with a fixed camera, forward then reverse
+                if (opt_button("Scale collection: shadows + resolution (3 min)",
+                               "In the next game session, after 5 s of gameplay, runs twelve 15 s windows by itself: base (shadow "
+                               "resolution 100, internal resolution 100% of Match display), shadow 75, shadow 50, internal resolution "
+                               "90%, 80% and 70%, then the same six in reverse order. Keep the camera completely still the whole time - "
+                               "do not move the character or the camera, and do not open menus - with frame generation off and the 40/45 "
+                               "fps mode; in 40/45 it refuses to start on a 60 Hz screen. Each change reallocates targets, so a short "
+                               "hitch at a window's start is expected and left out. Your shadow and resolution settings are put back at "
+                               "the end (or when you stop it) and nothing is saved. At the end it writes one scale collection file, with "
+                               "each condition pooled against the base and the GPU also adjusted for draws per frame, next to the log, "
+                               "for you to send. Nothing leaves the phone by itself.",
+                               "Start"))
+                    diag_request_collect_scale();
             }
             {   // (fase4) the collection under way: its window, and the way to stop it
                 char cmsg[1200];
