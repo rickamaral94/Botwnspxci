@@ -40,8 +40,9 @@ Histórico compartilhado por Amaral, Claude e Codex. Cada registro guarda o cen�
 | [Odin com a .30, 20/12](2026-12-20-odin-amaral30.md) | Odin (.30, ramo `fase2-odin-60`) | 29,83 quadros reais/s; GPU 25,76 ms por quadro real (era 21,7–23,4 na .27). Suspeita: as cópias de feedback do upstream (`LARECOMP_FEEDBACK_SNAP_LARGE`, ligadas no Turnip), 23 por quadro e ~3,4 ms. O "40 / 45" pede 120 Hz, mas a tela do Odin fica a 60 Hz desde 19/12 (até 14/12 começava a 120). |
 | [Odin com a .32, 20/12](2026-12-20-odin-amaral32.md) | Odin (.32, ramo `fase4-odin-60`) | A coleta automática abortou no portão de 120 Hz. A tela foi a 120 Hz com o `preferredDisplayModeId` (o driver mede vsync de 8,333 ms), mas o app lê a taxa do SDL, que ficou em 60: o "40 / 45" segue em 30 e o portão aborta. As cópias de feedback saíram (0). |
 | [Odin com a .33, 21/12](2026-12-21-odin-amaral33.md) | Odin (.33, ramo `fase5-odin-60`) | **40 fps nativos** com a taxa lida do painel: 39,63 quadros reais/s em 420 s, p50 25,0 ms, GPU 23,23 ms (93% do orçamento, clock no teto), SoC até 75 °C. A/B: `fblarge` +3,9 ms, `sgsrcas` +3,0, `gprobe` +1,9 (pioram); `narrowbar` −1,4 e `storedc` −0,8 a repetir; o resto é ruído. |
+| [Odin com a .34, 22/12](2026-12-22-odin-amaral34.md) | Odin (.34, ramo `fase6-odin-60`) | 39,78 quadros reais/s, GPU 20,82 ms. O resumo do app dava −4,95 ms para `narrowbar` + `storedc`, mas os draws da cena caíram de 4436 para 2067 nas janelas do meio. Ajustado pelos draws (≈ 3,5 ms por 1000), o efeito é −0,2 e +0,3 ms (nulo). Revisa a .33: só `fblarge` tem efeito claro. |
 
-Os logs brutos do Odin 2 Portal (13/12 a 21/12) estão em [coletas-odin](coletas-odin/README.md), com um índice em CSV.
+Os logs brutos do Odin 2 Portal (13/12 a 22/12) estão em [coletas-odin](coletas-odin/README.md), com um índice em CSV.
 
 ## Revisões externas e Turnip
 
