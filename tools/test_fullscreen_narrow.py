@@ -30,7 +30,7 @@ PRELUDE = r'''
 #define RT_ON_RESET(name) static void name(void)
 
 enum { ASPECT_UNLOCKED = 0, ASPECT_ORIGINAL = 1 };
-enum { RES_MATCH = 0, RES_1X = 1, RES_Q75 = 9, RES_Q50 = 10, RES_Q25 = 11, RES_DYNAMIC = 12 };
+enum { RES_MATCH = 0, RES_1X = 1, RES_Q75 = 9, RES_Q50 = 10, RES_Q25 = 11, RES_DYNAMIC = 12, RES_Q80 = 13 };
 enum { OUT_AUTO = 0 };
 
 static struct { int aspect, res_mode, out_lines; bool center_world_map; } g_settings = {ASPECT_UNLOCKED, RES_MATCH, OUT_AUTO, false};
@@ -169,6 +169,12 @@ int main(int argc, char **argv) {
     /* 16:9 baseline */
     output_scale(1920, 1080, true, 1.0, 10.0, &os);
     eqd(os.shape, 1.0); eqd(os.vw, 1920.0); eqd(os.vh, 1080.0); eqd(os.vx, 0.0); eqd(os.vy, 0.0);
+    /* (fase8) the 80% preset: the scene is 1536x864 on a 1080p screen, the final image stays full */
+    g_settings.res_mode = RES_Q80;
+    output_scale(1920, 1080, true, 1.0, 10.0, &os);
+    eqd(os.scene_sx * 1600.0, 1536.0); eqd(os.scene_sy * 900.0, 864.0);
+    eqd(os.vw, 1920.0); eqd(os.vh, 1080.0);
+    g_settings.res_mode = RES_MATCH;
     /* 16:10 Auto (1080 lines) */
     output_scale(2560, 1600, true, 1.0, 10.0, &os);
     eqd(os.shape, 0.9);
