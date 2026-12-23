@@ -71,6 +71,7 @@ typedef VkSpan CbwinSpan;
 #include "device_compat.h"
 #endif
 #include "../renderer.h"
+#include "../texpatch.h"
 #include "../../settings.h"
 #include "../../paths.h"
 #ifdef __ANDROID__
@@ -9602,6 +9603,35 @@ static void texture_info(int stage, ShaderInfo *si, int i, VkDescriptorImageInfo
             renderer_texture_scale(e->tex, &sc[0], &sc[1]);
             if (e->tex == scene_up.t && stage == 1) { view = scene_up_view(e); sc[0] = scene_up.sx; sc[1] = scene_up.sy; }
             wh[0] = e->tex->width; wh[1] = e->tex->height;
+            {   // (fase11-icones-uso) glyph discovery by use: upload-time logging never saw the atlas
+                // (resident before the menus; amaral.38: 1151/1297 lines one dynamic 47x47), so log
+                // UI-shaped textures a fragment draw samples into the presented image / RS_OUT target
+                // (HUD, title, pause, inventory), once per texture+content hash. Hashes only.
+                static int tp_use = -1;
+                if (tp_use < 0) tp_use = getenv("LARECOMP_TEXPATCH_LOG") ? 1 : 0;
+                TexBackend *tb = e->tex->backend;
+                NvnTexture *rt0 = st.rt.ncolor ? st.rt.color[0] : NULL;
+                if (stage == 1 && (tp_use || g_settings.pad_icons == PAD_ICONS_XBOX) && tb && rt0 &&
+                    (renderer_texture_presented(rt0) || vk_texture_scale_group(rt0) == RS_OUT) &&
+                    texpatch_use_candidate(e->tex, tb->dynamic, tb->gpu_owned, tb->presented || tb->scalable)) {
+                    static struct { NvnTexture *tex; uint64_t hash; } seen[512];
+                    static int nseen;
+                    bool dup = false;
+                    for (int k = 0; k < nseen; k++)
+                        if (seen[k].tex == e->tex && seen[k].hash == tb->data_hash) { dup = true; break; }
+                    if (!dup && nseen < 512) {
+                        seen[nseen].tex = e->tex; seen[nseen].hash = tb->data_hash; nseen++;
+                        LOG("[texpatch-use] frame %llu hash=%016llx %ux%u fmt %#x levels %u flags %#x "
+                            "target %ux%u label \"%s\"\\n",
+                            (unsigned long long)frame, (unsigned long long)tb->data_hash, e->tex->width,
+                            e->tex->height, e->tex->format, e->tex->levels, e->tex->flags, rt0->width,
+                            rt0->height, e->tex->label);
+                        if (nseen == 512)
+                            LOG("[texpatch-use] cap of 512 candidates reached at frame %llu\\n",
+                                (unsigned long long)frame);
+                    }
+                }
+            }
             for (int k = 0; k < nfeedback; k++)
                 if (e->tex == feedback_tex[k] && is_attachment_entry(e) && (st_->type == TEXTYPE_2D || st_->type == TEXTYPE_2D_ARRAY)) {
                     view = feedback_view[k];
