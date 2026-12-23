@@ -43,8 +43,9 @@ Histórico compartilhado por Amaral, Claude e Codex. Cada registro guarda o cen�
 | [Odin com a .34, 22/12](2026-12-22-odin-amaral34.md) | Odin (.34, ramo `fase6-odin-60`) | 39,78 quadros reais/s, GPU 20,82 ms. O resumo do app dava −4,95 ms para `narrowbar` + `storedc`, mas os draws da cena caíram de 4436 para 2067 nas janelas do meio. Ajustado pelos draws (≈ 3,5 ms por 1000), o efeito é −0,2 e +0,3 ms (nulo). Revisa a .33: só `fblarge` tem efeito claro. |
 | [Odin com a .35, 22/12](2026-12-22-odin-amaral35.md) | Odin (.35, ramo `fase7-odin-60`) | Câmera fixa, ruído de ~0,05 ms. Sombras 75/50 não mudam a GPU (−0,15 ms). Resolução 90% −1,5 ms, 80% −2,5, 70% −2,2 (abaixo de 80% sobra custo por draw). 39,92 quadros reais/s, p95 25,3 ms. |
 | [Odin com a .36, 22/12](2026-12-22-odin-amaral36.md) | Odin (.36, ramo `fase8-odin-60`) | Custo por draw com a câmera fixa: `descprobe`, `cbdedupe` e `bind1` não mudam a GPU. `cbdedupe` soma 3,7 ms de CPU no render (descriptor sets de 9,0 para 15,9 ms) e piora o 1% low. Effects desligados: −0,2 ms. O custo está nos shaders do G-buffer (7,8 ms) e das sombras (3,0 ms). |
+| [Odin com a .37, 23/12](2026-12-23-odin-amaral37.md) | Odin (.37, ramo `fase9-icones-xbox`) | 39,83 quadros reais/s, p99 25,45 ms (o melhor até agora), GPU 20,01 ms. O render a 12,8 ms confirma que os 19 ms da .36 eram da instrumentação. A descoberta dos ícones Xbox esgotou o teto de 1024 texturas com texturas do cenário em 53 s, sem rótulos: o atlas dos botões não aparece. |
 
-Os logs brutos do Odin 2 Portal (13/12 a 22/12) estão em [coletas-odin](coletas-odin/README.md), com um índice em CSV.
+Os logs brutos do Odin 2 Portal (13/12 a 23/12) estão em [coletas-odin](coletas-odin/README.md), com um índice em CSV.
 
 ## Revisões externas e Turnip
 

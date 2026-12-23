@@ -1,6 +1,6 @@
 # Coletas brutas do Odin 2 Portal
 
-Estes são os logs do app que Amaral enviou nas rodadas de 13/12 a 22/12/2026, sem edição. Ficam aqui para que este e outros projetos (ports Android de jogos com Turnip no Adreno 740, por exemplo) possam reler as medições e comparar com as suas.
+Estes são os logs do app que Amaral enviou nas rodadas de 13/12 a 23/12/2026, sem edição. Ficam aqui para que este e outros projetos (ports Android de jogos com Turnip no Adreno 740, por exemplo) possam reler as medições e comparar com as suas.
 
 - **Aparelho:** AYN Odin 2 Portal (QCS8550, Adreno 740), Android 13 da AYN, tela de 120 Hz.
 - **Jogo:** BOTW 1.8.2 no modo Recompilado, com controle.
@@ -56,5 +56,6 @@ Estes são os logs do app que Amaral enviou nas rodadas de 13/12 a 22/12/2026, s
 | `2026-12-22_0637_amaral34_dd0017df` | .34, 5.9.19.2 | coleta focada de 240 s: narrowbar, storedc e os dois, ida e volta | 39,78 reais/s, GPU 20,82 ms; com o ajuste pelos draws da cena, nenhuma das duas opções tem efeito | `2026-12-22-odin-amaral34.md` |
 | `2026-12-22_1803_amaral35_6c71f7d6` | .35, 5.9.19.2 | coleta de escala com a câmera fixa, 180 s: sombras 75/50, resolução 90/80/70%, ida e volta | sombras −0,15 ms; resolução 90% −1,5, 80% −2,5, 70% −2,2; p95 25,3 ms | `2026-12-22-odin-amaral35.md` |
 | `2026-12-22_2215_amaral36_48e22394` | .36, 5.9.19.2 | coleta de custo por draw com a câmera fixa, 180 s: descprobe, cbdedupe, bind1, Effects, todas, ida e volta | nenhuma tira GPU; cbdedupe +3,7 ms de CPU no render; Effects −0,2 ms | `2026-12-22-odin-amaral36.md` |
+| `2026-12-23_0549_amaral37_45a9e172` | .37, 5.9.19.2 | 60 s com ícones "Xbox" (descoberta `[texpatch]`) | 39,83 reais/s, p99 25,45 ms, GPU 20,01 ms, render 12,8 ms; descoberta esgotou o teto de 1024 texturas em 53 s | `2026-12-23-odin-amaral37.md` |
 
 O `41720894` (19/12, 20:57) não entrou porque é o começo do mesmo arquivo do `098d8ccc` (conferido byte a byte). O `3095c295` também ficou de fora: é idêntico ao `b37ec47f`.
