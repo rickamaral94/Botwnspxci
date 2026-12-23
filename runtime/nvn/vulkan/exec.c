@@ -7535,6 +7535,7 @@ static bool ubo_direct(uint64_t addr, uint64_t size, VkDescriptorBufferInfo *out
 static CbwinBaseCache g_cbwin_cache;
 static void cbwin_cache_drop(void) { cbwin_base_reset(&g_cbwin_cache); }
 static _Atomic int cbwin_env = -2;
+static _Atomic int cbwin_session = -1;  // (fase10-cbwin) Settings.cb_window captured at session start
 static _Atomic int cbwin_snap_env = -1;
 
 // Constant buffers patched per draw (shader.h maxwell_cb_window). BOTW binds a 64 KB constant buffer, always at the
@@ -7542,7 +7543,10 @@ static _Atomic int cbwin_snap_env = -1;
 // or another of them) before nearly every draw. Each draw receives a submission-scoped transient snapshot (or shares
 // the submission's snapshot when UpdateUniformBuffer only writes inside the patched row window) plus the 16..1040-byte
 // patch buffer for its rows, keeping sync_lag and CPU writes race-free on both placed-heap and copy-mode GPUs (Mali).
-// LARECOMP_CB_WINDOW=1 / 0: force on / off; default on for Mali copy mode; LARECOMP_AB=<frames>:cbwin alternates it.
+// LARECOMP_CB_WINDOW=1 / 0: force on / off (priority over the menu); else Video > "Constant-buffer window"
+// (Settings.cb_window, fase10-cbwin), captured once per session because shader translation depends on it
+// (MW_TF_CB_WINDOW) - toggling it applies when the game starts again; else default on for Mali copy mode.
+// LARECOMP_AB=<frames>:cbwin alternates it.
 static bool cbwin_wanted(void) {
     int cur = atomic_load_explicit(&cbwin_env, memory_order_relaxed);
     if (cur == -2) {
@@ -7550,9 +7554,14 @@ static bool cbwin_wanted(void) {
         cur = e ? (atoi(e) != 0) : -1;
         atomic_store_explicit(&cbwin_env, cur, memory_order_relaxed);
     }
+    int ses = atomic_load_explicit(&cbwin_session, memory_order_relaxed);
+    if (ses < 0) {
+        ses = g_settings.cb_window ? 1 : 0;
+        atomic_store_explicit(&cbwin_session, ses, memory_order_relaxed);
+    }
     bool gp = atomic_load_explicit(&gmem_placed, memory_order_relaxed);
     bool gc = atomic_load_explicit(&gcopy_mode, memory_order_relaxed);
-    bool on = cur >= 0 ? (cur && (gp || gc)) : (!gp && gc && vk_driver_is_mali());
+    bool on = cb_window_decide(cur, ses != 0, gp, gc, vk_driver_is_mali());
     if (on) atomic_store_explicit(&cbwin_retire_armed, true, memory_order_release);
     return on;
 }
@@ -7564,6 +7573,7 @@ RT_ON_RESET(ubo_inline_reset) {
     atomic_store_explicit(&ubo_marks.full, 0, memory_order_relaxed);
     atomic_fetch_add(&ubo_marks.gen, 1);
     atomic_store_explicit(&cbwin_env, -2, memory_order_relaxed);
+    atomic_store_explicit(&cbwin_session, -1, memory_order_relaxed);
     atomic_store_explicit(&cbwin_snap_env, -1, memory_order_relaxed);
     cbwin_base_reset(&g_cbwin_cache);
 }
@@ -9495,6 +9505,7 @@ void vk_exec_reset(void) {
     gwin_mode = false;
     gfast_win = (VkDescriptorBufferInfo){0};
     atomic_store_explicit(&cbwin_env, -2, memory_order_relaxed);
+    atomic_store_explicit(&cbwin_session, -1, memory_order_relaxed);
     atomic_store_explicit(&cbwin_snap_env, -1, memory_order_relaxed);
     atomic_store_explicit(&cbwin_retire_armed, false, memory_order_release);
     gmem_placed = false;

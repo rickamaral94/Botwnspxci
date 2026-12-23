@@ -782,6 +782,11 @@ static void tab_display(void) {
             g_settings.shadow_scale = sc_v[si];
         opt_indent(-1);
     }
+    if (opt_toggle("Constant-buffer window", &g_settings.cb_window, false,  // (fase10-cbwin, settings.h)
+                   "Experimental: each draw uploads only the constant-buffer rows it changed, instead of the "
+                   "whole 64 KB buffer - on the Odin that was 15.2 MB a frame, 99.6% of all uploads. Off by "
+                   "default. Applies when the game starts again: Quit -> Return to start, then Play."))
+        settings_save();
 #ifdef __ANDROID__
     opt_toggle("Early depth test", &g_settings.early_z, false,
                "Draws that write no depth test it before their shader runs, even shaders that cut out leaves and grass "

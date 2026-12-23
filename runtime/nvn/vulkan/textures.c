@@ -1733,25 +1733,34 @@ static bool upload_texture_impl(NvnTexture *t, TexBackend *b, bool for_rt_load) 
     if (b->format != mf.vf && !b->astc_bw) return false;  // unsupported format: nothing sensible to copy
 #endif
     {   // (fase9-icones-xbox: glyph discovery for texpatch.c - candidate UI textures logged once per content
-        // hash while the Xbox icon style is chosen, so a session that shows the button prompts identifies the
-        // atlas by hash/dimensions/format/label; hashes only, no game data. LARECOMP_TEXPATCH_LOG=1 forces it)
+        // hash while the Xbox icon style is chosen; hashes only, no game data. LARECOMP_TEXPATCH_LOG=1 forces
+        // it. The amaral.37 log exhausted a 1024 cap on scenery textures before any menu opened, so the filter
+        // now keeps only UI-shaped uploads: uncompressed alpha formats (RGBA8/BGRA8 family), a single mip
+        // level, 32..4096 px. Scenery is BC/ASTC-compressed or mipmapped and never reaches the cap. The frame
+        // number rides along so uploads can be matched to when title/pause/inventory were opened)
         static int tp_log = -1;
         if (tp_log < 0) tp_log = getenv("LARECOMP_TEXPATCH_LOG") ? 1 : 0;
-        if ((tp_log || g_settings.pad_icons == PAD_ICONS_XBOX) && t->target == 1 && t->samples <= 1 &&
-            !(t->flags & 9) && t->width >= 64 && t->height >= 64 && t->width <= 2048 && t->height <= 2048 &&
-            !renderer_format_is_depth(t->format) && (t->layout.layers ? t->layout.layers : 1) == 1) {
-            static uint64_t seen[1024];
+        uint32_t tf = t->format;
+        bool ui_fmt = (tf >= 0x25 && tf <= 0x28) || tf == 0x37 || tf == 0x38 || (tf >= 0x39 && tf <= 0x3c) ||
+                      (tf >= 0x63 && tf <= 0x6c) || (tf >= 0x98 && tf <= 0x9b);
+        if ((tp_log || g_settings.pad_icons == PAD_ICONS_XBOX) && ui_fmt && t->levels <= 1 && t->target == 1 &&
+            t->samples <= 1 && !(t->flags & 9) && t->width >= 32 && t->height >= 32 && t->width <= 4096 &&
+            t->height <= 4096 && (t->layout.layers ? t->layout.layers : 1) == 1) {
+            static uint64_t seen[4096];
             static int nseen;
             bool dup = false;
             for (int i = 0; i < nseen; i++)
                 if (seen[i] == h) { dup = true; break; }
-            if (!dup && nseen < 1024) {
+            if (!dup && nseen < 4096) {
                 seen[nseen++] = h;
-                LOG("[texpatch] hash=%016llx %ux%u fmt %#x (%s) levels %u flags %#x bytes %llu swizzle %u%u%u%u "
-                    "label \"%s\"\n",
-                    (unsigned long long)h, t->width, t->height, t->format, fi->name ? fi->name : "?", t->levels,
-                    t->flags, (unsigned long long)total, t->swizzle[0], t->swizzle[1], t->swizzle[2], t->swizzle[3],
-                    t->label);
+                LOG("[texpatch] frame %llu hash=%016llx %ux%u fmt %#x (%s) levels %u flags %#x bytes %llu "
+                    "swizzle %u%u%u%u label \"%s\"\n",
+                    (unsigned long long)frame, (unsigned long long)h, t->width, t->height, t->format,
+                    fi->name ? fi->name : "?", t->levels, t->flags, (unsigned long long)total, t->swizzle[0],
+                    t->swizzle[1], t->swizzle[2], t->swizzle[3], t->label);
+                if (nseen == 4096)
+                    LOG("[texpatch] cap of 4096 UI candidates reached at frame %llu; later uploads not logged\n",
+                        (unsigned long long)frame);
             }
         }
     }
