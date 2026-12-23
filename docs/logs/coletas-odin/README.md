@@ -57,5 +57,6 @@ Estes são os logs do app que Amaral enviou nas rodadas de 13/12 a 23/12/2026, s
 | `2026-12-22_1803_amaral35_6c71f7d6` | .35, 5.9.19.2 | coleta de escala com a câmera fixa, 180 s: sombras 75/50, resolução 90/80/70%, ida e volta | sombras −0,15 ms; resolução 90% −1,5, 80% −2,5, 70% −2,2; p95 25,3 ms | `2026-12-22-odin-amaral35.md` |
 | `2026-12-22_2215_amaral36_48e22394` | .36, 5.9.19.2 | coleta de custo por draw com a câmera fixa, 180 s: descprobe, cbdedupe, bind1, Effects, todas, ida e volta | nenhuma tira GPU; cbdedupe +3,7 ms de CPU no render; Effects −0,2 ms | `2026-12-22-odin-amaral36.md` |
 | `2026-12-23_0549_amaral37_45a9e172` | .37, 5.9.19.2 | 60 s com ícones "Xbox" (descoberta `[texpatch]`) | 39,83 reais/s, p99 25,45 ms, GPU 20,01 ms, render 12,8 ms; descoberta esgotou o teto de 1024 texturas em 53 s | `2026-12-23-odin-amaral37.md` |
+| `2026-12-23_0635_amaral38_db3770e3` | .38, 5.9.19.2 | 60 s com ícones "Xbox" (descoberta com filtro de UI), cbwin desligado, 15 s em menus | 39,83 reais/s, p99 25,52 ms, GPU 18,86 ms; 1151 das 1297 linhas são uma textura dinâmica de 47x47; nenhum upload novo nos menus | `2026-12-23-odin-amaral38.md` |
 
 O `41720894` (19/12, 20:57) não entrou porque é o começo do mesmo arquivo do `098d8ccc` (conferido byte a byte). O `3095c295` também ficou de fora: é idêntico ao `b37ec47f`.
