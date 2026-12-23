@@ -31,6 +31,10 @@ extern const char *const g_language_codes[N_LANGUAGES];  // what the game is tol
 extern const char *const g_language_names[N_LANGUAGES];  // for the menu ("Auto", "Japanese", ..., "Spanish")
 
 enum { PAD_GYRO_AXES_REV = 2 };
+// Settings.pad_icons: the button prompts the game draws (nvn/texpatch.c). Switch: as the game ships them.
+// Xbox: the same physical buttons with Xbox labels (A<->B, X<->Y, L/R/ZL/ZR -> LB/RB/LT/RT, +/- -> Menu/View);
+// visual only, the positional input mapping does not change.
+enum { PAD_ICONS_SWITCH = 0, PAD_ICONS_XBOX = 1 };
 
 typedef struct {
     int aspect;          // ASPECT_*: unlocked = fill the window (wider/taller views), original = 16:9 with bars
@@ -49,6 +53,7 @@ typedef struct {
     float color_saturation, color_contrast, color_brightness;  // Video > Color: a last post pass (1 / 1 / 1: off)
     bool shadows;        // the game's shadows drawn (off: their draws skipped - a flatter picture, a little less GPU
                          // work; vulkan/exec.c)
+    int pad_icons;       // PAD_ICONS_*: button prompt style (nvn/texpatch.c); Switch by default
     int shadow_scale;    // (fase2-odin-60) shadow-map resolution, percent of the game's (100/75/50/25): the sun's
                          // cascades allocated smaller, sampled the same (vulkan/textures.c RS_SHADOW)
     // Video > Effects: the game's post effects, each drawn or left out (vulkan/exec.c, by fragment-shader hash: BOTW

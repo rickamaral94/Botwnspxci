@@ -1732,6 +1732,29 @@ static bool upload_texture_impl(NvnTexture *t, TexBackend *b, bool for_rt_load) 
 #else
     if (b->format != mf.vf && !b->astc_bw) return false;  // unsupported format: nothing sensible to copy
 #endif
+    {   // (fase9-icones-xbox: glyph discovery for texpatch.c - candidate UI textures logged once per content
+        // hash while the Xbox icon style is chosen, so a session that shows the button prompts identifies the
+        // atlas by hash/dimensions/format/label; hashes only, no game data. LARECOMP_TEXPATCH_LOG=1 forces it)
+        static int tp_log = -1;
+        if (tp_log < 0) tp_log = getenv("LARECOMP_TEXPATCH_LOG") ? 1 : 0;
+        if ((tp_log || g_settings.pad_icons == PAD_ICONS_XBOX) && t->target == 1 && t->samples <= 1 &&
+            !(t->flags & 9) && t->width >= 64 && t->height >= 64 && t->width <= 2048 && t->height <= 2048 &&
+            !renderer_format_is_depth(t->format) && (t->layout.layers ? t->layout.layers : 1) == 1) {
+            static uint64_t seen[1024];
+            static int nseen;
+            bool dup = false;
+            for (int i = 0; i < nseen; i++)
+                if (seen[i] == h) { dup = true; break; }
+            if (!dup && nseen < 1024) {
+                seen[nseen++] = h;
+                LOG("[texpatch] hash=%016llx %ux%u fmt %#x (%s) levels %u flags %#x bytes %llu swizzle %u%u%u%u "
+                    "label \"%s\"\n",
+                    (unsigned long long)h, t->width, t->height, t->format, fi->name ? fi->name : "?", t->levels,
+                    t->flags, (unsigned long long)total, t->swizzle[0], t->swizzle[1], t->swizzle[2], t->swizzle[3],
+                    t->label);
+            }
+        }
+    }
     if (texpack_dir() && t->target == 1 && t->samples <= 1 && !(t->flags & 9) && t->width >= 128 && t->height >= 128 &&
         !renderer_format_is_depth(t->format) && (t->layout.layers ? t->layout.layers : 1) == 1) {
         // (fase2 item 7, above: log the hash to name a replacement after, and apply one if the pack has it)

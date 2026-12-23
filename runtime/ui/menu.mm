@@ -1297,6 +1297,15 @@ static void tab_about(void) {
                    "motion aiming off."))
         settings_save();
     {
+        // Button prompts (settings.h pad_icons, nvn/texpatch.c): visual only, input stays positional
+        static const char *const icons[] = {"Switch", "Xbox"};
+        if (opt_choice("Controller icons", &g_settings.pad_icons, icons, 2, 0,
+                       "The button prompts the game draws. Xbox: the same physical buttons with Xbox labels "
+                       "(A and B swap, X and Y swap, L/R/ZL/ZR become LB/RB/LT/RT) for an Xbox controller. "
+                       "Only the drawn labels change, not what the buttons do."))
+            settings_save();
+    }
+    {
         static const char *const sources[] = {"Auto", "Phone", "Controller"};
         if (opt_choice("Motion sensor", &g_settings.motion_source, sources, 3, 0,
                        "Auto: a controller's gyroscope once it sends live readings, the phone's otherwise. Phone: always the "

@@ -42,6 +42,7 @@ Settings g_settings = {
     .motion = true,
     .pad_gyro_axes_rev = PAD_GYRO_AXES_REV,
     .shadows = true,
+    .pad_icons = PAD_ICONS_SWITCH,
     .shadow_scale = 100,
     .bloom = true,
     .depth_of_field = true,
@@ -268,6 +269,7 @@ void settings_reset_defaults(void) {
     g_settings.color_contrast = d->color_contrast;
     g_settings.color_brightness = d->color_brightness;
     g_settings.shadows = d->shadows;
+    g_settings.pad_icons = d->pad_icons;
     g_settings.shadow_scale = d->shadow_scale;
     g_settings.bloom = d->bloom;
     g_settings.depth_of_field = d->depth_of_field;
@@ -484,6 +486,7 @@ void settings_load(void) {
         }
         else if (!strcmp(key, "antialias")) g_settings.antialias = !strcmp(val, "off") ? AA_OFF : !strcmp(val, "fxaa") ? AA_FXAA : AA_SMAA;
         else if (!strcmp(key, "shadows")) g_settings.shadows = atoi(val) != 0;
+        else if (!strcmp(key, "pad_icons")) g_settings.pad_icons = !strcmp(val, "xbox") ? PAD_ICONS_XBOX : PAD_ICONS_SWITCH;
         else if (!strcmp(key, "shadow_scale")) { int n = atoi(val); g_settings.shadow_scale = n == 75 || n == 50 || n == 25 ? n : 100; }
         else if (!strcmp(key, "bloom")) g_settings.bloom = atoi(val) != 0;
         else if (!strcmp(key, "depth_of_field")) g_settings.depth_of_field = atoi(val) != 0;
@@ -625,6 +628,7 @@ static void settings_save_locked(void) {
     fprintf(f, "color_saturation = %.2f\ncolor_contrast = %.2f\ncolor_brightness = %.2f\n", g_settings.color_saturation, g_settings.color_contrast, g_settings.color_brightness);
     fprintf(f, "antialias = %s\n", g_settings.antialias == AA_SMAA ? "smaa" : g_settings.antialias == AA_FXAA ? "fxaa" : "off");
     fprintf(f, "shadows = %d\nshadow_scale = %d\n", g_settings.shadows ? 1 : 0, g_settings.shadow_scale);
+    fprintf(f, "pad_icons = %s\n", g_settings.pad_icons == PAD_ICONS_XBOX ? "xbox" : "switch");
     fprintf(f, "bloom = %d\ndepth_of_field = %d\nambient_occlusion = %d\nlocal_lights = %d\nlight_shafts = %d\n",
             g_settings.bloom, g_settings.depth_of_field, g_settings.ambient_occlusion, g_settings.local_lights,
             g_settings.light_shafts);
