@@ -62,5 +62,6 @@ Estes são os logs do app que Amaral enviou nas rodadas de 13/12 a 24/12/2026, s
 | `2026-12-23_2143_amaral39_97a61d32` | .39, 5.9.19.2 | 60 s de jogo, cbwin desligado | 39,90 reais/s, p99 25,98 ms, GPU 21,03 ms, cb 14,9 MB/quadro, espera pela GPU 0,05 ms | idem |
 | `2026-12-23_2146_amaral39_aad8eab4` | .39, 5.9.19.2 | 60 s de jogo, **cbwin ligado** | 38,18 reais/s, p99 46,56 ms; cb 0,97 MB/quadro (−94%), espera pela GPU 4,72 ms; SoC até 83 °C | idem |
 | `2026-12-24_0621_amaral40_9d0cbeb8` | .40, 5.9.19.2 | coleta de custo por draw com 16 janelas (inputatt, inputatt+narrowbar), cbwin ligado, câmera não fixa (draws 2783–5209) | 36,96 reais/s; ajustado pelos draws, inputatt +0,2 ms e inputatt+narrowbar +0,4 (sem ganho); a espera pela GPU acompanha a carga da GPU | `2026-12-24-odin-amaral40.md` |
+| `2026-12-24_0641_amaral40_0bdd03cc` | .40, 5.9.19.2 | a mesma coleta, câmera parada (4630–4666 draws), cbwin ligado, ícones desligados | 35,82 reais/s, GPU 27,36 ms; todas as condições ±0,2 ms (resíduo 0,13); cbdedupe +6,5 ms no render | `2026-12-24-odin-amaral40.md` |
 
 O `41720894` (19/12, 20:57) não entrou porque é o começo do mesmo arquivo do `098d8ccc` (conferido byte a byte). O `3095c295` também ficou de fora: é idêntico ao `b37ec47f`.
