@@ -12,10 +12,8 @@
 //                  can (each change reallocates the render targets: a short hitch, so it changes rarely, with hysteresis)
 // Test overrides: LARECOMP_SCALE=<f> (the scene's height = 900 x f), LARECOMP_WIDE_TEST=<f> (a window of that shape -
 // its aspect over 16:9 - in the middle of the real one, as if the screen were that).
-// (fase7-odin-60) The scale collection's forced scene share (output_scale_set_scene_share_override) sits over
-// Internal resolution, Dynamic and LARECOMP_SCALE while set, and Dynamic can aim at an opt-in GPU budget
-// (LARECOMP_DYN_BUDGET_MS, output_scale_dyn_budget_ms) instead of the frame-rate mode's: neither changes any
-// default.
+// Dynamic can aim at an opt-in GPU budget (LARECOMP_DYN_BUDGET_MS, output_scale_dyn_budget_ms) instead of
+// the frame-rate mode's: it changes no default.
 #include <math.h>
 #include <stdlib.h>
 
@@ -51,14 +49,6 @@ double output_scale_dyn_budget_ms(void) {
     if (end == e || (end && *end) || !isfinite(v) || v < 5.0 || v > 50.0) return 0;  // (invalid: no budget)
     return v;
 }
-
-// (fase7) the collection's forced share of the Match-display scene size; 0: none. Written and read on the
-// render thread (diag_present applies it, output_scale runs per presented frame).
-static double g_scene_share_override;
-void output_scale_set_scene_share_override(double share) {
-    g_scene_share_override = isfinite(share) && share > 0 ? fmin(fmax(share, 0.25), 1.0) : 0;
-}
-double output_scale_scene_share_override(void) { return g_scene_share_override; }
 
 static void dyn_window_start(void) {
     g_dyn_dt_sum = g_dyn_gpu_sum = 0;
@@ -196,12 +186,7 @@ void output_scale(double dw, double dh, bool reshape_allowed, double now, double
     // the Switch's
     double hs;
     int mode = g_settings.res_mode;
-    if (g_scene_share_override > 0) {
-        // (fase7) a share of the Match-display scene size itself, so 90% is 90% of the base window on any
-        // screen - the Q shares below are of the display and can cap at Match on a taller one. Dynamic is
-        // not updated while this holds: its factor resumes untouched when the override clears.
-        hs = h * 1080.0 / SCENE_LINES * g_scene_share_override;
-    } else if (forced > 0) hs = forced;
+    if (forced > 0) hs = forced;
     else if (mode >= 1 && mode <= 8) hs = mode;
     else {
         hs = h * 1080.0 / SCENE_LINES;  // Match display

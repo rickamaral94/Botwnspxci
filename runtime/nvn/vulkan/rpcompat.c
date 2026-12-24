@@ -55,11 +55,7 @@ static uint64_t mix(uint64_t h, uint64_t v) { return (h ^ v) * 0x100000001b3ull;
 // render pass writes read it as an input attachment (subpassLoad) in the same subpass after a BY_REGION barrier.
 // Classic render passes only (no dynamic rendering).
 bool vk_feedback_input_att(void) {
-    // (fase12) the draw-cost collection toggles it per window (diag.c diag_collect_ab); outside a
-    // collection the env decides, as before. Off by default either way.
-    { extern int diag_collect_ab(const char *what); int ab = diag_collect_ab("inatt");
-      if (ab == 1) return !g_vk.dyn_render;
-      if (ab == 0) return false; }
+    // (measured on the Odin, amaral.40: -0.1 ms, no gain - env only, off by default)
     static int env = -1;
     if (env < 0) env = getenv("LARECOMP_FEEDBACK_INPUT_ATT") && atoi(getenv("LARECOMP_FEEDBACK_INPUT_ATT"));
     if (!env || g_vk.dyn_render) return false;

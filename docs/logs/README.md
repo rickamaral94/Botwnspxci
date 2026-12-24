@@ -51,6 +51,7 @@ Histórico compartilhado por Amaral, Claude e Codex. Cada registro guarda o cen�
 | [Fase 13 captura cbwin, 24/12](fase13-cbwin-capture.md) | Odin amaral.40 + host | Toggle desligado na tela inicial não desligava: captura de sessão acontecia no init do launcher. Captura refeita no boot do jogo, com log. amaral.41. |
 | [Fase 10 cbwin, 22/12](fase10-cbwin.md) | branch fase10-cbwin sobre a fase 9, host | Opção Vídeo > Janela de constant buffers (desligada, vale ao reiniciar; env tem prioridade): patch por draw no heap placed do Turnip contra os 15,2 MB/quadro de constant buffers da coleta amaral.36. A/B em sessões separadas pendente no Odin. amaral.38. |
 | [Fase 9 ícones Xbox, 22/12](fase9-icones-xbox.md) | branch fase9-icones-xbox sobre a fase 8, host | Opção Controles > Ícones de controle Switch/Xbox (padrão Switch, só visual) e log de descoberta `[texpatch]` das texturas candidatas de UI por hash; redesenho dos glifos depois que o log do Odin identificar o atlas. amaral.37. |
+| [Edição final, 24/12](final-edition-amaral42.md) | sobre a amaral.41, host | Sai o montarel de medição sem ganho: 4 coletas A/B, descprobe/cbdedupe, pad_icons + descoberta texpatch, setting/menu do cbwin (código fica, default Mali; +2,58 ms no Odin). Ficam fblarge off em Adreno 7xx, leitura 120 Hz, preset 80% (−2,46 ms), sombras escaláveis e Medir desempenho 60 s. amaral.42, versionCode 83. |
 
 Os logs brutos do Odin 2 Portal (13/12 a 19/12) estão em [coletas-odin](coletas-odin/README.md), com um índice em CSV.
 

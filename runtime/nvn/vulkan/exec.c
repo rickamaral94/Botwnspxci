@@ -71,7 +71,6 @@ typedef VkSpan CbwinSpan;
 #include "device_compat.h"
 #endif
 #include "../renderer.h"
-#include "../texpatch.h"
 #include "../../settings.h"
 #include "../../paths.h"
 #ifdef __ANDROID__
@@ -79,12 +78,9 @@ static void warm_stats(void);  // (the pipeline warm-up, below: renderer_stats's
 #endif
 
 // LARECOMP_AB (vk_ab, below): AB() costs no call while it is not set - it is asked per constant buffer and per pass.
-// (fase4-odin-60) While an automatic A/B collection records, AB() always asks vk_ab: diag.c's sequence forces
-// each listed flag's side per window (g_collect_active, one volatile read, as g_diag_armed).
 static int ab_n = -1;  // (LARECOMP_AB's frame count; 0: no A/B)
 int vk_ab(const char *what);
-extern volatile int g_collect_active;
-#define AB(what) (g_collect_active || ab_n != 0 ? vk_ab(what) : -1)
+#define AB(what) (ab_n != 0 ? vk_ab(what) : -1)
 static uint64_t hash_words(uint64_t h, const void *p, size_t n);
 
 static uint64_t stat_draws, stat_skipped, stat_passes, stat_dispatches, stat_wait_ns, stat_flushes, stat_feedback_copies;
@@ -122,60 +118,9 @@ static uint64_t cum_passes, cum_flushes, cum_dispatches, cum_pipe_binds, cum_set
 // c[]: draws, passes, flushes (submissions), dispatches, pipeline binds, descriptor set binds, of those only dynamic
 // offsets, in-place pass breaks, feedback copies, GPU waits ns, vkQueueSubmit2 ns, guest-copy bytes reused, then UP_N
 // ring byte counts (diag.c RC_*)
-// (fase4-odin-60) the [fase1-diag] counters as never-reset totals, for diag.c's per-window snapshots: the
-// interval counters renderer_stats prints and resets, folded into cum_f1 there, plus the current interval.
-// Order is diag.c f1_name's, then fb_large copies/draws. gcopy_* live further down (declared here).
-static uint64_t cum_f1[40];
-// (fase8-odin-60) never-reset counters for the draw-cost collection: descriptor-set cache outcome, the
-// descprobe/cbdedupe flags' hits, pass sizes, and the render thread's CPU time by category (prof_* folded
-// in renderer_stats before its reset; vk_fase1_counters adds the current interval)
-static uint64_t f8_set_hits, f8_set_miss, f8_desc_probe_hits, f8_cb_dedupe_hits, f8_cb_dedupe_bytes;
-static uint64_t f8_pass_empty, f8_pass_1draw, f8_pass_le4draw;
-static uint32_t f8_pass_draws;  // draws recorded in the open pass (vk_end_pass_at classifies it)
-static uint64_t f8_cpu_us[6];   // draw, sets, vtx, tex, pre, submit (microseconds, prof_* folded)
+// ([fase1-diag] in renderer_stats: narrow barriers, tile deferral, store DONT_CARE, guest-copy cache)
 static uint64_t stat_narrow_barriers, stat_tile_defer, stat_tile_mrt_splits, stat_store_dc, stat_store_dc_cand;
 static uint64_t gcopy_collisions, gcopy_collision_bytes, gcopy_active_full, gcopy_probe_hits;
-int vk_fase1_counters(uint64_t *c, int n) {
-    extern uint64_t vk_rt_mutable_nolist(void), vk_rt_view_fallbacks(void);
-    uint64_t v[40] = {0};
-    for (int i = 0; i < BIND_R_N; i++) v[i] = cum_f1[i] + stat_bind_reason[i];
-    v[7] = cum_f1[7] + stat_bind_partial;
-    v[8] = cum_f1[8] + stat_narrow_barriers;
-    v[9] = cum_f1[9] + gcopy_collisions;
-    v[10] = cum_f1[10] + gcopy_collision_bytes / 1024;
-    v[11] = cum_f1[11] + gcopy_active_full;
-    v[12] = cum_f1[12] + gcopy_probe_hits;
-    v[13] = cum_f1[13] + stat_att_color;
-    v[14] = cum_f1[14] + stat_att_depth;
-    v[15] = cum_f1[15] + stat_att_load;
-    v[16] = cum_f1[16] + stat_att_clear;
-    v[17] = cum_f1[17] + stat_att_store;
-    v[18] = vk_rt_mutable_nolist();   // (already never-reset, textures.c)
-    v[19] = vk_rt_view_fallbacks();
-    v[20] = cum_f1[20] + stat_tile_defer;
-    v[21] = cum_f1[21] + stat_tile_mrt_splits;
-    v[22] = cum_f1[22] + stat_store_dc;
-    v[23] = cum_f1[23] + stat_store_dc_cand;
-    v[24] = f8_set_hits;
-    v[25] = f8_set_miss;
-    v[26] = f8_desc_probe_hits;
-    v[27] = f8_cb_dedupe_hits;
-    v[28] = f8_cb_dedupe_bytes / 1024;
-    v[29] = f8_pass_empty;
-    v[30] = f8_pass_1draw;
-    v[31] = f8_pass_le4draw;
-    v[32] = f8_cpu_us[0] + prof_draw / 1000;
-    v[33] = f8_cpu_us[1] + prof_sets / 1000;
-    v[34] = f8_cpu_us[2] + prof_vtx / 1000;
-    v[35] = f8_cpu_us[3] + prof_tex / 1000;
-    v[36] = f8_cpu_us[4] + prof_pre / 1000;
-    v[37] = f8_cpu_us[5] + prof_submit / 1000;
-    v[38] = cum_f1[38] + stat_fb_large_copies;
-    v[39] = cum_f1[39] + stat_fb_large_draws;
-    int m = n < 40 ? n : 40;
-    for (int i = 0; i < m; i++) c[i] = v[i];
-    return m;
-}
 int diag_frame_counters(uint64_t *c, int n) {
     uint64_t v[12 + UP_N] = {cum_draws, cum_passes, cum_flushes, cum_dispatches, cum_pipe_binds, cum_set_binds, cum_set_offs,
                              cum_breaks, cum_fbcopies, cum_wait, cum_submit_ns, cum_gcopy_reused};
@@ -1200,7 +1145,7 @@ void vk_full_barrier(VkCommandBuffer cb) {
 // flush. Contents, layouts and load/store are untouched; every other barrier site keeps the full one. Gate:
 // Turnip on an Adreno 7xx with synchronization2 and dynamic rendering (the Odin 2 Portal's shape; Mali/Xclipse
 // keep the full barrier). LARECOMP_NARROW_BARRIER=1, or LARECOMP_AB=<n>:narrowbar; off by default until the A/B.
-// (stat_narrow_barriers/stat_tile_*/stat_store_dc*: declared with vk_fase1_counters above)
+// (stat_narrow_barriers/stat_tile_*/stat_store_dc*: declared at the top)
 static bool pass_store_dontcare;  // (the open pass stores DONT_CARE somewhere: no split inside it, split_long_pass)
 static void vk_pass_barrier(VkCommandBuffer cb) {
     static int env = -2;
@@ -2129,7 +2074,7 @@ static int gcopy_nactive;
 static uint64_t gcopy_active_seq;
 static uint64_t gcopy_gen;  // bumped to drop every shared copy (guest memory written mid-list)
 static uint64_t gcopy_copied, gcopy_reused, gcopy_grow_saved, gcopy_grow_appends;
-// (gcopy_collisions/gcopy_collision_bytes/gcopy_active_full/gcopy_probe_hits: declared with vk_fase1_counters above)
+// (gcopy_collisions/gcopy_collision_bytes/gcopy_active_full/gcopy_probe_hits: declared at the top)
 static int gcopy_probe_mode = -1;
 // (the vertex buffers bound straight from the game's memory on the GPU - Turnip's placed heap: the range reuse never
 // sees those, only copied ones; [guest-copy-diag] says how many of each, so an A/B shows whether it ran at all)
@@ -2827,13 +2772,10 @@ bool renderer_origin_lower_left(void) { return nvn_window_origin() == 0; }
 // (LARECOMP_VK_PROF) called once per presented frame: frames over 50 ms are logged with where their time went.
 // present_ns: time in backend_present's acquire/blit/present.
 void vk_prof_frame(uint64_t frame, uint64_t present_ns) {
-    // (fase8) the draw-cost collection clocks the render thread by category while it records; outside it,
-    // LARECOMP_VK_PROF alone decides, as before. Toggling at present keeps a frame's categories whole.
     {
         static int prof_env = -1;
         if (prof_env < 0) prof_env = getenv("LARECOMP_VK_PROF") != NULL;
-        extern volatile int g_collect_draw_active;
-        prof = prof_env || g_collect_draw_active;
+        prof = prof_env;
     }
     if (!prof) return;
     static uint64_t last_t, l_exec, l_wait, l_draws, l_subs;
@@ -2908,11 +2850,6 @@ const char *renderer_stats(void) {
         (unsigned long long)stat_tile_defer, (unsigned long long)stat_tile_mrt_splits,
         (unsigned long long)stat_store_dc, (unsigned long long)stat_store_dc_cand,
         (unsigned long long)stat_fb_large_copies, (unsigned long long)stat_fb_large_draws);
-    {   // (fase4: fold the interval into the never-reset totals before clearing, vk_fase1_counters)
-        uint64_t cur[40];
-        vk_fase1_counters(cur, 40);
-        for (int i = 0; i < 40; i++) if (i != 18 && i != 19) cum_f1[i] = cur[i];
-    }
     memset(stat_bind_reason, 0, sizeof stat_bind_reason);
     stat_bind_partial = 0;
     stat_narrow_barriers = 0;
@@ -2928,7 +2865,7 @@ const char *renderer_stats(void) {
 #endif
     gcopy_copied = gcopy_reused = gcopy_grow_saved = gcopy_grow_appends = gcopy_vtx_direct = gcopy_vtx_copied = 0;
     stat_feedback_copies = stat_feedback_reads = stat_inplace_breaks = stat_upload_bytes = stat_build_wait_ns = stat_pipe_binds = stat_set_binds = stat_set_binds_offs = 0;
-    stat_fb_large_copies = stat_fb_large_draws = 0;  // (already folded into cum_f1 above)
+    stat_fb_large_copies = stat_fb_large_draws = 0;
     if (getenv("LARECOMP_LOG_CBUF_BYTES")) {
         LOG("[cbuf] fixed %llu x %.1f KB, dynamic %llu x %.1f KB; copied %.1f MB; in place, patched %llu\n",
             (unsigned long long)stat_cb_n[0], stat_cb_n[0] ? stat_cb_bytes[0] / 1024.0 / stat_cb_n[0] : 0,
@@ -3022,16 +2959,8 @@ const char *renderer_stats(void) {
         pthread_mutex_unlock(&wait_tab_lock);
         prof_views_created = 0;
         prof_tex_checks = prof_tex_samples = prof_tex_full = prof_tex_full_bytes = prof_tex_dyn = 0;
-        // (fase8) fold the category times into the never-reset totals before clearing them
-        f8_cpu_us[0] += prof_draw / 1000, f8_cpu_us[1] += prof_sets / 1000, f8_cpu_us[2] += prof_vtx / 1000;
-        f8_cpu_us[3] += prof_tex / 1000, f8_cpu_us[4] += prof_pre / 1000, f8_cpu_us[5] += prof_submit / 1000;
         prof_exec = prof_draw = prof_sets = prof_vtx = prof_submit = prof_pre = prof_key = prof_dyn = prof_tex = prof_up = prof_gpu = 0;
     }
-    // (fase8: if prof turned off with the collection before this ran, its leftover category times still fold
-    // exactly once - the prof block above already folded and zeroed them when it ran)
-    f8_cpu_us[0] += prof_draw / 1000, f8_cpu_us[1] += prof_sets / 1000, f8_cpu_us[2] += prof_vtx / 1000;
-    f8_cpu_us[3] += prof_tex / 1000, f8_cpu_us[4] += prof_pre / 1000, f8_cpu_us[5] += prof_submit / 1000;
-    prof_draw = prof_sets = prof_vtx = prof_tex = prof_pre = prof_submit = 0;
     stat_draws = stat_skipped = stat_passes = stat_dispatches = stat_dchained = stat_flushes = stat_wait_ns = 0;
     {
         extern void vk_texture_trace_tick(void);
@@ -3679,11 +3608,6 @@ void vk_end_pass(void) { vk_end_pass_at(0); }
 static void vk_end_pass_at(int line) {
     if (!in_pass) return;
     if (prof && line < 4096) prof_end_line[line]++;
-    // (fase8) pass sizes: how much of the frame is tiny passes, each paying begin/end and tile store/load
-    if (!f8_pass_draws) f8_pass_empty++;
-    else if (f8_pass_draws == 1) f8_pass_1draw++;
-    else if (f8_pass_draws <= 4) f8_pass_le4draw++;
-    f8_pass_draws = 0;
     gp_current = NULL;
     vk_end_rendering(vk_cmd());
     in_pass = false;
@@ -7438,38 +7362,6 @@ static VkDescriptorBufferInfo cbuf_info(int stage, ShaderInfo *si, int k, uint32
     stat_cb_n[dk]++, stat_cb_bytes[dk] += size;
     if (dk && ct_on()) LOG("[ct] dyncbuf stage %d k %d addr %llx size %llx (bound %llx) fs %016llx\n", stage, k, (unsigned long long)r.addr,
                            (unsigned long long)size, (unsigned long long)r.size, (unsigned long long)g_cur_fs_hash);
-    // (fase8) cbdedupe: identical constant-buffer contents share one snapshot copy within the submission,
-    // keyed by the content itself - many draws bind the same constants from different guest addresses, and
-    // each copy also makes its descriptor set new. Keyed by content, a guest write cannot stale it: new
-    // contents hash elsewhere. Small buffers only (the hash+compare must cost less than the copy); off by
-    // default (AB cbdedupe, or LARECOMP_CB_DEDUPE=1) until the fixed-camera collection says it pays.
-    {
-        static int dedupe_env = -2;
-        if (dedupe_env == -2) { const char *e = getenv("LARECOMP_CB_DEDUPE"); dedupe_env = e ? atoi(e) != 0 : -1; }
-        int ab = AB("cbdedupe");
-        if ((ab >= 0 ? ab == 1 : dedupe_env == 1) && size >= 16 && size <= 2048) {
-            static struct { uint64_t seq, size, h; uint8_t data[2048]; VkSpan span; } tab[512];
-            const uint8_t *src = (const uint8_t *)(uintptr_t)r.addr;
-            uint64_t h = 1469598103934665603ull ^ size;
-            for (uint64_t i = 0; i < size; i++) h = (h ^ src[i]) * 1099511628211ull;
-            uint64_t seq = vk_pending_seq();
-            uint32_t home = (uint32_t)(h ^ (h >> 32)) & 511, slot = home;
-            for (uint32_t i = 0; i < 4; i++) {
-                uint32_t s2 = (home + i) & 511;
-                if (tab[s2].seq == seq && tab[s2].size == size && tab[s2].h == h && !memcmp(tab[s2].data, src, size)) {
-                    f8_cb_dedupe_hits++;
-                    f8_cb_dedupe_bytes += size;
-                    return ubo_span(tab[s2].span, size);
-                }
-                if (tab[s2].seq != seq) { slot = s2; break; }
-                slot = s2;  // (all four live with other contents: evict the last probed)
-            }
-            VkSpan sp = transient_copy_src(UP_CB, src, size, 256);
-            tab[slot].seq = seq, tab[slot].size = size, tab[slot].h = h, tab[slot].span = sp;
-            memcpy(tab[slot].data, src, size);
-            return ubo_span(sp, size);
-        }
-    }
     return ubo_span(guest_copy(r.addr, size, false), size);
 }
 
@@ -7536,7 +7428,6 @@ static bool ubo_direct(uint64_t addr, uint64_t size, VkDescriptorBufferInfo *out
 static CbwinBaseCache g_cbwin_cache;
 static void cbwin_cache_drop(void) { cbwin_base_reset(&g_cbwin_cache); }
 static _Atomic int cbwin_env = -2;
-static _Atomic int cbwin_session = -1;  // (fase10-cbwin) Settings.cb_window captured at session start
 static _Atomic int cbwin_snap_env = -1;
 
 // Constant buffers patched per draw (shader.h maxwell_cb_window). BOTW binds a 64 KB constant buffer, always at the
@@ -7544,9 +7435,7 @@ static _Atomic int cbwin_snap_env = -1;
 // or another of them) before nearly every draw. Each draw receives a submission-scoped transient snapshot (or shares
 // the submission's snapshot when UpdateUniformBuffer only writes inside the patched row window) plus the 16..1040-byte
 // patch buffer for its rows, keeping sync_lag and CPU writes race-free on both placed-heap and copy-mode GPUs (Mali).
-// LARECOMP_CB_WINDOW=1 / 0: force on / off (priority over the menu); else Video > "Constant-buffer window"
-// (Settings.cb_window, fase10-cbwin), captured once per session because shader translation depends on it
-// (MW_TF_CB_WINDOW) - toggling it applies when the game starts again; else default on for Mali copy mode.
+// LARECOMP_CB_WINDOW=1 / 0: force on / off; else default on for Mali copy mode only (on the Odin/Turnip it measured +2.58 ms GPU: no menu setting).
 // LARECOMP_AB=<frames>:cbwin alternates it.
 static bool cbwin_wanted(void) {
     int cur = atomic_load_explicit(&cbwin_env, memory_order_relaxed);
@@ -7555,30 +7444,11 @@ static bool cbwin_wanted(void) {
         cur = e ? (atoi(e) != 0) : -1;
         atomic_store_explicit(&cbwin_env, cur, memory_order_relaxed);
     }
-    int ses = atomic_load_explicit(&cbwin_session, memory_order_relaxed);
-    if (ses < 0) {
-        ses = g_settings.cb_window ? 1 : 0;
-        atomic_store_explicit(&cbwin_session, ses, memory_order_relaxed);
-    }
     bool gp = atomic_load_explicit(&gmem_placed, memory_order_relaxed);
     bool gc = atomic_load_explicit(&gcopy_mode, memory_order_relaxed);
-    bool on = cb_window_decide(cur, ses != 0, gp, gc, vk_driver_is_mali());
+    bool on = cb_window_decide(cur, gp, gc, vk_driver_is_mali());
     if (on) atomic_store_explicit(&cbwin_retire_armed, true, memory_order_release);
     return on;
-}
-// (fase13-cbwin-capture) The launcher inits the Vulkan device (ui_window_init -> vk_exec_init ->
-// cbwin_wanted) before the player can touch Video > "Constant-buffer window" on the start screen, so
-// the lazy capture above froze the previous process's ini value: toggling it off there and pressing
-// Play kept the window on for the whole session (Odin, amaral.40, 24/12/2026: toggle off in the photo,
-// cb ~1.06 MB + cbwin 73 KB/frame in the collection). boot() calls this after settings_load, before
-// any guest thread runs, so each game start captures the setting as it stands then. Shader cache keys
-// carry MW_TF_CB_WINDOW, so programs warmed in the launcher under the old value are not reused wrong.
-void cbwin_capture_session(void) {
-    const char *e = getenv("LARECOMP_CB_WINDOW");
-    int env = e ? (atoi(e) != 0) : -1;
-    atomic_store_explicit(&cbwin_env, env, memory_order_relaxed);
-    atomic_store_explicit(&cbwin_session, g_settings.cb_window ? 1 : 0, memory_order_relaxed);
-    LOG("[cbwin] session capture at game start: setting %d, env %d\n", g_settings.cb_window ? 1 : 0, env);
 }
 // (the update marks are guest addresses: a reboot's game puts other things there)
 RT_ON_RESET(ubo_inline_reset) {
@@ -7588,7 +7458,6 @@ RT_ON_RESET(ubo_inline_reset) {
     atomic_store_explicit(&ubo_marks.full, 0, memory_order_relaxed);
     atomic_fetch_add(&ubo_marks.gen, 1);
     atomic_store_explicit(&cbwin_env, -2, memory_order_relaxed);
-    atomic_store_explicit(&cbwin_session, -1, memory_order_relaxed);
     atomic_store_explicit(&cbwin_snap_env, -1, memory_order_relaxed);
     cbwin_base_reset(&g_cbwin_cache);
 }
@@ -9520,7 +9389,6 @@ void vk_exec_reset(void) {
     gwin_mode = false;
     gfast_win = (VkDescriptorBufferInfo){0};
     atomic_store_explicit(&cbwin_env, -2, memory_order_relaxed);
-    atomic_store_explicit(&cbwin_session, -1, memory_order_relaxed);
     atomic_store_explicit(&cbwin_snap_env, -1, memory_order_relaxed);
     atomic_store_explicit(&cbwin_retire_armed, false, memory_order_release);
     gmem_placed = false;
@@ -9617,35 +9485,6 @@ static void texture_info(int stage, ShaderInfo *si, int i, VkDescriptorImageInfo
             renderer_texture_scale(e->tex, &sc[0], &sc[1]);
             if (e->tex == scene_up.t && stage == 1) { view = scene_up_view(e); sc[0] = scene_up.sx; sc[1] = scene_up.sy; }
             wh[0] = e->tex->width; wh[1] = e->tex->height;
-            {   // (fase11-icones-uso) glyph discovery by use: upload-time logging never saw the atlas
-                // (resident before the menus; amaral.38: 1151/1297 lines one dynamic 47x47), so log
-                // UI-shaped textures a fragment draw samples into the presented image / RS_OUT target
-                // (HUD, title, pause, inventory), once per texture+content hash. Hashes only.
-                static int tp_use = -1;
-                if (tp_use < 0) tp_use = getenv("LARECOMP_TEXPATCH_LOG") ? 1 : 0;
-                TexBackend *tb = e->tex->backend;
-                NvnTexture *rt0 = st.rt.ncolor ? st.rt.color[0] : NULL;
-                if (stage == 1 && (tp_use || g_settings.pad_icons == PAD_ICONS_XBOX) && tb && rt0 &&
-                    (renderer_texture_presented(rt0) || vk_texture_scale_group(rt0) == RS_OUT) &&
-                    texpatch_use_candidate(e->tex, tb->dynamic, tb->gpu_owned, tb->presented || tb->scalable)) {
-                    static struct { NvnTexture *tex; uint64_t hash; } seen[512];
-                    static int nseen;
-                    bool dup = false;
-                    for (int k = 0; k < nseen; k++)
-                        if (seen[k].tex == e->tex && seen[k].hash == tb->data_hash) { dup = true; break; }
-                    if (!dup && nseen < 512) {
-                        seen[nseen].tex = e->tex; seen[nseen].hash = tb->data_hash; nseen++;
-                        LOG("[texpatch-use] frame %llu hash=%016llx %ux%u fmt %#x levels %u flags %#x "
-                            "target %ux%u label \"%s\"\\n",
-                            (unsigned long long)frame, (unsigned long long)tb->data_hash, e->tex->width,
-                            e->tex->height, e->tex->format, e->tex->levels, e->tex->flags, rt0->width,
-                            rt0->height, e->tex->label);
-                        if (nseen == 512)
-                            LOG("[texpatch-use] cap of 512 candidates reached at frame %llu\\n",
-                                (unsigned long long)frame);
-                    }
-                }
-            }
             for (int k = 0; k < nfeedback; k++)
                 if (e->tex == feedback_tex[k] && is_attachment_entry(e) && (st_->type == TEXTYPE_2D || st_->type == TEXTYPE_2D_ARRAY)) {
                     view = feedback_view[k];
@@ -9851,31 +9690,8 @@ static VkDescriptorSet stage_set_fast(Prog *p, VkDescriptorSetLayout layout, uin
     uint32_t slot = (uint32_t)(h1 ^ (h1 >> 32)) & 4095;
     if (!cache_off && ds_set_cache[slot].seq == seq && ds_set_cache[slot].h1 == h1 && ds_set_cache[slot].h2 == h2) {
         prof_set_hits++;
-        f8_set_hits++;
         return ds_set_cache[slot].ds;
     }
-    // (fase8) descprobe: linear probing past a collision instead of evicting the live set, as gprobe does
-    // for guest copies - a miss writes a whole descriptor set through the driver. Off by default (AB
-    // descprobe, or LARECOMP_DESC_PROBE=1) until the fixed-camera collection says it pays. The probe only
-    // reads slots of this submission; a set found past home is this submission's, written above.
-    {
-        static int probe_env = -2;
-        if (probe_env == -2) { const char *e = getenv("LARECOMP_DESC_PROBE"); probe_env = e ? atoi(e) != 0 : -1; }
-        int ab = AB("descprobe");
-        if (!cache_off && (ab >= 0 ? ab == 1 : probe_env == 1)) {
-            for (uint32_t i = 1; i < 4; i++) {
-                uint32_t s2 = (slot + i) & 4095;
-                if (ds_set_cache[s2].seq == seq && ds_set_cache[s2].h1 == h1 && ds_set_cache[s2].h2 == h2) {
-                    prof_set_hits++;
-                    f8_set_hits++;
-                    f8_desc_probe_hits++;
-                    return ds_set_cache[s2].ds;
-                }
-                if (ds_set_cache[s2].seq != seq) { slot = s2; break; }  // (a free slot: write there, evicting nobody)
-            }
-        }
-    }
-    f8_set_miss++;
     return stage_set_miss(layout, p, plan, val, n, seq, h1, h2, slot);
 }
 #endif
@@ -12316,7 +12132,6 @@ static void draw_(CmdRec *r, bool indexed) {
     pass_written |= draw_w;
     stat_draws++;
     cum_draws++;
-    f8_pass_draws++;  // (fase8: the open pass's size, classified at its end)
 }
 
 static void debug_draw(Prog *pr, CmdRec *r, bool indexed) {
@@ -13515,11 +13330,6 @@ void renderer_save_texture_tex(TexBackend *b, const char *path) {
 // SNAP_LARGE fresh copies in the odd stretches, in place in the even ones: feedback_snap_large_on), chunk (submissions
 // every 0.5 ms of translation instead of LARECOMP_VK_CHUNK_US). -1: not under test.
 int vk_ab(const char *what) {
-    {   // (fase4) the automatic collection's sequence over the env A/B, while it records
-        extern int diag_collect_ab(const char *what);
-        int c = diag_collect_ab(what);
-        if (c != -2) return c;
-    }
     int n = ab_n;
     static char w[32];
     if (n < 0) {

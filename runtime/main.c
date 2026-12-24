@@ -214,9 +214,6 @@ static void boot(const char *root) {
     if (!native_on() && !gamelib_load(root, why, sizeof why)) FATAL("%s\n", why);
     loader_load(exefs);
     { extern void settings_load(void); settings_load(); }
-#ifdef __ANDROID__
-    { extern void cbwin_capture_session(void); cbwin_capture_session(); }  // (fase13: capture Video > cb window as it stands at game start, not at launcher init)
-#endif
     { extern void benchmark_boot(void); benchmark_boot(); }
     { extern void coop_session_boot(void); coop_session_boot(); }  // (which save the game mounts: coop_session.c)
     kernel_init();

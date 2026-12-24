@@ -1676,10 +1676,10 @@ static int vk_between_target(void) {
     return fps > 0 ? fps : vk_between_fps();
 }
 
-// (hle/benchmark.c, diag.c's collection gate, vk_between_fps) the screen's refresh rate now. The panel's real
+// (hle/benchmark.c, vk_between_fps) the screen's refresh rate now. The panel's real
 // rate from Java (Display.getMode), not SDL's current mode: on the Odin 2 Portal SDL stayed at 60 Hz after
 // preferredDisplayModeId switched the panel to 120 (amaral.32 log 2026-12-20: vsync 8.333 ms from 22:09:54 to
-// the end, SDL still 60), so 40 / 45 fell to 30 and the collection gate aborted on a 120 Hz screen. SDL is the
+// the end, SDL still 60), so 40 / 45 fell to 30 on a 120 Hz screen. SDL is the
 // fallback when Java has no answer; a disagreement is logged once per pair.
 double vk_display_hz(void) {
     extern float plat_display_hz(void);

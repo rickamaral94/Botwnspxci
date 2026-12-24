@@ -69,9 +69,6 @@ void bind_settings_save(FILE *f);
 int bind_slot_from_name(const char *name);
 int bind_pad_from_name(const char *name);
 
-// Button prompts (runtime/nvn/texpatch.c): the controller button now driving Switch input `slot` (BIND_A..)
-int bind_prompt_host(int slot);
-
 #ifdef __cplusplus
 }
 #endif

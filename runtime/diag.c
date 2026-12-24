@@ -29,8 +29,6 @@
 #include <dlfcn.h>
 
 #include "platform.h"
-#include "settings.h"  // (fase7: the scale collection alternates g_settings.shadow_scale)
-#include "nvn/output_scale.h"  // (fase7: its forced scene share)
 
 #define LOG(...) fprintf(stderr, __VA_ARGS__)
 
@@ -256,7 +254,7 @@ void diag_pop_(void) {
 }
 
 // ---------------------------------------------------------------- frames
-#define FMAX 65536  // (fase4: a 420 s collection at 120 shown a second)
+#define FMAX 65536  // (a long measurement at 120 shown a second)
 static uint64_t f_interval[FMAX], f_acquire[FMAX], f_present[FMAX], f_gpu[FMAX], f_comp[FMAX];
 static uint64_t f_shown[FMAX], f_last_shown;  // (the intervals between images as the compositor showed them)
 static uint8_t f_shown_flags[FMAX];  // (1, and 4 with the compared feature on)
@@ -307,348 +305,6 @@ static int ab_cl_samples[2];
 static uint64_t f_last_rcpu, f_last_mcpu;
 
 void diag_request(int seconds);
-// ---------------------------------------------------------------- automatic A/B collection (fase4/fase6/fase7/fase8-odin-60)
-// One request, the whole scripted sequence while the player just plays the route. The full collection is
-// baseline, A/B/A per flag, baseline again. The focused collection (fase6) validates only narrowbar and
-// storedc - the two promising deltas in the amaral.33 log - separately and together, in forward then
-// reverse condition order, so a linear drift in scene, clocks or heat cancels in each condition's mean
-// position. The scale collection (fase7) holds the camera still and alternates what reallocates - shadow
-// resolution and the internal resolution's share of Match - in the same forward-then-reverse shape, so
-// the reallocation hitch lands in the warm-up. Fixed windows; the first 2 s of each are warm-up (flagged,
-// left out of the summary) so a switch's transition never contaminates a side. Every real frame is tagged
-// with its window (RfRow.win), the [fase1-diag] counters are snapshotted at each boundary, and the report
-// ends with a summary per window plus one collection file beside it, named as the collections in
-// docs/logs/coletas-odin/. Nothing is sent anywhere, and no sequence changes any default.
-#define COLLECT_WARM_NS 2000000000ull
-static const char *const collect_flags[] = {"fblarge", "narrowbar", "bind1", "gprobe",
-                                            "postint", "tilesplit", "storedc", "sgsrcas"};
-#define COLLECT_NFLAGS ((int)(sizeof collect_flags / sizeof collect_flags[0]))
-#define COLLECT_FULL_NWIN (2 + 3 * COLLECT_NFLAGS)  // baseline + A/B/A per flag + baseline
-// Focused conditions as a mask: bit 0 narrowbar, bit 1 storedc. Forward block, then the exact reverse:
-// off, narrowbar, storedc, both | both, storedc, narrowbar, off. Each condition's two windows have the
-// same mean position (4.5 of 8), cancelling first-order time/scene drift between conditions.
-static const uint8_t collect_focus_mask[] = {0, 1, 2, 3, 3, 2, 1, 0};
-#define COLLECT_FOCUS_NWIN ((int)(sizeof collect_focus_mask / sizeof collect_focus_mask[0]))
-// Scale conditions (fase7): shadow percent (g_settings.shadow_scale) and the internal resolution's forced
-// share of the Match-display scene (output_scale_set_scene_share_override; 1 = Match). Forward block then
-// the exact reverse, as the focused sequence: each condition's two windows share the same mean position
-// (5.5 of 12). 15 s windows (13 s useful): 180 s with the camera held still.
-static const struct { int shadow; double share; const char *label; } collect_scale_cond[] = {
-    {100, 1.00, "base (100/100)"}, {75, 1.00, "shadow 75"}, {50, 1.00, "shadow 50"},
-    {100, 0.90, "res 90%"},        {100, 0.80, "res 80%"},   {100, 0.70, "res 70%"},
-};
-#define COLLECT_SCALE_NCOND ((int)(sizeof collect_scale_cond / sizeof collect_scale_cond[0]))
-#define COLLECT_SCALE_NWIN (2 * COLLECT_SCALE_NCOND)
-static int collect_scale_cond_of_win(int w) {
-    return w < COLLECT_SCALE_NCOND ? w : COLLECT_SCALE_NWIN - 1 - w;
-}
-// Draw conditions (fase8): the fixed cost per draw and per pass, camera held still as in the scale
-// collection. Mask bits over collect_draw_flags; fx_off turns the Video > Effects toggles off for that
-// window (what the post effects cost, measured instead of guessed). Forward block then the exact
-// reverse, 15 s windows: 180 s. descprobe/cbdedupe are new flags (exec.c); bind1 is fase1's, only ever
-// measured on a moving route. Nothing here changes a default.
-static const char *const collect_draw_flags[] = {"descprobe", "cbdedupe", "bind1", "inatt", "narrowbar"};
-#define COLLECT_NDRAWFLAGS ((int)(sizeof collect_draw_flags / sizeof collect_draw_flags[0]))
-static const struct { int mask; bool fx_off; const char *label; } collect_draw_cond[] = {
-    {0, false, "base"},        {1, false, "descprobe"}, {2, false, "cbdedupe"},
-    {4, false, "bind1"},       {0, true, "effects off"}, {7, false, "all three"},
-    // (fase12) local tile read: colour targets read as input attachments in the same pass (rpcompat.c
-    // vk_feedback_input_att, exec.c AB("inatt")), alone and with narrow barriers. Camera still, as above.
-    {8, false, "inputatt"},    {24, false, "inputatt+narrowbar"},
-};
-#define COLLECT_DRAW_NCOND ((int)(sizeof collect_draw_cond / sizeof collect_draw_cond[0]))
-#define COLLECT_DRAW_NWIN (2 * COLLECT_DRAW_NCOND)
-static int collect_draw_cond_of_win(int w) {
-    return w < COLLECT_DRAW_NCOND ? w : COLLECT_DRAW_NWIN - 1 - w;
-}
-#define COLLECT_MAX_NWIN COLLECT_FULL_NWIN
-enum { COLLECT_FULL, COLLECT_FOCUS, COLLECT_SCALE, COLLECT_DRAW };
-static int g_collect_mode;  // COLLECT_*: which sequence is armed/recording
-static int collect_nwin(void) {
-    return g_collect_mode == COLLECT_FOCUS ? COLLECT_FOCUS_NWIN
-           : g_collect_mode == COLLECT_SCALE ? COLLECT_SCALE_NWIN
-           : g_collect_mode == COLLECT_DRAW  ? COLLECT_DRAW_NWIN
-                                             : COLLECT_FULL_NWIN;
-}
-// Full window w: 0 and last the baselines (30 s, no flag); else flag (w-1)/3, side (w-1)%3 (0 A, 1 B, 2 A), 15 s.
-// Focused windows are all 30 s (28 s useful after warm-up, against 13 s in the full sequence); scale, 15 s.
-static int collect_win_secs(int w) {
-    if (g_collect_mode == COLLECT_SCALE || g_collect_mode == COLLECT_DRAW) return 15;
-    return g_collect_mode == COLLECT_FOCUS || w == 0 || w == COLLECT_FULL_NWIN - 1 ? 30 : 15;
-}
-static const char *collect_win_flag(int w) {
-    return g_collect_mode != COLLECT_FULL || w == 0 || w == COLLECT_FULL_NWIN - 1 ? NULL : collect_flags[(w - 1) / 3];
-}
-static int collect_win_side(int w) {
-    if (g_collect_mode == COLLECT_FOCUS) return w >= 0 && w < COLLECT_FOCUS_NWIN && collect_focus_mask[w] ? 1 : 0;
-    if (g_collect_mode == COLLECT_SCALE)
-        return w >= 0 && w < COLLECT_SCALE_NWIN && collect_scale_cond_of_win(w) ? 1 : 0;
-    if (g_collect_mode == COLLECT_DRAW)
-        return w >= 0 && w < COLLECT_DRAW_NWIN && collect_draw_cond_of_win(w) ? 1 : 0;
-    return w == 0 || w == COLLECT_FULL_NWIN - 1 ? -1 : (w - 1) % 3 == 1 ? 1 : 0;
-}
-static int collect_total_secs(void) {
-    int t = 0;
-    for (int w = 0; w < collect_nwin(); w++) t += collect_win_secs(w);
-    return t;
-}
-volatile int g_collect_active;          // (exec.c AB(): a collection is recording)
-volatile int g_collect_draw_active;     // (fase8: exec.c turns its per-category CPU timing on while this records)
-static _Atomic int g_collect_want;      // requested, waiting for gameplay (diag state 1)
-static _Atomic int g_collect_stop_req;  // (the menu, any thread; diag_present acts on it)
-static int g_collect_win = -1;          // the window recording now (-1: none)
-static uint64_t g_collect_win_t0;       // its start (now_fn)
-static int g_collect_done_win;          // windows finished (the summary's reach; a stop ends it early)
-static bool g_collect_partial;          // stopped early
-static char g_collect_gate[160];        // the 120 Hz gate's reading, for the report
-#define F1_N 38  // (vulkan/exec.c vk_fase1_counters, in this order; fase8 appended the last fourteen)
-static const char *const f1_name[F1_N] = {
-    "bind_layout", "bind_sets", "bind_offs_v", "bind_offs_f", "bind_offs_both", "bind_ndyn", "bind_first",
-    "bind_partial", "narrow_barriers", "gcopy_collisions", "gcopy_collision_kb", "gcopy_active_full",
-    "gcopy_probe_hits", "att_color", "att_depth", "att_load", "att_clear", "att_store", "rt_mutable_nolist",
-    "rt_view_fallbacks", "tile_defer", "tile_mrt_splits", "store_dc", "store_dc_cand",
-    // (fase8) descriptor-set cache, cbuf content dedupe, pass sizes, and the render thread's CPU time by
-    // category in microseconds (prof_*: only while the draw collection records, or LARECOMP_VK_PROF)
-    "set_hits", "set_miss", "desc_probe_hits", "cb_dedupe_hits", "cb_dedupe_kb", "pass_empty",
-    "pass_1draw", "pass_le4draw", "cpu_draw_us", "cpu_sets_us", "cpu_vtx_us", "cpu_tex_us",
-    "cpu_pre_us", "cpu_submit_us"};
-// (fb_large is its own pair, after these: exec.c appends copies/draws - see vk_fase1_counters)
-static uint64_t g_collect_snap[COLLECT_MAX_NWIN + 1][F1_N + 2];
-static bool g_collect_snap_ok;
-#if defined(__ANDROID__) && !defined(DIAG_TESTING)
-extern int vk_fase1_counters(uint64_t *c, int n);
-#endif
-static void collect_snapshot(int boundary) {
-    if (boundary < 0 || boundary > collect_nwin()) return;
-#if defined(__ANDROID__) && !defined(DIAG_TESTING)
-    g_collect_snap_ok = vk_fase1_counters(g_collect_snap[boundary], F1_N + 2) == F1_N + 2;
-#else
-    memset(g_collect_snap[boundary], 0, sizeof g_collect_snap[boundary]);
-#endif
-}
-static void collect_condition_label(int mask, char *buf, size_t n) {
-    snprintf(buf, n, "%s", mask == 0 ? "off" : mask == 1 ? "narrowbar" : mask == 2 ? "storedc" : "narrowbar+storedc");
-}
-static void collect_win_label(int w, char *buf, size_t n) {
-    if (g_collect_mode == COLLECT_FOCUS) {
-        collect_condition_label(w >= 0 && w < COLLECT_FOCUS_NWIN ? collect_focus_mask[w] : 0, buf, n);
-        return;
-    }
-    if (g_collect_mode == COLLECT_SCALE) {
-        snprintf(buf, n, "%s",
-                 collect_scale_cond[w >= 0 && w < COLLECT_SCALE_NWIN ? collect_scale_cond_of_win(w) : 0].label);
-        return;
-    }
-    if (g_collect_mode == COLLECT_DRAW) {
-        snprintf(buf, n, "%s",
-                 collect_draw_cond[w >= 0 && w < COLLECT_DRAW_NWIN ? collect_draw_cond_of_win(w) : 0].label);
-        return;
-    }
-    const char *f = collect_win_flag(w);
-    if (!f) snprintf(buf, n, "baseline%s", w == 0 ? "" : " (final)");
-    else snprintf(buf, n, "%s %s", f, collect_win_side(w) ? "B (on)" : "A (off)");
-}
-// (fase7) the scale collection's hold on the settings: the originals, taken at the first window (not at
-// the request - the player may still change them in the launcher), and put back when the sequence ends,
-// is stopped early or is superseded. Nothing is ever saved to the ini, so a process death mid-collection
-// also leaves the player's settings as they were. Shadows are forced on while it runs (a base window
-// with them off would measure nothing) and restored with the rest; Internal resolution itself is never
-// touched - the forced share sits over it, Dynamic included, and clearing the share is the restore.
-static int g_scale_saved_shadow;
-static bool g_scale_saved_shadows, g_scale_applied;
-static char g_scale_note[256];  // (the report header: what was saved, and any env override in the way)
-static void collect_scale_restore(const char *why) {
-    if (!g_scale_applied) return;
-    g_settings.shadow_scale = g_scale_saved_shadow;
-    g_settings.shadows = g_scale_saved_shadows;
-    output_scale_set_scene_share_override(0);
-    g_scale_applied = false;
-    LOG("[collect] scale: shadow_scale=%d shadows=%d and the internal resolution restored (%s)\n",
-        g_settings.shadow_scale, g_settings.shadows ? 1 : 0, why);
-}
-static void collect_scale_apply(int w) {
-    if (!g_scale_applied) {
-        g_scale_saved_shadow = g_settings.shadow_scale;
-        g_scale_saved_shadows = g_settings.shadows;
-        g_scale_applied = true;
-        // LARECOMP_SHADOW_SCALE sits over g_settings.shadow_scale in textures.c: with it set, the shadow
-        // windows would all run at the env's value and the summary would lie - say so in the file itself.
-        // (LARECOMP_SCALE needs no warning: the forced share sits over it.)
-        snprintf(g_scale_note, sizeof g_scale_note,
-                 "saved: shadow_scale=%d shadows=%d res_mode=%d (restored at the end, never saved)%s",
-                 g_scale_saved_shadow, g_scale_saved_shadows ? 1 : 0, g_settings.res_mode,
-                 getenv("LARECOMP_SHADOW_SCALE")
-                     ? "; WARNING LARECOMP_SHADOW_SCALE is set and overrides the shadow windows"
-                     : "");
-        LOG("[collect] scale: %s\n", g_scale_note);
-    }
-    int c = collect_scale_cond_of_win(w);
-    g_settings.shadows = true;
-    g_settings.shadow_scale = collect_scale_cond[c].shadow;
-    output_scale_set_scene_share_override(collect_scale_cond[c].share);
-    LOG("[collect] scale: window %d applies shadow %d, internal resolution %.0f%% of Match\n", w + 1,
-        collect_scale_cond[c].shadow, collect_scale_cond[c].share * 100);
-}
-// (fase8) the draw collection's hold on the Video > Effects toggles, as the scale collection holds the
-// shadow settings: originals taken at the first window, restored at the end/stop/supersede, never saved.
-static bool g_draw_saved_fx[5], g_draw_applied;
-static void collect_draw_restore(const char *why) {
-    if (!g_draw_applied) return;
-    g_settings.bloom = g_draw_saved_fx[0];
-    g_settings.depth_of_field = g_draw_saved_fx[1];
-    g_settings.ambient_occlusion = g_draw_saved_fx[2];
-    g_settings.local_lights = g_draw_saved_fx[3];
-    g_settings.light_shafts = g_draw_saved_fx[4];
-    g_draw_applied = false;
-    LOG("[collect] draw: Video > Effects restored (%s)\n", why);
-}
-static void collect_draw_apply(int w) {
-    if (!g_draw_applied) {
-        g_draw_saved_fx[0] = g_settings.bloom;
-        g_draw_saved_fx[1] = g_settings.depth_of_field;
-        g_draw_saved_fx[2] = g_settings.ambient_occlusion;
-        g_draw_saved_fx[3] = g_settings.local_lights;
-        g_draw_saved_fx[4] = g_settings.light_shafts;
-        g_draw_applied = true;
-    }
-    bool off = collect_draw_cond[collect_draw_cond_of_win(w)].fx_off;
-    g_settings.bloom = off ? false : g_draw_saved_fx[0];
-    g_settings.depth_of_field = off ? false : g_draw_saved_fx[1];
-    g_settings.ambient_occlusion = off ? false : g_draw_saved_fx[2];
-    g_settings.local_lights = off ? false : g_draw_saved_fx[3];
-    g_settings.light_shafts = off ? false : g_draw_saved_fx[4];
-}
-static void collect_win_begin(int w, uint64_t now) {
-    char label[64];
-    collect_win_label(w, label, sizeof label);
-    if (g_collect_mode == COLLECT_SCALE) collect_scale_apply(w);
-    if (g_collect_mode == COLLECT_DRAW) collect_draw_apply(w);
-    g_collect_win = w, g_collect_win_t0 = now;
-    collect_snapshot(w);
-    LOG("[collect] window %d/%d START %s (%d s, first 2 s warm-up)\n", w + 1, collect_nwin(), label,
-        collect_win_secs(w));
-}
-static void collect_win_end(int w) {
-    char label[64];
-    collect_win_label(w, label, sizeof label);
-    collect_snapshot(w + 1);
-    g_collect_done_win = w + 1;
-    LOG("[collect] window %d/%d END %s\n", w + 1, collect_nwin(), label);
-}
-static void diag_request_collect_mode(int mode) {
-    int st = atomic_load(&g_state);
-    if (st == 1 || st == 2 || st == 3) return;
-    collect_scale_restore("superseded by a new request");  // (a stale hold, if any: never carry it over)
-    collect_draw_restore("superseded by a new request");
-    atomic_store(&g_collect_stop_req, 0);
-    g_collect_mode = mode;
-    g_collect_win = -1, g_collect_done_win = 0, g_collect_partial = false, g_collect_gate[0] = 0;
-    g_scale_note[0] = 0;
-    diag_request(collect_total_secs());
-    atomic_store(&g_collect_want, 1);  // (after: diag_request clears it; the 5 s gameplay wait covers the gap)
-    LOG("[collect] %s collection requested: %d windows, %d s of gameplay\n",
-        mode == COLLECT_FOCUS   ? "focused A/B"
-        : mode == COLLECT_SCALE ? "scale (shadows + resolution)"
-        : mode == COLLECT_DRAW  ? "draw cost (fixed camera)"
-                                : "automatic A/B",
-        collect_nwin(), collect_total_secs());
-}
-void diag_request_collect(void) { diag_request_collect_mode(COLLECT_FULL); }
-void diag_request_collect_focus(void) { diag_request_collect_mode(COLLECT_FOCUS); }
-void diag_request_collect_scale(void) { diag_request_collect_mode(COLLECT_SCALE); }
-void diag_request_collect_draw(void) { diag_request_collect_mode(COLLECT_DRAW); }
-void diag_collect_stop(void) {
-    if (atomic_load(&g_collect_want) && atomic_load(&g_state) == 1) {  // still waiting: cancel outright
-        atomic_store(&g_collect_want, 0);
-        atomic_store(&g_state, 0);
-        g_diag_armed = 0;
-        snprintf(g_done_msg, sizeof g_done_msg, "collection cancelled");
-        atomic_store(&g_state, 4);
-        LOG("[collect] cancelled while waiting for gameplay\n");
-        return;
-    }
-    if (g_collect_active) atomic_store(&g_collect_stop_req, 1);
-}
-int diag_collect_state(char *msg, size_t n) {
-    if (msg && n) msg[0] = 0;
-    if (g_collect_active) {
-        if (msg && n) {
-            char label[64];
-            collect_win_label(g_collect_win < 0 ? 0 : g_collect_win, label, sizeof label);
-            uint64_t end = g_collect_win_t0 + (uint64_t)collect_win_secs(g_collect_win < 0 ? 0 : g_collect_win) * 1000000000ull;
-            uint64_t now = now_fn();
-            snprintf(msg, n, "window %d/%d %s, %d s left", g_collect_win + 1, collect_nwin(), label,
-                     end > now ? (int)((end - now) / 1000000000ull) + 1 : 0);
-        }
-        return 2;
-    }
-    if (atomic_load(&g_collect_want)) return 1;
-    if (g_collect_done_win > 0 || g_collect_gate[0]) {
-        if (msg && n) snprintf(msg, n, "%s", g_done_msg);
-        return 3;
-    }
-    return 0;
-}
-int diag_collect_ab(const char *what) {
-    if (!g_collect_active) return -2;
-    if (!what) return -1;
-    int w = g_collect_win;
-    if (g_collect_mode == COLLECT_DRAW) {
-        int mask = w >= 0 && w < COLLECT_DRAW_NWIN ? collect_draw_cond[collect_draw_cond_of_win(w)].mask : 0;
-        for (int i = 0; i < COLLECT_NDRAWFLAGS; i++)
-            if (!strcmp(what, collect_draw_flags[i])) return (mask >> i) & 1;
-        // (the older listed flags stay forced off, bind1 included above; defaults untouched)
-        for (int i = 0; i < COLLECT_NFLAGS; i++)
-            if (!strcmp(what, collect_flags[i])) return 0;
-        return -1;
-    }
-    // (fase8: the draw flags never leak into the older sequences through a default or the env)
-    if (!strcmp(what, "descprobe") || !strcmp(what, "cbdedupe")) return 0;
-    if (g_collect_mode == COLLECT_SCALE) {
-        // (every listed flag forced off, narrowbar/storedc included: the scale is the only variable;
-        // their defaults outside the collection are untouched, as in the focused sequence)
-        for (int i = 0; i < COLLECT_NFLAGS; i++)
-            if (!strcmp(what, collect_flags[i])) return 0;
-        return -1;
-    }
-    if (g_collect_mode == COLLECT_FOCUS) {
-        int mask = w >= 0 && w < COLLECT_FOCUS_NWIN ? collect_focus_mask[w] : 0;
-        if (!strcmp(what, "narrowbar")) return mask & 1;
-        if (!strcmp(what, "storedc")) return (mask >> 1) & 1;
-        // (the other listed flags stay forced off, isolating the two under test; defaults untouched)
-        for (int i = 0; i < COLLECT_NFLAGS; i++)
-            if (!strcmp(what, collect_flags[i])) return 0;
-        return -1;
-    }
-    const char *f = w >= 0 ? collect_win_flag(w) : NULL;
-    for (int i = 0; i < COLLECT_NFLAGS; i++)
-        if (!strcmp(what, collect_flags[i])) return f && !strcmp(what, f) ? collect_win_side(w) : 0;
-    return -1;  // not in the sequence: no override, and the env A/B stays ignored while collecting
-}
-// (diag_present, the recording's first frame) the 120 Hz gate: in the 40/45 mode a 60 Hz screen paces the game
-// to 30 and contaminates every window (the amaral.30 baseline), so the collection refuses to start there.
-// Returns false when it aborted (the state is done, the reason in g_done_msg and the log).
-static bool collect_gate(void) {
-    double hz = 0;
-    int mode = -1;
-#if defined(__ANDROID__) && !defined(DIAG_TESTING)
-    { extern double vk_display_hz(void); hz = vk_display_hz(); }
-    { extern int fps_mode_now(void); mode = fps_mode_now(); }
-#endif
-    snprintf(g_collect_gate, sizeof g_collect_gate, "screen %.0f Hz, frame-rate mode %d%s", hz, mode,
-             mode == 4 ? " (40/45)" : "");
-    LOG("[collect] gate: %s\n", g_collect_gate);
-    if (mode == 4 && hz > 0 && hz < 90) {
-        snprintf(g_done_msg, sizeof g_done_msg,
-                 "collection aborted: screen at %.0f Hz in 40/45 mode (needs 120 Hz) - send this log", hz);
-        LOG("[collect] ABORT: %s\n", g_done_msg);
-        atomic_store(&g_collect_want, 0);
-        g_diag_armed = 0;
-        atomic_store(&g_state, 4);
-        return false;
-    }
-    return true;
-}
 // Another thread's CPU clock by its tid (Linux: the per-thread scheduler clock, as pthread_getcpuclockid makes it)
 static uint64_t tid_cpu(int tid) {
     struct timespec ts;
@@ -669,8 +325,8 @@ static const char *const rc_name[RC_N] = {"draws", "passes", "flushes", "dispatc
                                           "inplace_breaks", "feedback_copies", "gpu_wait_us", "submit_us", "guest_reused_kb",
                                           "up_cb_kb", "up_vertex_kb", "up_index_kb", "up_gmem_kb", "up_cbwin_kb", "up_texture_kb",
                                           "up_other_kb"};
-#define RF_MAX 32768  // (fase4: a 420 s collection at 40 real frames a second)
-typedef struct { uint32_t dt_us, rcpu_us, mcpu_us, gpu_us, t_ms; uint32_t c[RC_N]; uint8_t flags, win; } RfRow;  // flags: 1 play, 4 A/B on, 8 warm-up; win: the collection window (255: none); t_ms: from the recording start
+#define RF_MAX 32768  // (a long measurement at 40 real frames a second)
+typedef struct { uint32_t dt_us, rcpu_us, mcpu_us, gpu_us, t_ms; uint32_t c[RC_N]; uint8_t flags; } RfRow;  // flags: 1 play, 4 A/B on, 8 warm-up; t_ms: from the recording start
 static RfRow *rf_rows;
 static int rf_nrows, rf_ncounters;  // (rf_ncounters: how many of c[] the runtime fills; 0: none)
 static uint64_t rf_lt, rf_lrcpu, rf_lmcpu, rf_lgpu, rf_lc[RC_N];
@@ -692,7 +348,6 @@ void diag_request_ab(int seconds) {
 
 void diag_request(int seconds) {
     if (atomic_load(&g_state) == 1 || atomic_load(&g_state) == 2 || atomic_load(&g_state) == 3) return;
-    atomic_store(&g_collect_want, 0);
     memset(ab_cl_sum, 0, sizeof ab_cl_sum), memset(ab_cl_samples, 0, sizeof ab_cl_samples);
     ab_on_frames = ab_on_active = 0, memset(ab_real, 0, sizeof ab_real), memset(ab_ns, 0, sizeof ab_ns), ab_t = 0, rf_n = rf_ns = 0;
     gpu_mhz_min = gpu_mhz_max = 0, gpu_mhz_sum = 0, gpu_mhz_n = 0;
@@ -774,12 +429,6 @@ void diag_real_frame(void) {
             uint64_t rec_t0 = atomic_load(&win_t0);
             r->t_ms = rec_t0 != ~0ull && now >= rec_t0 ? rf_u32((now - rec_t0) / 1000000ull) : 0;
             r->flags = (uint8_t)((diag_in_gameplay() ? 1 : 0) | (g_diag_ab == 1 ? 4 : 0) | (ab_warm ? 8 : 0));
-            r->win = 255;
-            if (g_collect_active && g_collect_win >= 0) {  // (fase4: the window, its side, its warm-up)
-                r->win = (uint8_t)g_collect_win;
-                if (collect_win_side(g_collect_win) == 1) r->flags |= 4;
-                if (now - g_collect_win_t0 < COLLECT_WARM_NS) r->flags |= 8;
-            }
         }
         rf_lt = now, rf_lrcpu = rcpu, rf_lmcpu = mcpu, rf_lgpu = gpu;
         memcpy(rf_lc, c, sizeof rf_lc);
@@ -803,7 +452,6 @@ void diag_present(uint64_t acquire_ns, uint64_t present_ns) {
         if (!since) since = now;
         if (now - since < 5000000000ull) return;
         since = 0;
-        if (atomic_load(&g_collect_want) && !collect_gate()) return;  // (fase4: 60 Hz in 40/45 aborts, state done)
         {   // (what a move costs: two clock reads and the bookkeeping, for the overhead line)
             uint64_t a = clock_now();
             for (int i = 0; i < 1000; i++) (void)now_fn();
@@ -824,12 +472,6 @@ void diag_present(uint64_t acquire_ns, uint64_t present_ns) {
         f_last_rcpu = thread_cpu(), f_last_mcpu = tid_cpu(atomic_load(&g_main_tid));
         atomic_store(&g_state, 2);
         LOG("[diag] recording %d s from here%s\n", g_seconds, g_ab_want ? " (the compared feature alternating every 10 s)" : "");
-        if (atomic_load(&g_collect_want)) {
-            atomic_store(&g_collect_want, 0);
-            g_collect_active = 1;
-            g_collect_draw_active = g_collect_mode == COLLECT_DRAW;
-            collect_win_begin(0, now);
-        }
         return;
     }
     if (st != 2) return;
@@ -918,37 +560,7 @@ void diag_present(uint64_t acquire_ns, uint64_t present_ns) {
         int n = atomic_load(&g_nslots);
         for (int i = 0; i < n && i < SLOTS; i++) if (g_slots[i].live) arm_timer(g_slots[i].timer, on);
     }
-    if (g_collect_active) {  // (fase4: the sequence's windows, on the render thread like the rest of diag)
-        if (atomic_load(&g_collect_stop_req)) {
-            atomic_store(&g_collect_stop_req, 0);
-            g_collect_partial = true;
-            if (g_collect_win >= 0) collect_win_end(g_collect_win);
-            g_collect_active = 0;
-            g_collect_draw_active = 0;
-            collect_scale_restore("stopped early");
-            collect_draw_restore("stopped early");
-            atomic_store(&win_t1, now);  // (the report below, with the windows finished so far)
-            LOG("[collect] stopped early: %d of %d windows\n", g_collect_done_win, collect_nwin());
-        } else if (g_collect_win >= 0 &&
-                   now >= g_collect_win_t0 + (uint64_t)collect_win_secs(g_collect_win) * 1000000000ull) {
-            int w = g_collect_win;
-            collect_win_end(w);
-            // (absolute schedule: each window starts where the last was due, no drift against win_t1)
-            if (w + 1 < collect_nwin())
-                collect_win_begin(w + 1, g_collect_win_t0 + (uint64_t)collect_win_secs(w) * 1000000000ull);
-            else {
-                g_collect_active = 0;
-                g_collect_draw_active = 0;
-                collect_scale_restore("sequence finished");
-                collect_draw_restore("sequence finished");
-            }
-        }
-    }
     if (now >= atomic_load(&win_t1)) {
-        g_collect_active = 0;
-        g_collect_draw_active = 0;
-        collect_scale_restore("recording ended");  // (safety net: the normal paths already restored)
-        collect_draw_restore("recording ended");
         int n = atomic_load(&g_nslots);
         for (int i = 0; i < n && i < SLOTS; i++) if (g_slots[i].live) arm_timer(g_slots[i].timer, false);
         g_diag_ab = -1;  // (the feature back to its normal state)
@@ -1233,14 +845,13 @@ static void rf_report(void) {
 static void rf_csv(const char *path) {
     FILE *f = rf_nrows ? fopen(path, "w") : NULL;
     if (!f) return;
-    fprintf(f, "frame,window,t_ms,gameplay,ab_on,warmup,frame_us,render_cpu_us,main_cpu_us,gpu_busy_us");
+    fprintf(f, "frame,t_ms,gameplay,ab_on,warmup,frame_us,render_cpu_us,main_cpu_us,gpu_busy_us");
     for (int c = 0; c < RC_N; c++) fprintf(f, ",%s", rc_name[c]);
     fprintf(f, "\n");
     for (int i = 0; i < rf_nrows; i++) {
         const RfRow *r = &rf_rows[i];
-        fprintf(f, "%d,%u,%u,%d,%d,%d,%u,%u,%u,%u", i, r->win, r->t_ms, r->flags & 1, (r->flags >> 2) & 1,
-                (r->flags >> 3) & 1, r->dt_us, r->rcpu_us,
-                r->mcpu_us, r->gpu_us);
+        fprintf(f, "%d,%u,%d,%d,%d,%u,%u,%u,%u", i, r->t_ms, r->flags & 1, (r->flags >> 2) & 1,
+                (r->flags >> 3) & 1, r->dt_us, r->rcpu_us, r->mcpu_us, r->gpu_us);
         for (int c = 0; c < RC_N; c++) {
             if (c < rf_ncounters) fprintf(f, ",%u", r->c[c]);
             else fprintf(f, ",na");
@@ -1251,305 +862,6 @@ static void rf_csv(const char *path) {
     LOG("[diag] %d real frames -> %s\n", rf_nrows, path);
 }
 
-
-// (fase4/fase6/fase7) the collection's summary: one line per window from the tagged real frames
-// (gameplay, warm-up left out), its hitch counts and worst frames, the [fase1-diag] counters' delta
-// across the window, and the same text in one collection file beside the report, named as
-// docs/logs/coletas-odin/ names them, ready to upload or share. The focused and scale sequences also
-// pool each condition's two windows against their base; the scale pool adds a draws-adjusted GPU (see
-// below). Nothing is sent anywhere.
-static char g_collect_file[1200];
-static double collect_pct(const uint32_t *v, int n, double p) {
-    if (n <= 0) return 0;
-    uint64_t *c = malloc(sizeof *c * (size_t)n);
-    if (!c) return 0;
-    for (int i = 0; i < n; i++) c[i] = v[i];
-    double r = percentile(c, n, p);
-    free(c);
-    return r;
-}
-static void collect_report(const char *ctx) {
-    if (!g_collect_done_win && !g_collect_gate[0]) return;
-    char *text = NULL;
-    size_t text_n = 0;
-    FILE *m = open_memstream(&text, &text_n);
-    if (!m) return;
-    time_t tnow = time(NULL);
-    struct tm tm;
-    localtime_r(&tnow, &tm);
-    const char *ver = "";
-#if defined(__ANDROID__) && !defined(DIAG_TESTING)
-    { extern const char *launcher_app_version(void) __attribute__((weak));
-      if (launcher_app_version) ver = launcher_app_version(); }
-#endif
-    fprintf(m, "===== %s collection (%s): %d of %d windows%s\n",
-            g_collect_mode == COLLECT_FOCUS   ? "focused A/B"
-            : g_collect_mode == COLLECT_SCALE ? "scale (shadows + resolution)"
-            : g_collect_mode == COLLECT_DRAW  ? "draw cost (fixed camera)"
-                                              : "automatic A/B",
-            g_collect_mode == COLLECT_FOCUS   ? "fase6-odin-60"
-            : g_collect_mode == COLLECT_SCALE ? "fase7-odin-60"
-            : g_collect_mode == COLLECT_DRAW  ? "fase8-odin-60"
-                                              : "fase4-odin-60",
-            g_collect_done_win, collect_nwin(), g_collect_partial ? ", stopped early" : "");
-    fprintf(m, "when: %04d-%02d-%02d %02d:%02d local | app %s | gate: %s\n", tm.tm_year + 1900, tm.tm_mon + 1,
-            tm.tm_mday, tm.tm_hour, tm.tm_min, ver[0] ? ver : "?", g_collect_gate[0] ? g_collect_gate : "n/a");
-    fprintf(m, "run: %s\n", ctx);
-    if (g_collect_mode == COLLECT_FOCUS)
-        fprintf(m, "windows: 30 s each (first 2 s warm-up, left out), off / narrowbar / storedc / "
-                   "narrowbar+storedc, then the same four in reverse order; the other listed flags forced off, "
-                   "env A/B ignored; shadows manual only; no defaults changed\n");
-    else if (g_collect_mode == COLLECT_SCALE) {
-        fprintf(m, "windows: 15 s each (first 2 s warm-up, left out - the reallocation hitch lands there), "
-                   "base (shadow 100, res 100%% of Match) / shadow 75 / shadow 50 / res 90%% / res 80%% / "
-                   "res 70%%, then the same six in reverse order; camera held still; every listed flag forced "
-                   "off, env A/B ignored; no defaults changed\n");
-        if (g_scale_note[0]) fprintf(m, "%s\n", g_scale_note);
-    } else if (g_collect_mode == COLLECT_DRAW)
-        fprintf(m, "windows: 15 s each (first 2 s warm-up, left out), base / descprobe / cbdedupe / bind1 / "
-                   "effects off / all three / inputatt / inputatt+narrowbar, then the same eight in reverse order; camera held still; the older "
-                   "listed flags forced off, env A/B ignored; Video > Effects restored at the end, never saved; "
-                   "no defaults changed. The cpu_*_us counters are the render thread's time by category, "
-                   "clocked only while this collection records - their shares compare, their sum overstates "
-                   "the CPU render mean by the clock reads themselves\n");
-    else
-        fprintf(m, "windows: baseline 30 s, A/B/A 15 s per flag (first 2 s warm-up, left out), baseline 30 s; "
-                   "listed flags forced off outside their B window, env A/B ignored; shadows manual only\n");
-    uint32_t *dt = malloc(sizeof *dt * (size_t)(rf_nrows ? rf_nrows : 1));
-    uint32_t *gpu = malloc(sizeof *gpu * (size_t)(rf_nrows ? rf_nrows : 1));
-    uint32_t *rc = malloc(sizeof *rc * (size_t)(rf_nrows ? rf_nrows : 1));
-    uint32_t *mc = malloc(sizeof *mc * (size_t)(rf_nrows ? rf_nrows : 1));
-    int *idx = malloc(sizeof *idx * (size_t)(rf_nrows ? rf_nrows : 1));
-    for (int w = 0; w < g_collect_done_win; w++) {
-        char label[64];
-        collect_win_label(w, label, sizeof label);
-        int n = 0;
-        double sum_dt = 0, sum_gpu = 0, sum_rc = 0, sum_mc = 0, ctr[RC_N] = {0};
-        for (int i = 0; i < rf_nrows; i++) {
-            const RfRow *r = &rf_rows[i];
-            if (r->win != w || !(r->flags & 1) || (r->flags & 8)) continue;
-            dt[n] = r->dt_us, gpu[n] = r->gpu_us, rc[n] = r->rcpu_us, mc[n] = r->mcpu_us, idx[n] = i, n++;
-            sum_dt += r->dt_us, sum_gpu += r->gpu_us, sum_rc += r->rcpu_us, sum_mc += r->mcpu_us;
-            for (int c = 0; c < RC_N; c++) ctr[c] += r->c[c];
-        }
-        if (!n) { fprintf(m, "[collect] %2d/%d %-18s no gameplay frames\n", w + 1, collect_nwin(), label); continue; }
-        // 1% low: the slowest 1% of real frames, as the fps their mean interval makes
-        double p99 = collect_pct(dt, n, 99), slow_sum = 0;
-        int slow_n = 0;
-        for (int i = 0; i < n; i++) if (dt[i] >= p99) slow_sum += dt[i], slow_n++;
-        fprintf(m, "[collect] %2d/%d %-18s %5d frames | %.2f real/s, 1%% low %.1f | GPU mean %.2f p50 %.2f ms | "
-                   "CPU main mean %.2f p95 %.2f, render mean %.2f p95 %.2f ms\n",
-                w + 1, collect_nwin(), label, n, sum_dt > 0 ? n * 1e6 / sum_dt : 0,
-                slow_n && slow_sum > 0 ? slow_n * 1e6 / slow_sum : 0, sum_gpu / n / 1e3,
-                collect_pct(gpu, n, 50) / 1e3, sum_mc / n / 1e3, collect_pct(mc, n, 95) / 1e3, sum_rc / n / 1e3,
-                collect_pct(rc, n, 95) / 1e3);
-        fprintf(m, "           per frame: draws %.0f passes %.0f pipe_binds %.0f set_binds %.0f (offsets %.0f) "
-                   "flushes %.1f dispatches %.0f submit %.2f ms gpu_wait %.2f ms feedback_copies %.2f "
-                   "guest_reused %.0f KB uploads %.0f KB (cb %.0f vertex %.0f index %.0f gmem %.0f cbwin %.0f "
-                   "texture %.0f other %.0f)\n",
-                ctr[RC_DRAWS] / n, ctr[RC_PASSES] / n, ctr[RC_PIPE] / n, ctr[RC_SETS] / n, ctr[RC_OFFS] / n,
-                ctr[RC_FLUSHES] / n, ctr[RC_DISPATCH] / n, ctr[RC_SUBMIT_NS] / n / 1e3, ctr[RC_WAIT_NS] / n / 1e3,
-                ctr[RC_FBCOPY] / n, ctr[RC_REUSED] / n,
-                (ctr[RC_UP] + ctr[RC_UP + 1] + ctr[RC_UP + 2] + ctr[RC_UP + 3] + ctr[RC_UP + 4] + ctr[RC_UP + 5] +
-                 ctr[RC_UP + 6]) / n,
-                ctr[RC_UP] / n, ctr[RC_UP + 1] / n, ctr[RC_UP + 2] / n, ctr[RC_UP + 3] / n, ctr[RC_UP + 4] / n,
-                ctr[RC_UP + 5] / n, ctr[RC_UP + 6] / n);
-        {   // (fase6) what dragged the 1% low: hitch counts and the worst frames, with the counters that
-            // separate a GPU-heavy scene from a CPU/wait stall; t+ is from the recording start (CSV t_ms)
-            int over33 = 0, over50 = 0, worst[5] = {-1, -1, -1, -1, -1};
-            for (int i = 0; i < n; i++) {
-                over33 += dt[i] > 33333, over50 += dt[i] > 50000;
-                for (int k = 0; k < 5; k++)
-                    if (worst[k] < 0 || dt[i] > dt[worst[k]]) {
-                        for (int j = 4; j > k; j--) worst[j] = worst[j - 1];
-                        worst[k] = i;
-                        break;
-                    }
-            }
-            fprintf(m, "           hitches: frame dt p95 %.1f p99 %.1f max %.1f ms; >33.3 ms %d, >50 ms %d; worst:",
-                    collect_pct(dt, n, 95) / 1e3, collect_pct(dt, n, 99) / 1e3, collect_pct(dt, n, 100) / 1e3,
-                    over33, over50);
-            for (int k = 0; k < 5 && worst[k] >= 0; k++) {
-                const RfRow *r = &rf_rows[idx[worst[k]]];
-                double uploads = 0;
-                for (int c = 0; c < 7; c++) uploads += r->c[RC_UP + c];
-                fprintf(m, " [t+%.1fs dt %.1f gpu %.1f main %.1f render %.1f draws %u passes %u wait %.1f "
-                           "uploads %.0fKB]",
-                        r->t_ms / 1e3, r->dt_us / 1e3, r->gpu_us / 1e3, r->mcpu_us / 1e3, r->rcpu_us / 1e3,
-                        r->c[RC_DRAWS], r->c[RC_PASSES], r->c[RC_WAIT_NS] / 1e3, uploads);
-            }
-            fprintf(m, "\n");
-        }
-        if (g_collect_snap_ok) {
-            fprintf(m, "           [fase1-diag] delta:");
-            for (int c = 0; c < F1_N; c++) {
-                uint64_t d = g_collect_snap[w + 1][c] >= g_collect_snap[w][c]
-                                 ? g_collect_snap[w + 1][c] - g_collect_snap[w][c] : 0;
-                if (d) fprintf(m, " %s=%llu", f1_name[c], (unsigned long long)d);
-            }
-            uint64_t fb = g_collect_snap[w + 1][F1_N] >= g_collect_snap[w][F1_N]
-                              ? g_collect_snap[w + 1][F1_N] - g_collect_snap[w][F1_N] : 0;
-            uint64_t fbd = g_collect_snap[w + 1][F1_N + 1] >= g_collect_snap[w][F1_N + 1]
-                               ? g_collect_snap[w + 1][F1_N + 1] - g_collect_snap[w][F1_N + 1] : 0;
-            fprintf(m, " fb_large=%llu/%llu\n", (unsigned long long)fb, (unsigned long long)fbd);
-        }
-    }
-    if (g_collect_mode == COLLECT_FOCUS) {  // each condition pooled over its two windows, delta against off
-        double off_gpu = 0, off_fps = 0, off_low = 0;
-        for (int mask = 0; mask < 4; mask++) {
-            char label[64];
-            collect_condition_label(mask, label, sizeof label);
-            int n = 0;
-            double sum_dt = 0, sum_gpu = 0, sum_rc = 0, sum_mc = 0, sum_draws = 0, sum_passes = 0;
-            for (int i = 0; i < rf_nrows; i++) {
-                const RfRow *r = &rf_rows[i];
-                if (r->win >= g_collect_done_win || r->win >= COLLECT_FOCUS_NWIN ||
-                    collect_focus_mask[r->win] != mask || !(r->flags & 1) || (r->flags & 8))
-                    continue;
-                dt[n] = r->dt_us, gpu[n] = r->gpu_us, n++;
-                sum_dt += r->dt_us, sum_gpu += r->gpu_us, sum_rc += r->rcpu_us, sum_mc += r->mcpu_us;
-                sum_draws += r->c[RC_DRAWS], sum_passes += r->c[RC_PASSES];
-            }
-            if (!n) {
-                fprintf(m, "[collect] condition %-18s no gameplay frames\n", label);
-                continue;
-            }
-            double p99 = collect_pct(dt, n, 99), slow_sum = 0;
-            int slow_n = 0;
-            for (int i = 0; i < n; i++) if (dt[i] >= p99) slow_sum += dt[i], slow_n++;
-            double fps = sum_dt > 0 ? n * 1e6 / sum_dt : 0;
-            double low = slow_n && slow_sum > 0 ? slow_n * 1e6 / slow_sum : 0;
-            double gpu_mean = sum_gpu / n / 1e3;
-            if (!mask) off_gpu = gpu_mean, off_fps = fps, off_low = low;
-            fprintf(m, "[collect] condition %-18s %5d frames | %.2f real/s (%+.2f), 1%% low %.1f (%+.1f) | "
-                       "GPU mean %.2f (%+.2f) p50 %.2f ms | CPU main %.2f render %.2f ms | draws %.0f passes %.0f\n",
-                    label, n, fps, fps - off_fps, low, low - off_low, gpu_mean, gpu_mean - off_gpu,
-                    collect_pct(gpu, n, 50) / 1e3, sum_mc / n / 1e3, sum_rc / n / 1e3, sum_draws / n,
-                    sum_passes / n);
-        }
-    }
-    if (g_collect_mode == COLLECT_SCALE || g_collect_mode == COLLECT_DRAW) {
-        // Each condition pooled over its two windows, delta against base. Beside the raw GPU mean, a
-        // draws-adjusted one: the camera is still, but the scene still breathes (animation, particles,
-        // the game's own dynamic sizes), so a condition whose windows happened to draw more would look
-        // slower for nothing - the amaral.34 lesson. The slope (ms per 1000 draws) comes from this
-        // collection's own frames, demeaned within each condition (a fixed-effects regression: only
-        // variation inside a condition identifies the slope, so the conditions' own GPU differences
-        // cannot bend it), and each condition is then priced at the base condition's mean draws:
-        // adjusted = mean_gpu - slope * (mean_draws - base_draws) / 1000. Limits: it assumes one linear
-        // draws term for every condition and that draws proxy the scene's weight; passes, vertices and
-        // overdraw are not in it, and with the camera truly still the draws spread may be too narrow to
-        // identify a slope at all - then the adjusted column repeats the raw one and says so.
-        typedef struct { int n, over33, over50; double dt, gpu, draws, passes, mc, rc; } ScaleAgg;
-        ScaleAgg agg[COLLECT_SCALE_NCOND > COLLECT_DRAW_NCOND ? COLLECT_SCALE_NCOND : COLLECT_DRAW_NCOND];
-        memset(agg, 0, sizeof agg);
-        for (int i = 0; i < rf_nrows; i++) {
-            const RfRow *r = &rf_rows[i];
-            if (r->win >= g_collect_done_win || r->win >= collect_nwin() || !(r->flags & 1) || (r->flags & 8))
-                continue;
-            int ci = g_collect_mode == COLLECT_DRAW ? collect_draw_cond_of_win(r->win) : collect_scale_cond_of_win(r->win);
-            if (ci < 0 || ci >= (int)(sizeof agg / sizeof agg[0])) continue;  // (fase12: stale rows of a longer sequence)
-            ScaleAgg *a = &agg[ci];
-            a->n++, a->dt += r->dt_us, a->gpu += r->gpu_us, a->draws += r->c[RC_DRAWS];
-            a->passes += r->c[RC_PASSES], a->mc += r->mcpu_us, a->rc += r->rcpu_us;
-            a->over33 += r->dt_us > 33333, a->over50 += r->dt_us > 50000;
-        }
-        double sxy = 0, sxx = 0;  // (gpu ms against draws in thousands, demeaned within each condition)
-        for (int i = 0; i < rf_nrows; i++) {
-            const RfRow *r = &rf_rows[i];
-            if (r->win >= g_collect_done_win || r->win >= collect_nwin() || !(r->flags & 1) || (r->flags & 8))
-                continue;
-            const ScaleAgg *a = &agg[g_collect_mode == COLLECT_DRAW ? collect_draw_cond_of_win(r->win) : collect_scale_cond_of_win(r->win)];
-            if (!a->n) continue;
-            double dx = r->c[RC_DRAWS] / 1e3 - a->draws / a->n / 1e3;
-            double dy = r->gpu_us / 1e3 - a->gpu / a->n / 1e3;
-            sxy += dx * dy, sxx += dx * dx;
-        }
-        double slope = sxx > 1e-6 ? sxy / sxx : -1;
-        bool slope_ok = slope >= 0 && slope <= 20;  // (outside that, noise, not a price per draw)
-        double base_draws = agg[0].n ? agg[0].draws / agg[0].n : 0;
-        if (slope_ok)
-            fprintf(m, "[collect] GPU adjusted: priced at the base condition's %.0f draws/frame with this "
-                       "collection's own within-condition slope %.2f ms per 1000 draws (see the method's "
-                       "limits in docs/logs/fase7-odin-60.md)\n", base_draws, slope);
-        else
-            fprintf(m, "[collect] GPU adjusted: slope not identified in this collection (draws too steady "
-                       "or slope %.2f ms per 1000 draws implausible); adjusted repeats the raw mean\n", slope);
-        double base_gpu = 0, base_adj = 0, base_fps = 0, base_low = 0;
-        for (int c = 0; c < (g_collect_mode == COLLECT_DRAW ? COLLECT_DRAW_NCOND : COLLECT_SCALE_NCOND); c++) {
-            const char *label = g_collect_mode == COLLECT_DRAW ? collect_draw_cond[c].label
-                                                               : collect_scale_cond[c].label;
-            const ScaleAgg *a = &agg[c];
-            if (!a->n) {
-                fprintf(m, "[collect] condition %-18s no gameplay frames\n", label);
-                continue;
-            }
-            int n = 0;
-            for (int i = 0; i < rf_nrows; i++) {
-                const RfRow *r = &rf_rows[i];
-                if (r->win >= g_collect_done_win || r->win >= collect_nwin() ||
-                    (g_collect_mode == COLLECT_DRAW ? collect_draw_cond_of_win(r->win) : collect_scale_cond_of_win(r->win)) != c || !(r->flags & 1) || (r->flags & 8))
-                    continue;
-                dt[n] = r->dt_us, gpu[n] = r->gpu_us, n++;
-            }
-            double p99 = collect_pct(dt, n, 99), slow_sum = 0;
-            int slow_n = 0;
-            for (int i = 0; i < n; i++) if (dt[i] >= p99) slow_sum += dt[i], slow_n++;
-            double fps = a->dt > 0 ? a->n * 1e6 / a->dt : 0;
-            double low = slow_n && slow_sum > 0 ? slow_n * 1e6 / slow_sum : 0;
-            double gpu_mean = a->gpu / a->n / 1e3;
-            double draws_mean = a->draws / a->n;
-            double adj = slope_ok ? gpu_mean - slope * (draws_mean - base_draws) / 1e3 : gpu_mean;
-            if (!c) base_gpu = gpu_mean, base_adj = adj, base_fps = fps, base_low = low;
-            fprintf(m, "[collect] condition %-18s %5d frames | %.2f real/s (%+.2f), 1%% low %.1f (%+.1f) | "
-                       "GPU mean %.2f (%+.2f) adjusted %.2f (%+.2f) p50 %.2f ms | CPU main %.2f render %.2f ms | "
-                       "draws %.0f passes %.0f | hitches >33.3 ms %d, >50 ms %d\n",
-                    label, a->n, fps, fps - base_fps, low, low - base_low, gpu_mean, gpu_mean - base_gpu, adj,
-                    adj - base_adj, collect_pct(gpu, n, 50) / 1e3, a->mc / a->n / 1e3, a->rc / a->n / 1e3,
-                    draws_mean, a->passes / a->n, a->over33, a->over50);
-        }
-    }
-    free(dt), free(gpu), free(rc), free(mc), free(idx);
-    fclose(m);
-    // into the log/report, line by line, and into the one collection file
-    for (char *line = text, *nl; line && *line; line = nl ? nl + 1 : NULL) {
-        nl = strchr(line, '\n');
-        if (nl) *nl = 0;
-        out("%s", line);
-    }
-    const char *path = diag_report_path();
-    g_collect_file[0] = 0;
-    if (path && text) {
-        const char *slash = strrchr(path, '/');
-        int dir = slash ? (int)(slash - path) : 0;
-        char vtag[48] = "app";
-        const char *am = strstr(ver, "amaral.");
-        if (am) snprintf(vtag, sizeof vtag, "amaral%s", am + 7);
-        else if (ver[0]) {
-            snprintf(vtag, sizeof vtag, "%s", ver);
-            for (char *q = vtag; *q; q++) if (*q == '/' || *q == ' ') *q = '-';
-        }
-        snprintf(g_collect_file, sizeof g_collect_file, "%.*s/%04d-%02d-%02d_%02d%02d_%s_coleta-%s.txt", dir, path,
-                 tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday, tm.tm_hour, tm.tm_min, vtag,
-                 g_collect_mode == COLLECT_FOCUS   ? "focada"
-                 : g_collect_mode == COLLECT_SCALE ? "escala"
-                 : g_collect_mode == COLLECT_DRAW  ? "draws"
-                                                   : "ab");
-        FILE *f = fopen(g_collect_file, "w");
-        if (f) {
-            // (the memstream text had its newlines cut above for out(): write it back line by line)
-            for (char *line = text; line < text + text_n;) {
-                size_t len = strlen(line);
-                fwrite(line, 1, len, f);
-                fputc('\n', f);
-                line += len + 1;
-            }
-            fclose(f);
-            LOG("[collect] collection file: %s\n", g_collect_file);
-        } else g_collect_file[0] = 0;
-    }
-    free(text);
-}
 
 static void *report_main(void *arg) {
     (void)arg;
@@ -1571,7 +883,6 @@ static void *report_main(void *arg) {
         vk_diag_context(ctx, sizeof ctx);
 #endif
         out("run: %s", ctx);
-        collect_report(ctx);
 #if defined(__ANDROID__) && !defined(DIAG_TESTING)
         {   // (vulkan/exec.c: programs and pipelines made in play, the draws that waited for them, the warm-up)
             extern void vk_warm_summary(char *out, size_t n);
@@ -1816,7 +1127,7 @@ static void *report_main(void *arg) {
     for (int i = 0; i < ns && i < SLOTS; i++)
         if (g_slots[i].live) { timer_delete(g_slots[i].timer); g_slots[i].live = false; free(g_slots[i].ring); g_slots[i].ring = NULL; }
     atomic_store(&g_nslots, 0);
-    snprintf(g_done_msg, sizeof g_done_msg, "%s", g_collect_file[0] ? g_collect_file : path ? path : "log");
+    snprintf(g_done_msg, sizeof g_done_msg, "%s", path ? path : "log");
     g_diag_armed = 0;
     g_ab_want = 0;
     atomic_store(&g_state, 4);

@@ -782,11 +782,6 @@ static void tab_display(void) {
             g_settings.shadow_scale = sc_v[si];
         opt_indent(-1);
     }
-    if (opt_toggle("Constant-buffer window", &g_settings.cb_window, false,  // (fase10-cbwin, settings.h)
-                   "Experimental: each draw uploads only the constant-buffer rows it changed, instead of the "
-                   "whole 64 KB buffer - on the Odin that was 15.2 MB a frame, 99.6% of all uploads. Off by "
-                   "default. Applies when the game starts again: Quit -> Return to start, then Play."))
-        settings_save();
 #ifdef __ANDROID__
     opt_toggle("Early depth test", &g_settings.early_z, false,
                "Draws that write no depth test it before their shader runs, even shaders that cut out leaves and grass "
@@ -1301,15 +1296,6 @@ static void tab_about(void) {
                    "tilts the shrines' motion puzzles, as the Switch's motion controls do. The game's own options can turn "
                    "motion aiming off."))
         settings_save();
-    {
-        // Button prompts (settings.h pad_icons, nvn/texpatch.c): visual only, input stays positional
-        static const char *const icons[] = {"Switch", "Xbox"};
-        if (opt_choice("Controller icons", &g_settings.pad_icons, icons, 2, 0,
-                       "The button prompts the game draws. Xbox: the same physical buttons with Xbox labels "
-                       "(A and B swap, X and Y swap, L/R/ZL/ZR become LB/RB/LT/RT) for an Xbox controller. "
-                       "Only the drawn labels change, not what the buttons do."))
-            settings_save();
-    }
     {
         static const char *const sources[] = {"Auto", "Phone", "Controller"};
         if (opt_choice("Motion sensor", &g_settings.motion_source, sources, 3, 0,
@@ -1920,19 +1906,13 @@ void menu_render(void *cmd, uint32_t target_w, uint32_t target_h) {
     {   // the performance measurement under way (runtime/diag.c): a small line in the corner, so it's clear when it runs
         char left[1100];
         int st = diag_status(left, sizeof left);
-        char cmsg[256];
-        int cst = diag_collect_state(cmsg, sizeof cmsg);  // (fase4: the window, discreetly, in the same corner)
-        if (cst == 1 || cst == 2) st = cst;
         if (st == 1 || st == 2) {
             ImGui::SetNextWindowPos(ImVec2(16 * scale, io.DisplaySize.y - 16 * scale), 0, ImVec2(0, 1));
             ImGui::SetNextWindowBgAlpha(0.45f);
             ImGui::Begin("##diag", NULL, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize |
                                             ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_NoNav | ImGuiWindowFlags_NoFocusOnAppearing);
             ImGui::SetWindowFontScale(0.6f);
-            if (cst == 1)
-                ImGui::TextUnformatted(tr("Automatic A/B collection: waiting for 5 s of gameplay, out of the menus."));
-            else if (cst == 2) ImGui::Text(tr("Automatic A/B collection: %s."), cmsg);
-            else if (st == 1)
+            if (st == 1)
                 ImGui::TextUnformatted(tr("Performance measurement: waiting for 5 s of gameplay, out of the menus."));
             else ImGui::Text(tr("Measuring performance: %s s left."), left);
             ImGui::End();

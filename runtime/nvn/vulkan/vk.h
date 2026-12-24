@@ -165,8 +165,6 @@ typedef struct TexBackend {
     bool fixed_fmt;     // views may have - its sRGB / UNORM twin, or none
     bool mutable_nolist;  // (fase2 item 3) colour image with MUTABLE_FORMAT and no format list: no UBWC on Turnip
     uint64_t texpack_hash;  // (fase2 item 7) guest hash a texture-pack replacement was applied for (0: none)
-    int tp;              // runtime/nvn/texpatch.c: 0 not checked yet, -1 none, else known UI texture + 1
-    uint32_t tp_gen;     // texpatch_generation() it was last uploaded with
     int reg;  // slot in textures.c's live list + 1 (a reboot destroys them all)
     uint16_t view_slots[4];  // the view_tab slots this texture's views went into (textures.c views_forget)
     uint8_t view_count;      // 0..4 of them; 5: more than that - views_forget scans the table

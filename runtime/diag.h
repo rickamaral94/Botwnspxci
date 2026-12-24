@@ -57,36 +57,6 @@ extern int g_diag_ab_what;
 // The measurement's state for the menu: 0 none, 1 waiting for gameplay, 2 recording, 3 done; msg: a line to show
 int diag_status(char *msg, size_t n);
 
-// (fase4-odin-60) Automatic A/B collection: one request runs the whole scripted sequence in game - a baseline,
-// then A/B/A windows per flag (fblarge, narrowbar, bind1, gprobe, postint, tilesplit, storedc, sgsrcas), then
-// the baseline again - tagging every real frame with its window and writing one collection file with a summary
-// per window beside the report. Nothing leaves the device. Shadows stay out of this sequence (reallocation): the fase7 scale
-// collection below is the one that alternates them, with the camera held still.
-void diag_request_collect(void);
-// (fase6-odin-60) Focused validation of the two promising flags from the amaral.33 collection: off,
-// narrowbar, storedc and both together, then the same four in reverse order (30 s windows, 240 s total).
-// The other listed flags stay forced off; no default changes.
-void diag_request_collect_focus(void);
-// (fase7-odin-60) Scale collection with a fixed camera: base (shadow 100, internal resolution 100% of
-// Match), shadow 75, shadow 50, internal resolution 90/80/70% of Match, then the same six in reverse
-// order (12 windows of 15 s). Shadows alternate through g_settings.shadow_scale and the resolution through
-// output_scale's forced scene share; the originals are restored when it ends, is stopped or aborts, and
-// nothing is saved. The listed flags stay forced off; no default changes.
-void diag_request_collect_scale(void);
-// (fase8-odin-60) Draw-cost collection with a fixed camera: base, descprobe, cbdedupe, bind1, Video >
-// Effects off, all three flags together, then the same six in reverse order (12 windows of 15 s). The
-// effects toggles are restored when it ends, is stopped or aborts, and nothing is saved. The older listed
-// flags stay forced off; no default changes.
-void diag_request_collect_draw(void);
-extern volatile int g_collect_draw_active;  // (exec.c: per-category CPU timing while the draw collection records)
-void diag_collect_stop(void);  // (the menu: cancel while waiting, end early while recording - the report still comes)
-// 0 off, 1 waiting for gameplay, 2 recording, 3 done/aborted; msg: the current window's label, or the done line
-int diag_collect_state(char *msg, size_t n);
-// (vulkan/exec.c vk_ab) while collecting: 0/1 for a listed flag (its A/B side), -1 for anything else (the env
-// A/B is ignored); -2 when no collection is recording (vk_ab falls through to LARECOMP_AB)
-int diag_collect_ab(const char *what);
-extern volatile int g_collect_active;  // (exec.c AB(): read per pass, like g_diag_armed)
-
 // ---- supplied by the runtime (kernel.c, exec.c, platform), or by the tests
 bool diag_thread_identity(uint64_t *id, uint32_t *handle, int *prio);  // the calling thread's KThread, if any
 uint64_t diag_gpu_busy_total_ns(void);                                 // GPU busy time so far (exec.c)

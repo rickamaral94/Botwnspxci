@@ -17,7 +17,6 @@
 #include "vk.h"
 #include "../astc.h"
 #include "../renderer.h"
-#include "../texpatch.h"
 #ifdef __ANDROID__
 #include "device_compat.h"
 #include "bc_astc_policy.h"
@@ -1614,8 +1613,6 @@ static bool upload_texture_impl(NvnTexture *t, TexBackend *b, bool for_rt_load) 
     // over 4 MB never fit it, and a change its samples missed stayed unseen - TOTKRecompAndroid's 26 MB terrain atlas, 20 s)
     bool periodic = frame - b->full_frame >= 120 && (full_hash_budget >= total || full_hash_budget == (4u << 20));
     if (!full && periodic) { full = true; full_hash_budget = full_hash_budget > total ? full_hash_budget - total : 0; }
-    if (!b->tp) b->tp = texpatch_identify(t) + 1;  // (button prompts / Hero Mode icon: re-uploaded when their look changes)
-    bool restyle = b->tp > 0 && b->uploaded && b->tp_gen != texpatch_generation();
     // The OS's page write tracking (exec.c vk_pages_changed, shared with the vertex cache): texture memory the CPU
     // hasn't written since the last check is not hashed at all (dynamic textures were fully hashed every frame,
     // ~2.4 MB a frame in the overworld). The periodic full hash stays as a safety net. LARECOMP_VK_TEX_WATCH=0: off.
@@ -1643,7 +1640,7 @@ static bool upload_texture_impl(NvnTexture *t, TexBackend *b, bool for_rt_load) 
                         (unsigned long long)frame, t->width, t->height, t->depth, t->format, t->layout.levels,
                         t->layout.layers, t->flags, t->target, (unsigned long long)t->addr, (unsigned long long)total);
             }
-            if (!ch && b->uploaded && !restyle && (!for_rt_load || prev_wgen == b->full_wgen)) {
+            if (!ch && b->uploaded && (!for_rt_load || prev_wgen == b->full_wgen)) {
                 // (low RAM: no periodic full hash of a texture the CPU hasn't written - it read every texture back
                 // in from swap, ~90 MB each 2 s on a 4 GB tablet; LARECOMP_TEX_PERIODIC=1 / 0)
                 if (for_rt_load) b->full_wgen = now;
@@ -1652,8 +1649,8 @@ static bool upload_texture_impl(NvnTexture *t, TexBackend *b, bool for_rt_load) 
             }
         }
     }
-    if (!for_rt_load && b->uploaded && b->dynamic && !always_full && !restyle && !periodic && texture_unchanged(b, mem, total)) return false;
-    if (!full && !restyle) {
+    if (!for_rt_load && b->uploaded && b->dynamic && !always_full && !periodic && texture_unchanged(b, mem, total)) return false;
+    if (!full) {
         prof_tex_samples++;
         // (a non-linear texture not seen changing: its sample on the helper thread, unless that already found it differing)
         if (!for_rt_load && !suspect && b->uploaded && !b->dynamic && !(lin_every && (t->flags & 0x50)) && tex_check_thread_on() &&
@@ -1666,11 +1663,11 @@ static bool upload_texture_impl(NvnTexture *t, TexBackend *b, bool for_rt_load) 
     uint64_t h = hash_big(mem, total), last_full = b->full_frame, old_sample = b->sample_hash;
     b->full_frame = frame;
     b->sample_hash = fnv_sample(mem, total);
-    if (b->discarded && h == b->disc_hash && !restyle) {
+    if (b->discarded && h == b->disc_hash) {
         if (tracked) b->full_wgen = now;
         return false;  // (its zero pages, as discarded: nothing new)
     }
-    if (b->uploaded && h == b->data_hash && !restyle) {
+    if (b->uploaded && h == b->data_hash) {
         if (tracked) b->full_wgen = now;
         return false;
     }
@@ -1702,7 +1699,6 @@ static bool upload_texture_impl(NvnTexture *t, TexBackend *b, bool for_rt_load) 
                 (unsigned long long)(frame - last_full), b->sample_hash == old_sample ? "unchanged (missed)" : "changed");
     }
     if (b->uploaded && h != b->data_hash) b->dynamic = true;
-    if (b->tp > 0) b->tp_gen = texpatch_generation();
     {   // LARECOMP_LOG_STALE_UPLOAD=1 (diagnosis): an upload from guest memory that a render target the GPU drew into
         // covers - its object's own image, where the drawing never reaches memory: the texture reads what was there
         // before (MacNativeGames PR #511: BOTW's terrain height map, drawn through one object and sampled through
@@ -1732,38 +1728,6 @@ static bool upload_texture_impl(NvnTexture *t, TexBackend *b, bool for_rt_load) 
 #else
     if (b->format != mf.vf && !b->astc_bw) return false;  // unsupported format: nothing sensible to copy
 #endif
-    {   // (fase9-icones-xbox: glyph discovery for texpatch.c - candidate UI textures logged once per content
-        // hash while the Xbox icon style is chosen; hashes only, no game data. LARECOMP_TEXPATCH_LOG=1 forces
-        // it. The amaral.37 log exhausted a 1024 cap on scenery textures before any menu opened, so the filter
-        // now keeps only UI-shaped uploads: uncompressed alpha formats (RGBA8/BGRA8 family), a single mip
-        // level, 32..4096 px. Scenery is BC/ASTC-compressed or mipmapped and never reaches the cap. The frame
-        // number rides along so uploads can be matched to when title/pause/inventory were opened)
-        static int tp_log = -1;
-        if (tp_log < 0) tp_log = getenv("LARECOMP_TEXPATCH_LOG") ? 1 : 0;
-        uint32_t tf = t->format;
-        bool ui_fmt = (tf >= 0x25 && tf <= 0x28) || tf == 0x37 || tf == 0x38 || (tf >= 0x39 && tf <= 0x3c) ||
-                      (tf >= 0x63 && tf <= 0x6c) || (tf >= 0x98 && tf <= 0x9b);
-        if ((tp_log || g_settings.pad_icons == PAD_ICONS_XBOX) && ui_fmt && t->levels <= 1 && t->target == 1 &&
-            t->samples <= 1 && !(t->flags & 9) && t->width >= 32 && t->height >= 32 && t->width <= 4096 &&
-            t->height <= 4096 && (t->layout.layers ? t->layout.layers : 1) == 1) {
-            static uint64_t seen[4096];
-            static int nseen;
-            bool dup = false;
-            for (int i = 0; i < nseen; i++)
-                if (seen[i] == h) { dup = true; break; }
-            if (!dup && nseen < 4096) {
-                seen[nseen++] = h;
-                LOG("[texpatch] frame %llu hash=%016llx %ux%u fmt %#x (%s) levels %u flags %#x bytes %llu "
-                    "swizzle %u%u%u%u label \"%s\"\n",
-                    (unsigned long long)frame, (unsigned long long)h, t->width, t->height, t->format,
-                    fi->name ? fi->name : "?", t->levels, t->flags, (unsigned long long)total, t->swizzle[0],
-                    t->swizzle[1], t->swizzle[2], t->swizzle[3], t->label);
-                if (nseen == 4096)
-                    LOG("[texpatch] cap of 4096 UI candidates reached at frame %llu; later uploads not logged\n",
-                        (unsigned long long)frame);
-            }
-        }
-    }
     if (texpack_dir() && t->target == 1 && t->samples <= 1 && !(t->flags & 9) && t->width >= 128 && t->height >= 128 &&
         !renderer_format_is_depth(t->format) && (t->layout.layers ? t->layout.layers : 1) == 1) {
         // (fase2 item 7, above: log the hash to name a replacement after, and apply one if the pack has it)
@@ -1840,7 +1804,6 @@ static bool upload_texture_impl(NvnTexture *t, TexBackend *b, bool for_rt_load) 
                 uint8_t *blocks = texture_scratch((uint64_t)l.wb * l.hb * 16);
                 if (linear) for (uint32_t y = 0; y < l.hb; y++) memcpy(blocks + (uint64_t)y * l.wb * 16, src + (uint64_t)y * LIN_STRIDE(l.wb * 16), l.wb * 16);
                 else tegra_deswizzle(src, blocks, l.wb, l.hb, 1, 16, l.block_height_log2, l.block_depth_log2);
-                if (b->tp > 0 && layer == 0) texpatch_apply(b->tp - 1, lv, blocks, l.w, l.h, l.wb * 16);
                 VkSpan s = vk_transient_tex((uint64_t)l.w * l.h * 4, 16);
                 bool measure_decode = bench_on();
                 uint64_t decode_start = (texture_trace_on() || measure_decode) ? SDL_GetTicksNS() : 0;
@@ -1863,7 +1826,6 @@ static bool upload_texture_impl(NvnTexture *t, TexBackend *b, bool for_rt_load) 
                 uint8_t *blocks = texture_scratch((uint64_t)l.wb * l.hb * bsize);
                 if (linear) for (uint32_t y = 0; y < l.hb; y++) memcpy(blocks + (uint64_t)y * l.wb * bsize, src + (uint64_t)y * LIN_STRIDE(l.wb * bsize), l.wb * bsize);
                 else tegra_deswizzle(src, blocks, l.wb, l.hb, 1, bsize, l.block_height_log2, l.block_depth_log2);
-                if (b->tp > 0 && layer == 0) texpatch_apply(b->tp - 1, lv, blocks, l.w, l.h, l.wb * bsize);
                 uint64_t decode_ns = 0;
                 uint64_t out_size = bc_upload_blocks(cb, b, blocks, l.wb, l.hb, bsize, il, layer, 0, texture_trace_on() ? &decode_ns : NULL);
                 texture_trace_record(TEX_TRACE_BC, (uint64_t)l.wb * l.hb * bsize, out_size, decode_ns);
@@ -1907,7 +1869,6 @@ static bool upload_texture_impl(NvnTexture *t, TexBackend *b, bool for_rt_load) 
                     ndump++;
                 }
             }
-            if (b->tp > 0 && layer == 0) texpatch_apply(b->tp - 1, lv, lin, l.w, l.h, row);
             if (expand) {  // RGB8 -> RGBA8
                 uint8_t *o = s.ptr;
                 uint64_t n = (uint64_t)l.wb * l.hb * l.d;
@@ -1958,9 +1919,9 @@ static bool upload_texture_impl(NvnTexture *t, TexBackend *b, bool for_rt_load) 
     bench_elapsed(BP_TEX_NS, bench_upload_start);
 #ifdef __ANDROID__
     // (low RAM: tex_discard) its guest bytes back to the OS: the whole pages inside it, once its
-    // contents are in the image (the copies above took them). Not dynamic, linear, drawn-into or restyled ones.
+    // contents are in the image (the copies above took them). Not dynamic, linear or drawn-into ones.
     if (tex_discard() && tracked && !b->dynamic && !linear && b->rs_group == RS_NONE && !b->gpu_owned && !b->scalable &&
-        b->tp <= 0 && total >= (64u << 10)) {
+        total >= (64u << 10)) {
         uint64_t lo = (t->addr + 0xFFF) & ~0xFFFull, hi = (t->addr + total) & ~0xFFFull;
         bool zero = tex_discard_mode() == 2;
         static int pageout = 1;  // (MADV_PAGEOUT refused once - EINVAL, an older kernel: MADV_COLD from then on)

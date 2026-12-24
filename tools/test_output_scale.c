@@ -34,18 +34,6 @@ int main(void) {
     check(2, 0, true, 3900, 1800, 3120, 1440);
     check(2, 1080, true, 3900, 1800, 2340, 1080);
     check(2, 0, false, 3200, 1800, 2560, 1440);
-    // (fase7) the scale collection's forced share: of the Match scene size, over Internal resolution
-    // (Dynamic and 2x alike), the final image untouched; clearing it restores the mode exactly
-    output_scale_set_scene_share_override(0.9);
-    assert(output_scale_scene_share_override() == 0.9);
-    check(RES_DYNAMIC, OUT_AUTO, true, 2106, 972, 2340, 1080);  // 90% of Match's 2340x1080
-    output_scale_set_scene_share_override(0.5);
-    check(2, OUT_AUTO, true, 1170, 540, 2340, 1080);
-    output_scale_set_scene_share_override(2.0);  // clamped to Match
-    assert(output_scale_scene_share_override() == 1.0);
-    output_scale_set_scene_share_override(0);
-    assert(output_scale_scene_share_override() == 0);
-    check(RES_MATCH, 1080, true, 2340, 1080, 2340, 1080);
     // (fase7) Dynamic's opt-in GPU budget: unset/invalid is no budget (the default behaviour)
     assert(output_scale_dyn_budget_ms() == 0);
     setenv("LARECOMP_DYN_BUDGET_MS", "abc", 1);

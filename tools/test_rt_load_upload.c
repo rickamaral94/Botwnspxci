@@ -95,9 +95,6 @@ void widescreen_scene_ubo(const float *u, uint64_t s) { (void)u, (void)s; }
 float widescreen_effect_stretch(uint64_t h) { (void)h; return 1.0f; }
 bool framepace_in_menu(void) { return false; }
 const char *game_level_name(void) { return "MainField"; }
-int texpatch_identify(const NvnTexture *t) { (void)t; return -1; }
-uint32_t texpatch_generation(void) { return 0; }
-void texpatch_apply(int id, uint32_t lv, uint8_t *b, uint32_t w, uint32_t h, uint32_t r) { (void)id, (void)lv, (void)b, (void)w, (void)h, (void)r; }
 void astc_decode_ldr(const uint8_t *b, uint32_t w, uint32_t h, uint32_t bw, uint32_t bh, bool sr, uint8_t *o) { (void)b, (void)w, (void)h, (void)bw, (void)bh, (void)sr, (void)o; }
 void bc1_to_astc(const uint8_t *b, uint8_t *a, uint64_t n) { (void)b, (void)a, (void)n; }
 void bc3_to_astc(const uint8_t *b, uint8_t *a, uint64_t n) { (void)b, (void)a, (void)n; }
