@@ -509,9 +509,9 @@ static void test_collect_draw(void) {
     fake_ns = 1300000000000ull;
     diag_request_collect_draw();
     CHECK(diag_collect_state(NULL, 0) == 1);
-    static const char *others[] = {"fblarge", "narrowbar", "gprobe", "postint", "tilesplit", "storedc", "sgsrcas"};
-    int cond_frames[6] = {0}, runs[16], nruns = 0, last_cond = -1;
-    for (int f = 0; f < 30 * 190; f++) {  // 5 s waiting + 180 s of windows, at 30 real frames a second
+    static const char *others[] = {"fblarge", "gprobe", "postint", "tilesplit", "storedc", "sgsrcas"};
+    int cond_frames[8] = {0}, runs[20], nruns = 0, last_cond = -1;
+    for (int f = 0; f < 30 * 250; f++) {  // 5 s waiting + 240 s of windows, at 30 real frames a second
         fake_ns += 33333333;
         g_ctr[0] += 3100, g_ctr[1] += 163;  // draws, passes (the amaral.35 fixed camera)
         g_gpu_total_ns += 22000000;
@@ -520,22 +520,23 @@ static void test_collect_draw(void) {
         if (g_collect_active) {
             CHECK(g_collect_draw_active);
             int mask = diag_collect_ab("descprobe") | (diag_collect_ab("cbdedupe") << 1) |
-                       (diag_collect_ab("bind1") << 2);
-            int cond = !g_settings.bloom ? 4 : mask == 7 ? 5 : mask == 4 ? 3 : mask == 2 ? 2 : mask == 1 ? 1 : 0;
-            CHECK(mask == 0 || mask == 1 || mask == 2 || mask == 4 || mask == 7);
+                       (diag_collect_ab("bind1") << 2) | (diag_collect_ab("inatt") << 3) |
+                       (diag_collect_ab("narrowbar") << 4);
+            int cond = !g_settings.bloom ? 4 : mask == 24 ? 7 : mask == 8 ? 6 : mask == 7 ? 5 : mask == 4 ? 3 : mask == 2 ? 2 : mask == 1 ? 1 : 0;
+            CHECK(mask == 0 || mask == 1 || mask == 2 || mask == 4 || mask == 7 || mask == 8 || mask == 24);
             if (cond == 4) CHECK(!g_settings.depth_of_field && !g_settings.ambient_occlusion &&
                                  !g_settings.local_lights && !g_settings.light_shafts);
             cond_frames[cond]++;
             if (cond != last_cond && nruns < 16) runs[nruns++] = cond;
             last_cond = cond;
-            for (int i = 0; i < 7; i++) CHECK(diag_collect_ab(others[i]) == 0);
+            for (int i = 0; i < 6; i++) CHECK(diag_collect_ab(others[i]) == 0);
             CHECK(diag_collect_ab("nobarrier") == -1);
         }
     }
     // forward then reverse; the two adjacent "all three" windows are one run
-    static const int want_runs[] = {0, 1, 2, 3, 4, 5, 4, 3, 2, 1, 0};
-    CHECK(nruns == 11 && !memcmp(runs, want_runs, sizeof want_runs));
-    for (int c = 0; c < 6; c++) CHECK(cond_frames[c] > 850 && cond_frames[c] < 950);
+    static const int want_runs[] = {0, 1, 2, 3, 4, 5, 6, 7, 6, 5, 4, 3, 2, 1, 0};
+    CHECK(nruns == 15 && !memcmp(runs, want_runs, sizeof want_runs));
+    for (int c = 0; c < 8; c++) CHECK(cond_frames[c] > 850 && cond_frames[c] < 950);
     CHECK(!g_collect_active && !g_collect_draw_active);
     CHECK(g_settings.bloom && g_settings.depth_of_field && g_settings.ambient_occlusion &&
           g_settings.local_lights && g_settings.light_shafts);  // restored, never saved
@@ -559,7 +560,7 @@ static void test_collect_draw(void) {
         }
         fclose(f);
     }
-    CHECK(windows == 12 && conditions == 6 && all && fx && per_frame);
+    CHECK(windows == 16 && conditions == 8 && all && fx && per_frame);
     g_rpath = NULL;
     diag_test_set_clock(NULL);
     char cmd[512];

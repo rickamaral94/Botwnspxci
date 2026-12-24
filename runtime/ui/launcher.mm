@@ -2402,9 +2402,10 @@ static void prelaunch_tab(float sc) {
                                "Start"))
                     diag_request_collect_scale();
                 // (fase8-odin-60) draw/pass fixed cost with a fixed camera, forward then reverse
-                if (opt_button("Draw-cost collection: draws + passes (3 min)",
-                               "In the next game session, after 5 s of gameplay, runs twelve 15 s windows by itself: base, descprobe, "
-                               "cbdedupe, bind1, Video > Effects off, all three flags together, then the same six in reverse order. Keep the "
+                if (opt_button("Draw-cost collection: draws + passes (4 min)",
+                               "In the next game session, after 5 s of gameplay, runs sixteen 15 s windows by itself: base, descprobe, "
+                               "cbdedupe, bind1, Video > Effects off, all three flags together, input attachments (local tile read), "
+                               "input attachments with narrow barriers, then the same eight in reverse order. Keep the "
                                "camera completely still the whole time - do not move the character or the camera, and do not open menus - with "
                                "frame generation off and the 40/45 fps mode; in 40/45 it refuses to start on a 60 Hz screen. Your effects "
                                "settings are put back at the end (or when you stop it) and nothing is saved. At the end it writes one draw "

@@ -347,11 +347,14 @@ static int collect_scale_cond_of_win(int w) {
 // window (what the post effects cost, measured instead of guessed). Forward block then the exact
 // reverse, 15 s windows: 180 s. descprobe/cbdedupe are new flags (exec.c); bind1 is fase1's, only ever
 // measured on a moving route. Nothing here changes a default.
-static const char *const collect_draw_flags[] = {"descprobe", "cbdedupe", "bind1"};
+static const char *const collect_draw_flags[] = {"descprobe", "cbdedupe", "bind1", "inatt", "narrowbar"};
 #define COLLECT_NDRAWFLAGS ((int)(sizeof collect_draw_flags / sizeof collect_draw_flags[0]))
 static const struct { int mask; bool fx_off; const char *label; } collect_draw_cond[] = {
     {0, false, "base"},        {1, false, "descprobe"}, {2, false, "cbdedupe"},
     {4, false, "bind1"},       {0, true, "effects off"}, {7, false, "all three"},
+    // (fase12) local tile read: colour targets read as input attachments in the same pass (rpcompat.c
+    // vk_feedback_input_att, exec.c AB("inatt")), alone and with narrow barriers. Camera still, as above.
+    {8, false, "inputatt"},    {24, false, "inputatt+narrowbar"},
 };
 #define COLLECT_DRAW_NCOND ((int)(sizeof collect_draw_cond / sizeof collect_draw_cond[0]))
 #define COLLECT_DRAW_NWIN (2 * COLLECT_DRAW_NCOND)
@@ -1304,7 +1307,7 @@ static void collect_report(const char *ctx) {
         if (g_scale_note[0]) fprintf(m, "%s\n", g_scale_note);
     } else if (g_collect_mode == COLLECT_DRAW)
         fprintf(m, "windows: 15 s each (first 2 s warm-up, left out), base / descprobe / cbdedupe / bind1 / "
-                   "effects off / all three, then the same six in reverse order; camera held still; the older "
+                   "effects off / all three / inputatt / inputatt+narrowbar, then the same eight in reverse order; camera held still; the older "
                    "listed flags forced off, env A/B ignored; Video > Effects restored at the end, never saved; "
                    "no defaults changed. The cpu_*_us counters are the render thread's time by category, "
                    "clocked only while this collection records - their shares compare, their sum overstates "
@@ -1444,7 +1447,9 @@ static void collect_report(const char *ctx) {
             const RfRow *r = &rf_rows[i];
             if (r->win >= g_collect_done_win || r->win >= collect_nwin() || !(r->flags & 1) || (r->flags & 8))
                 continue;
-            ScaleAgg *a = &agg[g_collect_mode == COLLECT_DRAW ? collect_draw_cond_of_win(r->win) : collect_scale_cond_of_win(r->win)];
+            int ci = g_collect_mode == COLLECT_DRAW ? collect_draw_cond_of_win(r->win) : collect_scale_cond_of_win(r->win);
+            if (ci < 0 || ci >= (int)(sizeof agg / sizeof agg[0])) continue;  // (fase12: stale rows of a longer sequence)
+            ScaleAgg *a = &agg[ci];
             a->n++, a->dt += r->dt_us, a->gpu += r->gpu_us, a->draws += r->c[RC_DRAWS];
             a->passes += r->c[RC_PASSES], a->mc += r->mcpu_us, a->rc += r->rcpu_us;
             a->over33 += r->dt_us > 33333, a->over50 += r->dt_us > 50000;
