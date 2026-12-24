@@ -1,6 +1,6 @@
 # Coletas brutas do Odin 2 Portal
 
-Estes são os logs do app que Amaral enviou nas rodadas de 13/12 a 23/12/2026, sem edição. Ficam aqui para que este e outros projetos (ports Android de jogos com Turnip no Adreno 740, por exemplo) possam reler as medições e comparar com as suas.
+Estes são os logs do app que Amaral enviou nas rodadas de 13/12 a 24/12/2026, sem edição. Ficam aqui para que este e outros projetos (ports Android de jogos com Turnip no Adreno 740, por exemplo) possam reler as medições e comparar com as suas.
 
 - **Aparelho:** AYN Odin 2 Portal (QCS8550, Adreno 740), Android 13 da AYN, tela de 120 Hz.
 - **Jogo:** BOTW 1.8.2 no modo Recompilado, com controle.
@@ -61,5 +61,6 @@ Estes são os logs do app que Amaral enviou nas rodadas de 13/12 a 23/12/2026, s
 | `2026-12-23_2140_amaral39_c8043a7c` | .39, 5.9.19.2 | 60 s quase todo em menus, descoberta `[texpatch-use]` | 39,40 reais/s; 22 texturas usadas na saída (título, saves, 14 de 144x144 na abertura do menu); atlas dos botões ausente | `2026-12-23-odin-amaral39.md` |
 | `2026-12-23_2143_amaral39_97a61d32` | .39, 5.9.19.2 | 60 s de jogo, cbwin desligado | 39,90 reais/s, p99 25,98 ms, GPU 21,03 ms, cb 14,9 MB/quadro, espera pela GPU 0,05 ms | idem |
 | `2026-12-23_2146_amaral39_aad8eab4` | .39, 5.9.19.2 | 60 s de jogo, **cbwin ligado** | 38,18 reais/s, p99 46,56 ms; cb 0,97 MB/quadro (−94%), espera pela GPU 4,72 ms; SoC até 83 °C | idem |
+| `2026-12-24_0621_amaral40_9d0cbeb8` | .40, 5.9.19.2 | coleta de custo por draw com 16 janelas (inputatt, inputatt+narrowbar), cbwin ligado, câmera não fixa (draws 2783–5209) | 36,96 reais/s; ajustado pelos draws, inputatt +0,2 ms e inputatt+narrowbar +0,4 (sem ganho); a espera pela GPU acompanha a carga da GPU | `2026-12-24-odin-amaral40.md` |
 
 O `41720894` (19/12, 20:57) não entrou porque é o começo do mesmo arquivo do `098d8ccc` (conferido byte a byte). O `3095c295` também ficou de fora: é idêntico ao `b37ec47f`.
