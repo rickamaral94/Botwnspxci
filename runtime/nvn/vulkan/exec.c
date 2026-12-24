@@ -7566,6 +7566,20 @@ static bool cbwin_wanted(void) {
     if (on) atomic_store_explicit(&cbwin_retire_armed, true, memory_order_release);
     return on;
 }
+// (fase13-cbwin-capture) The launcher inits the Vulkan device (ui_window_init -> vk_exec_init ->
+// cbwin_wanted) before the player can touch Video > "Constant-buffer window" on the start screen, so
+// the lazy capture above froze the previous process's ini value: toggling it off there and pressing
+// Play kept the window on for the whole session (Odin, amaral.40, 24/12/2026: toggle off in the photo,
+// cb ~1.06 MB + cbwin 73 KB/frame in the collection). boot() calls this after settings_load, before
+// any guest thread runs, so each game start captures the setting as it stands then. Shader cache keys
+// carry MW_TF_CB_WINDOW, so programs warmed in the launcher under the old value are not reused wrong.
+void cbwin_capture_session(void) {
+    const char *e = getenv("LARECOMP_CB_WINDOW");
+    int env = e ? (atoi(e) != 0) : -1;
+    atomic_store_explicit(&cbwin_env, env, memory_order_relaxed);
+    atomic_store_explicit(&cbwin_session, g_settings.cb_window ? 1 : 0, memory_order_relaxed);
+    LOG("[cbwin] session capture at game start: setting %d, env %d\n", g_settings.cb_window ? 1 : 0, env);
+}
 // (the update marks are guest addresses: a reboot's game puts other things there)
 RT_ON_RESET(ubo_inline_reset) {
     memset((void *)ubo_inline, 0, sizeof ubo_inline);

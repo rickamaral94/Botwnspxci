@@ -25,6 +25,14 @@ int main(void) {
     return 0;
 }
 '''
+# (fase13-cbwin-capture) The launcher inits Vulkan before the start-screen toggle can be touched, so
+# the lazy first-call capture froze the previous ini value. boot() must recapture at game start.
+exec_c = (ROOT / "runtime/nvn/vulkan/exec.c").read_text()
+main_c = (ROOT / "runtime/main.c").read_text()
+assert "void cbwin_capture_session(void)" in exec_c
+assert "atomic_store_explicit(&cbwin_session, g_settings.cb_window ? 1 : 0" in exec_c
+assert main_c.index("settings_load();") < main_c.index("cbwin_capture_session();") < main_c.index("kernel_init();")
+
 with tempfile.TemporaryDirectory() as d:
     src = pathlib.Path(d) / "main.c"; src.write_text(main)
     exe = pathlib.Path(d) / "t"
