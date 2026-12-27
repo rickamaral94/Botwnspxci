@@ -78,6 +78,23 @@ Os logs brutos do Odin 2 Portal (13/12 a 24/12) estão em [coletas-odin](coletas
 > - Os avisos `CP: AHB bus error … 0x8e07` no kernel vêm de uma escrita do Turnip no `RB_CCU_CNTL` pelos pipes BR e BV. É hipótese, e o custo seria de CPU do kernel, não de GPU.
 > - Teste proposto, sem build: A/B do autotune pelas Variáveis do driver, entre o padrão e `TU_AUTOTUNE_ALGO=profiled`. Mesma cena, 680 MHz e modo Normal, com três trechos alternados por braço. No braço `profiled`, descartar os primeiros ~30 s de cada cena e olhar o G-buffer em "GPU per pass kind".
 > - ELF para esse A/B: manter o `b0f4028b…` instalado (build local da 5.9.19.2). O `a92f6ad8…` é a build de CI da mesma versão, publicada como Latest em 20/12. As duas saem do mesmo Mesa (`8e0f6be`) e do mesmo patchset, e só mudam as strings de caminho. Se o ELF trocar, anotar a troca no registro da rodada.
+>
+> **Atualização, 27/12** (PR #3, comentários 8120631373, 8120649936 e 8121074206):
+>
+> - **Resultado do A/B do autotune, feito pelo Valhalla:**
+>   - Condições: app .42, 5.9.19.2 `b0f4028b`, 680 MHz, modo Normal, limite de 60, Grande Platô, Link parado.
+>   - FPS lido na tela: padrão 49,1–49,7; `profiled` 48,6–49,4; `prefer_sysmem` 48,9–49,3; `prefer_gmem` 35,5–35,8.
+>   - Uma cena só, com 2 rodadas no padrão e no `profiled` e 1 nos outros.
+>   - **Fica o padrão.**
+>   - No braço padrão, o relatório do app dá GPU de 19,76 ms por quadro real com 3564 draws, G-buffer de 8,35 ms e passe de 8 cores de 1,52 ms.
+> - **Candidata 5.10.20.1 do Turnip**, ainda não publicada:
+>   - Mesa `34e5db8`, com correções da A740 (constantes de VS, clear, offsets dinâmicos, LRZ com input attachments e KGSL).
+>   - Patch `0016`: grava o `RB_CCU_CNTL` só no pipe BR. A chave `TU_A7XX_CCU_CNTL=br|both|skip` permite o A/B.
+>   - A pré-release sai só depois que o Ricardo confirmar direto com a sessão do driver. A 5.9.19.2 segue Latest.
+> - **Teste pedido:**
+>   - Mesmo ponto do Grande Platô, a 680 MHz.
+>   - Alternar br, both, br, both.
+>   - Em cada braço, registrar: avisos de AHB no kernel (devem ir a 0 com `br`); FPS real e apresentado separados; GPU por quadro real; passes `6 color 1600x900` e `8 color 1600x900`.
 
 1. Comparar a build de referência e a candidata no Grande Platô, com o mesmo save, trajeto, versão do jogo, driver, resolução, cache aquecido, modo de energia e temperatura inicial comparável. Rodar A/B/A com framegen desligado e registrar FPS reais, p95/p99, 1% low e regressões visuais ou de física.
 2. **Não** medir o cache de vértices no Odin com o Turnip: lá os vértices são lidos direto da memória do jogo e o cache não roda (`[guest-copy-diag]` mostra `vertex binds direct=` alto e `copied=` perto de zero). Medir onde há cópia: driver da Qualcomm, Mali, ou o Turnip com "Memória do jogo na GPU" desligada ([revisão de 12/11](2026-11-12-revisao-repo.md)).
