@@ -133,6 +133,18 @@ Os logs brutos do Odin 2 Portal (13/12 a 24/12) estão em [coletas-odin](coletas
 >   - Standard: ELF sha256 `76e8b02f03f86af507e9994b51e967b065609a4494fdc7749691349969f02737`, build-id `30ef4ffac890f7a1a4c94d125847c603cefbcf0c`.
 >   - OneUI: ELF sha256 `c211ae02d87ddc3746762d5085602ca99f9269f60cbd0be1813fd1e486c765ab`, build-id `83992a3e29edac41488fc3de0c8de650cda65b40`.
 >   - Teste: BOTW a 680 MHz, alternando `br` e `both`. Com `br`, o esperado é zero avisos `0x10008e0x`. Anotar o FPS real.
+>
+> **27/12, à noite** (PR #3, comentários 8128416518, 8128424983 e 8128983958):
+>
+> - **BOTW com a 5.10.20.2**, teste do Valhalla: Grande Platô, Link parado, 680 MHz, ELF conferido no log, 6 rodadas.
+>   - Com `br`, os avisos AHB foram a 0 e nenhum endereço novo apareceu. Com `both` e com a 5.10.20.1, foram ~6650–6870 avisos em ~20 s.
+>   - FPS real de 50,0 a 51,0 em todas as rodadas, sem diferença entre as versões.
+>   - G-buffer de 8,1–8,3 ms e passe de 8 cores de ~1,5 ms em todas.
+>   - **Hipótese do AHB fechada:** era o BV gravando os registradores não-contexto do RB. O custo era só do kernel e do log.
+> - **TOTK com a 5.10.20.2** (caverna, 475 MHz): 50,4 / 50,5 FPS médios, contra 50,3 / 50,1 na 5.10.20.1. Avisos AHB a 0, contra ~34 mil em ~98 s.
+> - **A 5.10.20.2 passou a ser a Latest**, com a confirmação do Ricardo. O binário é o mesmo da pré-release.
+>   - **Novo driver de referência para as coletas do BOTW:** 5.10.20.2 Standard, ELF sha256 `76e8b02f03f86af507e9994b51e967b065609a4494fdc7749691349969f02737`, build-id `30ef4ffac890f7a1a4c94d125847c603cefbcf0c`.
+>   - O FPS é igual ao da 5.10.20.1 no BOTW e no TOTK, então as coletas das duas se comparam. Anotar o ELF em cada rodada.
 
 1. Comparar a build de referência e a candidata no Grande Platô, com o mesmo save, trajeto, versão do jogo, driver, resolução, cache aquecido, modo de energia e temperatura inicial comparável. Rodar A/B/A com framegen desligado e registrar FPS reais, p95/p99, 1% low e regressões visuais ou de física.
 2. **Não** medir o cache de vértices no Odin com o Turnip: lá os vértices são lidos direto da memória do jogo e o cache não roda (`[guest-copy-diag]` mostra `vertex binds direct=` alto e `copied=` perto de zero). Medir onde há cópia: driver da Qualcomm, Mali, ou o Turnip com "Memória do jogo na GPU" desligada ([revisão de 12/11](2026-11-12-revisao-repo.md)).
