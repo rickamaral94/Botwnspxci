@@ -77,6 +77,7 @@ Os logs brutos do Odin 2 Portal (13/12 a 24/12) estão em [coletas-odin](coletas
 >
 > - Os avisos `CP: AHB bus error … 0x8e07` no kernel vêm de uma escrita do Turnip no `RB_CCU_CNTL` pelos pipes BR e BV. É hipótese, e o custo seria de CPU do kernel, não de GPU.
 > - Teste proposto, sem build: A/B do autotune pelas Variáveis do driver, entre o padrão e `TU_AUTOTUNE_ALGO=profiled`. Mesma cena, 680 MHz e modo Normal, com três trechos alternados por braço. No braço `profiled`, descartar os primeiros ~30 s de cada cena e olhar o G-buffer em "GPU per pass kind".
+> - ELF para esse A/B: manter o `b0f4028b…` instalado (build local da 5.9.19.2). O `a92f6ad8…` é a build de CI da mesma versão, publicada como Latest em 20/12. As duas saem do mesmo Mesa (`8e0f6be`) e do mesmo patchset, e só mudam as strings de caminho. Se o ELF trocar, anotar a troca no registro da rodada.
 
 1. Comparar a build de referência e a candidata no Grande Platô, com o mesmo save, trajeto, versão do jogo, driver, resolução, cache aquecido, modo de energia e temperatura inicial comparável. Rodar A/B/A com framegen desligado e registrar FPS reais, p95/p99, 1% low e regressões visuais ou de física.
 2. **Não** medir o cache de vértices no Odin com o Turnip: lá os vértices são lidos direto da memória do jogo e o cache não roda (`[guest-copy-diag]` mostra `vertex binds direct=` alto e `copied=` perto de zero). Medir onde há cópia: driver da Qualcomm, Mali, ou o Turnip com "Memória do jogo na GPU" desligada ([revisão de 12/11](2026-11-12-revisao-repo.md)).
