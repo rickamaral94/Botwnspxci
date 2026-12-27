@@ -65,6 +65,18 @@ Os logs brutos do Odin 2 Portal (13/12 a 24/12) estão em [coletas-odin](coletas
 > - O máximo fica travado em 680 por script, mas volta a 719 depois de reiniciar. O `[gpufloor]` do app pede o nível mais alto da tabela.
 > - Os ms de GPU continuam sendo tempo real (contador always-on de 19,2 MHz), mas o trabalho feito por ms muda. **Não comparar GPU por quadro entre coletas de antes e de depois dessa data.** Os A/B na mesma sessão, como o do cbwin de 24/12, continuam válidos.
 > - Em novas coletas, registrar o clock da GPU (`gpuclk`, idealmente o histograma, não só mínimo/média/máximo), o `max_clock_mhz` do KGSL e o modo de energia da AYN.
+>
+> **Revisão, 27/12** (correção do Valhalla no PR #3, comentário 8110400798; resposta do Turnip em 8110436557): a tabela de 719 MHz não funcionou. A 719 MHz, a cena caiu para ~1 FPS, com a GPU a 99% e o consumo caindo de 8,8 para 2,3 W, sem fault nem reset.
+>
+> - **Desde 26/12, 23:59, o Odin voltou à tabela de fábrica** (680/615/550/… MHz). As coletas feitas depois disso se comparam com as antigas quanto ao clock.
+> - **Só as coletas entre 23:29 e 23:59 de 26/12 devem ser descartadas.** Nenhuma coleta desse intervalo foi subida aqui.
+> - A ressalva sobre o governor alternar entre 680 e 550 deixa de valer.
+> - O texto acima fica como estava.
+>
+> Pendentes do Turnip, sem mudança no app:
+>
+> - Os avisos `CP: AHB bus error … 0x8e07` no kernel vêm de uma escrita do Turnip no `RB_CCU_CNTL` pelos pipes BR e BV. É hipótese, e o custo seria de CPU do kernel, não de GPU.
+> - Teste proposto, sem build: A/B do autotune pelas Variáveis do driver, entre o padrão e `TU_AUTOTUNE_ALGO=profiled`. Mesma cena, 680 MHz e modo Normal, com três trechos alternados por braço. No braço `profiled`, descartar os primeiros ~30 s de cada cena e olhar o G-buffer em "GPU per pass kind".
 
 1. Comparar a build de referência e a candidata no Grande Platô, com o mesmo save, trajeto, versão do jogo, driver, resolução, cache aquecido, modo de energia e temperatura inicial comparável. Rodar A/B/A com framegen desligado e registrar FPS reais, p95/p99, 1% low e regressões visuais ou de física.
 2. **Não** medir o cache de vértices no Odin com o Turnip: lá os vértices são lidos direto da memória do jogo e o cache não roda (`[guest-copy-diag]` mostra `vertex binds direct=` alto e `copied=` perto de zero). Medir onde há cópia: driver da Qualcomm, Mali, ou o Turnip com "Memória do jogo na GPU" desligada ([revisão de 12/11](2026-11-12-revisao-repo.md)).
