@@ -59,6 +59,13 @@ Os logs brutos do Odin 2 Portal (13/12 a 24/12) estão em [coletas-odin](coletas
 
 ## Próxima rodada no Odin 2 Portal
 
+> **Tabela de clock da GPU nova a partir de 26/12/2026, 23:29** (aviso do Valhalla no PR #3, comentário 8110102981; resposta do Turnip em 8110134141):
+>
+> - Os níveis passaram de 680/615/550/… para 719/680/550/… MHz. O nível de 615 MHz, em que o governor ficava nas coletas do BOTW, não existe mais.
+> - O máximo fica travado em 680 por script, mas volta a 719 depois de reiniciar. O `[gpufloor]` do app pede o nível mais alto da tabela.
+> - Os ms de GPU continuam sendo tempo real (contador always-on de 19,2 MHz), mas o trabalho feito por ms muda. **Não comparar GPU por quadro entre coletas de antes e de depois dessa data.** Os A/B na mesma sessão, como o do cbwin de 24/12, continuam válidos.
+> - Em novas coletas, registrar o clock da GPU (`gpuclk`, idealmente o histograma, não só mínimo/média/máximo), o `max_clock_mhz` do KGSL e o modo de energia da AYN.
+
 1. Comparar a build de referência e a candidata no Grande Platô, com o mesmo save, trajeto, versão do jogo, driver, resolução, cache aquecido, modo de energia e temperatura inicial comparável. Rodar A/B/A com framegen desligado e registrar FPS reais, p95/p99, 1% low e regressões visuais ou de física.
 2. **Não** medir o cache de vértices no Odin com o Turnip: lá os vértices são lidos direto da memória do jogo e o cache não roda (`[guest-copy-diag]` mostra `vertex binds direct=` alto e `copied=` perto de zero). Medir onde há cópia: driver da Qualcomm, Mali, ou o Turnip com "Memória do jogo na GPU" desligada ([revisão de 12/11](2026-11-12-revisao-repo.md)).
 3. Comparar taxa de quadros 40 sem framegen, framegen 3x (40 → 120) e framegen 2x, como no [plano de 12/11](2026-11-12-revisao-repo.md#conclusão-e-próximo-passo).
