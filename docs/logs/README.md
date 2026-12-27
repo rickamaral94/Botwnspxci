@@ -99,6 +99,26 @@ Os logs brutos do Odin 2 Portal (13/12 a 24/12) estão em [coletas-odin](coletas
 >   - Standard: ELF sha256 `95fc45c1605ed44b8fce2f622b710839a9d2573d719f62e4416a178a48f2def7`, build-id `9983c9051b2b4eee84102710a984ec0ef6bfa0f1`.
 >   - OneUI: ELF sha256 `c447b89c91229e1b0948ecd8bb03c0925e825531bccd2b389a12ef1b0c88d1b8`, build-id `898fe462c1f2f2537d5568af6668731578f2fbce`.
 >   - No log do app, a linha `[vk] driver file … sha256 … build-id …` diz qual ELF foi carregado. Conferir antes de analisar cada braço.
+>
+> **Teste da 5.10.20.1, 27/12, feito pelo Valhalla** (PR #3, comentário 8122702594; resposta do driver em 8122904925). Condições: Standard `95fc45c1…`, Grande Platô parado, 680 MHz.
+>
+> - **FPS lido na tela (não os quadros reais do app):**
+>
+>   | Driver | Rodadas |
+>   |---|---|
+>   | 5.9.19.2 | 49,3 / 49,5 / 49,2 |
+>   | 5.10.20.1 com `br` | 50,4 / 50,6 / 50,5 / 49,8 |
+>   | 5.10.20.1 com `both` | 50,2 (uma rodada) |
+>
+>   O ganho é de ~2% e vem quase todo da base nova do Mesa, não do `0016`.
+> - **G-buffer (`6 color 1600x900`):** 8,2–8,3 ms, contra 8,3–8,4 antes.
+> - **Avisos AHB:** com `br`, o `0x8e07` some, mas aparece o `0x8e01` (`RB_RBP_CNTL`). A taxa fica em ~340/s com `br` e com `both`, contra ~370/s na 5.9.19.2. O kernel só registra o primeiro endereço recusado.
+> - **Imagem e saves:** sem diferença vista. TOTK, Eden, Cemu e ARMSX2 não foram testados.
+> - **Candidata 5.10.20.2**, ainda não publicada (commit `0870c77` no repo do Amaral):
+>   - põe as cinco escritas globais do RB que o BV fazia (`0x8e01`, `0x8e04`, `0x8e06`, `0x8e07` e `0x8e79`) só no BR, via `CP_COND_REG_EXEC`;
+>   - a pré-release sai depois que o Ricardo confirmar direto com a sessão do driver;
+>   - critério do teste: com `br`, zero avisos `0x10008e0x`.
+> - **Falta para este registro:** os logs do app de cada braço, com FPS real e apresentado separados e o ELF carregado. Até lá, o +2% é FPS de tela.
 
 1. Comparar a build de referência e a candidata no Grande Platô, com o mesmo save, trajeto, versão do jogo, driver, resolução, cache aquecido, modo de energia e temperatura inicial comparável. Rodar A/B/A com framegen desligado e registrar FPS reais, p95/p99, 1% low e regressões visuais ou de física.
 2. **Não** medir o cache de vértices no Odin com o Turnip: lá os vértices são lidos direto da memória do jogo e o cache não roda (`[guest-copy-diag]` mostra `vertex binds direct=` alto e `copied=` perto de zero). Medir onde há cópia: driver da Qualcomm, Mali, ou o Turnip com "Memória do jogo na GPU" desligada ([revisão de 12/11](2026-11-12-revisao-repo.md)).
