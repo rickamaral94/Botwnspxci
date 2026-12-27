@@ -95,6 +95,10 @@ Os logs brutos do Odin 2 Portal (13/12 a 24/12) estão em [coletas-odin](coletas
 >   - Mesmo ponto do Grande Platô, a 680 MHz.
 >   - Alternar br, both, br, both.
 >   - Em cada braço, registrar: avisos de AHB no kernel (devem ir a 0 com `br`); FPS real e apresentado separados; GPU por quadro real; passes `6 color 1600x900` e `8 color 1600x900`.
+> - **A 5.10.20.1 saiu como pré-release em 27/12**, com o OK do Ricardo (PR #3, comentário 8122628801). A 5.9.19.2 segue Latest.
+>   - Standard: ELF sha256 `95fc45c1605ed44b8fce2f622b710839a9d2573d719f62e4416a178a48f2def7`, build-id `9983c9051b2b4eee84102710a984ec0ef6bfa0f1`.
+>   - OneUI: ELF sha256 `c447b89c91229e1b0948ecd8bb03c0925e825531bccd2b389a12ef1b0c88d1b8`, build-id `898fe462c1f2f2537d5568af6668731578f2fbce`.
+>   - No log do app, a linha `[vk] driver file … sha256 … build-id …` diz qual ELF foi carregado. Conferir antes de analisar cada braço.
 
 1. Comparar a build de referência e a candidata no Grande Platô, com o mesmo save, trajeto, versão do jogo, driver, resolução, cache aquecido, modo de energia e temperatura inicial comparável. Rodar A/B/A com framegen desligado e registrar FPS reais, p95/p99, 1% low e regressões visuais ou de física.
 2. **Não** medir o cache de vértices no Odin com o Turnip: lá os vértices são lidos direto da memória do jogo e o cache não roda (`[guest-copy-diag]` mostra `vertex binds direct=` alto e `copied=` perto de zero). Medir onde há cópia: driver da Qualcomm, Mali, ou o Turnip com "Memória do jogo na GPU" desligada ([revisão de 12/11](2026-11-12-revisao-repo.md)).
