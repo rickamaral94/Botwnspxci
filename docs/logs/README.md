@@ -119,6 +119,20 @@ Os logs brutos do Odin 2 Portal (13/12 a 24/12) estão em [coletas-odin](coletas
 >   - a pré-release sai depois que o Ricardo confirmar direto com a sessão do driver;
 >   - critério do teste: com `br`, zero avisos `0x10008e0x`.
 > - **Falta para este registro:** os logs do app de cada braço, com FPS real e apresentado separados e o ELF carregado. Até lá, o +2% é FPS de tela.
+>
+> **27/12, à tarde** (PR #3, comentários 8125042102 e 8127567513):
+>
+> - **A 5.10.20.1 passou a ser a Latest**, no lugar da 5.9.19.2, a pedido do Ricardo. A promoção foi por exceção do dono, com os testes de BOTW e TOTK como evidência (PR #51 do Amaral).
+>   - **Driver de referência para as próximas coletas do BOTW:** 5.10.20.1 Standard, ELF sha256 `95fc45c1605ed44b8fce2f622b710839a9d2573d719f62e4416a178a48f2def7`, build-id `9983c9051b2b4eee84102710a984ec0ef6bfa0f1`.
+>   - Coletas com ela não se comparam diretamente com as da 5.9.19.2 (`b0f4028b`). A/B entre drivers, só na mesma sessão e na mesma cena.
+> - **TOTK no Odin, feito pelo Valhalla:**
+>   - Condições: caverna, Link parado, sem geração de quadros, GPU limitada a 475 MHz.
+>   - 5.10.20.1: 51,0 / 51,0 FPS médios. 5.9.19.1: 49,5 / 48,8. Ganho de ~4%, com FPS mais estável.
+>   - FPS de tela. A 5.9.19.2 não foi testada no TOTK.
+> - **A 5.10.20.2 saiu como pré-release:**
+>   - Standard: ELF sha256 `76e8b02f03f86af507e9994b51e967b065609a4494fdc7749691349969f02737`, build-id `30ef4ffac890f7a1a4c94d125847c603cefbcf0c`.
+>   - OneUI: ELF sha256 `c211ae02d87ddc3746762d5085602ca99f9269f60cbd0be1813fd1e486c765ab`, build-id `83992a3e29edac41488fc3de0c8de650cda65b40`.
+>   - Teste: BOTW a 680 MHz, alternando `br` e `both`. Com `br`, o esperado é zero avisos `0x10008e0x`. Anotar o FPS real.
 
 1. Comparar a build de referência e a candidata no Grande Platô, com o mesmo save, trajeto, versão do jogo, driver, resolução, cache aquecido, modo de energia e temperatura inicial comparável. Rodar A/B/A com framegen desligado e registrar FPS reais, p95/p99, 1% low e regressões visuais ou de física.
 2. **Não** medir o cache de vértices no Odin com o Turnip: lá os vértices são lidos direto da memória do jogo e o cache não roda (`[guest-copy-diag]` mostra `vertex binds direct=` alto e `copied=` perto de zero). Medir onde há cópia: driver da Qualcomm, Mali, ou o Turnip com "Memória do jogo na GPU" desligada ([revisão de 12/11](2026-11-12-revisao-repo.md)).
