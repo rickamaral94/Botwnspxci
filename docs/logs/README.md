@@ -145,6 +145,25 @@ Os logs brutos do Odin 2 Portal (13/12 a 24/12) estão em [coletas-odin](coletas
 > - **A 5.10.20.2 passou a ser a Latest**, com a confirmação do Ricardo. O binário é o mesmo da pré-release.
 >   - **Novo driver de referência para as coletas do BOTW:** 5.10.20.2 Standard, ELF sha256 `76e8b02f03f86af507e9994b51e967b065609a4494fdc7749691349969f02737`, build-id `30ef4ffac890f7a1a4c94d125847c603cefbcf0c`.
 >   - O FPS é igual ao da 5.10.20.1 no BOTW e no TOTK, então as coletas das duas se comparam. Anotar o ELF em cada rodada.
+>
+> **Alerta, 30/12** (PR #3, comentários 8221231769 e 8221297411): o Valhalla relatou um **hang de GPU no Eden com a 5.10.20.2**, que é a Latest.
+>
+> - **O que foi visto:**
+>   - Red Dead Redemption trava na tela de abertura em 6 de 7 aberturas, contra 0 de 4 na 5.9.19.1.
+>   - Eden: "Device loss occurred". Kernel: "GPU hang detected", status `00E30405` ou `00E304C5`.
+>   - O relato diz Adreno 740 com Android 17, e as coletas do BOTW foram no Android 13. Falta confirmar se é o mesmo aparelho e o mesmo firmware.
+> - **Suspeitos** (sessão do driver):
+>   1. o `0016` (RB só no BR);
+>   2. a base nova do Mesa `34e5db8`;
+>   3. os patches do ARMSX2 da 5.9.19.2.
+> - **Teste pedido:** 7 aberturas em cada braço.
+>   - A: 5.10.20.2 com `debug.mesa.tu.a7xx.ccu.cntl=both`.
+>   - B: 5.10.20.1.
+>   - C: 5.9.19.2.
+> - **No BOTW**, nenhum hang foi visto até agora com a 5.10.20.x. Se aparecer "device lost" ou travamento:
+>   - registrar o build-id e a linha do kernel;
+>   - testar `TU_A7XX_CCU_CNTL=both` em Vídeo > Variáveis do driver;
+>   - se não resolver, voltar para a 5.10.20.1 ou para a 5.9.19.2.
 
 1. Comparar a build de referência e a candidata no Grande Platô, com o mesmo save, trajeto, versão do jogo, driver, resolução, cache aquecido, modo de energia e temperatura inicial comparável. Rodar A/B/A com framegen desligado e registrar FPS reais, p95/p99, 1% low e regressões visuais ou de física.
 2. **Não** medir o cache de vértices no Odin com o Turnip: lá os vértices são lidos direto da memória do jogo e o cache não roda (`[guest-copy-diag]` mostra `vertex binds direct=` alto e `copied=` perto de zero). Medir onde há cópia: driver da Qualcomm, Mali, ou o Turnip com "Memória do jogo na GPU" desligada ([revisão de 12/11](2026-11-12-revisao-repo.md)).
